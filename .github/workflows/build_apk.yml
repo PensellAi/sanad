@@ -23,21 +23,27 @@ jobs:
           if [ ! -f android/gradlew ]; then
             flutter create --org com.sanad.app --project-name sanad --platforms=android .
           fi
-      - name: Ensure AndroidManifest permissions & Widget receiver
+      - name: Configure AndroidManifest (label, permissions, Widget receiver)
         run: |
           python3 - << 'PY'
+          import re
           path = "android/app/src/main/AndroidManifest.xml"
           with open(path, "r", encoding="utf-8") as f:
               txt = f.read()
+
+          txt = re.sub(r'android:label="[^"]*"', 'android:label="سند"', txt, count=1)
+
           for p in [
               '<uses-permission android:name="android.permission.INTERNET" />',
               '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
           ]:
               if p not in txt:
                   txt = txt.replace("<application", p + "\n    <application", 1)
+
           receiver = '''        <receiver
-              android:name=".SanadWidgetProvider"
-              android:exported="true">
+              android:name="com.sanad.app.sanad.SanadWidgetProvider"
+              android:exported="true"
+              android:label="سند — ٤ سطور يومياً">
               <intent-filter>
                   <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
               </intent-filter>
@@ -47,6 +53,7 @@ jobs:
           </receiver>'''
           if "SanadWidgetProvider" not in txt:
               txt = txt.replace("</application>", receiver + "\n    </application>", 1)
+
           with open(path, "w", encoding="utf-8") as f:
               f.write(txt)
           PY
@@ -56,3 +63,4 @@ jobs:
         with:
           name: sanad-release-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 30
