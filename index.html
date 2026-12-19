@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>سند — حفظ وتسميع القرآن الكريم</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1B5E4A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="سند">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,10 +42,7 @@
     };
   </script>
   <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     body {
       font-family: 'Cairo', Tahoma, Arial, sans-serif;
@@ -51,6 +53,49 @@
       background-image:
         radial-gradient(circle at 12% 18%, rgba(27, 94, 74, 0.045) 0%, transparent 42%),
         radial-gradient(circle at 88% 82%, rgba(197, 160, 89, 0.07) 0%, transparent 40%);
+    }
+
+    /* Splash Screen */
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: linear-gradient(160deg, #FAF7F0 0%, #F0ECE0 60%, #E8F2EE 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #splashScreen.fade-out {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-logo-wrap {
+      animation: splashScale 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards, splashGlow 2.4s ease-in-out 0.9s infinite;
+    }
+    .splash-logo-wrap svg {
+      animation: gentleSpin 12s linear infinite;
+    }
+    @keyframes splashScale {
+      0% { opacity: 0; transform: scale(0.78) translateY(12px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes splashGlow {
+      0%, 100% { box-shadow: 0 20px 45px -10px rgba(27, 94, 74, 0.28); }
+      50% { box-shadow: 0 20px 55px -6px rgba(197, 160, 89, 0.45); }
+    }
+    @keyframes gentleSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .splash-text {
+      animation: splashFadeUp 0.9s ease 0.25s both;
+    }
+    @keyframes splashFadeUp {
+      0% { opacity: 0; transform: translateY(14px); }
+      100% { opacity: 1; transform: translateY(0); }
     }
 
     .islamic-pattern {
@@ -91,44 +136,35 @@
       flex-wrap: wrap;
       align-items: baseline;
       justify-content: center;
-      gap: 0.12em 0.28em;
-      min-height: 2.95rem;
-      padding: 0.35rem 0.45rem;
+      gap: 0.12em 0.3em;
+      min-height: 3.1rem;
+      padding: 0.4rem 0.5rem;
       border-bottom: 1px solid rgba(197, 160, 89, 0.24);
-      line-height: 1.95;
-      font-size: clamp(1.08rem, 2.5vw, 1.48rem);
+      line-height: 2.0;
+      font-size: clamp(1.18rem, 2.8vw, 1.58rem);
       font-weight: 700;
       text-align: center;
     }
-    .mushaf-line:last-child {
-      border-bottom: none;
-    }
+    .mushaf-line:last-child { border-bottom: none; }
 
-    /* Widget 4-line crisp display — keeps each line compact and readable */
     .widget-mushaf-line {
       font-family: 'Amiri', 'Traditional Arabic', serif;
-      line-height: 1.9;
-      font-size: clamp(0.95rem, 2.35vw, 1.22rem);
+      line-height: 1.95;
+      font-size: clamp(1.06rem, 2.6vw, 1.38rem);
       font-weight: 700;
       color: #1F2D27;
-      padding: 0.32rem 0.25rem;
+      padding: 0.4rem 0.25rem;
       border-bottom: 1px dashed rgba(197, 160, 89, 0.26);
       text-align: center;
-      white-space: normal;
     }
-    .widget-mushaf-line:last-child {
-      border-bottom: none;
-    }
+    .widget-mushaf-line:last-child { border-bottom: none; }
 
-    /* Empty recitation word slot: completely blank, preserves exact line layout */
     .recite-word {
       display: inline-block;
-      transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), color 0.5s ease, text-shadow 0.5s ease;
-      position: relative;
+      transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), color 0.5s ease;
       border-radius: 6px;
       padding: 0 2px;
     }
-
     .recite-word.hidden-slot {
       opacity: 0;
       transform: translateY(5px);
@@ -136,43 +172,21 @@
       user-select: none;
       pointer-events: none;
     }
-
     .recite-word.peek-slot {
       opacity: 0.45;
-      transform: translateY(0);
       color: #9C7B37;
       background-color: rgba(197, 160, 89, 0.16);
       user-select: none;
     }
-
-    .recite-word.revealed {
-      opacity: 1;
-      transform: translateY(0);
-      color: #1F2D27;
-    }
-
+    .recite-word.revealed { opacity: 1; color: #1F2D27; }
     .recite-word.just-revealed {
       color: #1B5E4A;
-      text-shadow: 0 0 14px rgba(197, 160, 89, 0.45);
       animation: wordGlow 0.9s ease forwards;
     }
-
     @keyframes wordGlow {
-      0% {
-        opacity: 0;
-        transform: translateY(6px) scale(1.06);
-        background-color: rgba(197, 160, 89, 0.24);
-      }
-      55% {
-        opacity: 1;
-        transform: translateY(0) scale(1.02);
-        background-color: rgba(27, 94, 74, 0.12);
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-        background-color: transparent;
-      }
+      0% { opacity: 0; transform: translateY(6px) scale(1.06); background-color: rgba(197, 160, 89, 0.24); }
+      55% { opacity: 1; transform: translateY(0) scale(1.02); background-color: rgba(27, 94, 74, 0.12); }
+      100% { opacity: 1; transform: translateY(0) scale(1); background-color: transparent; }
     }
 
     .ayah-badge {
@@ -194,14 +208,8 @@
       margin: 0 3px;
     }
 
-    /* Glowing mic pulse */
-    .mic-btn {
-      position: relative;
-      transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    .mic-btn:active {
-      transform: scale(0.95);
-    }
+    .mic-btn { position: relative; transition: transform 0.2s ease, background-color 0.2s ease; }
+    .mic-btn:active { transform: scale(0.95); }
     .mic-ring {
       position: absolute;
       inset: -10px;
@@ -210,12 +218,8 @@
       opacity: 0;
       pointer-events: none;
     }
-    .mic-listening .mic-ring {
-      animation: micPulse 1.6s ease-out infinite;
-    }
-    .mic-listening .mic-ring.ring-2 {
-      animation-delay: 0.8s;
-    }
+    .mic-listening .mic-ring { animation: micPulse 1.6s ease-out infinite; }
+    .mic-listening .mic-ring.ring-2 { animation-delay: 0.8s; }
     @keyframes micPulse {
       0% { transform: scale(0.88); opacity: 0.7; }
       100% { transform: scale(1.42); opacity: 0; }
@@ -226,63 +230,47 @@
       border: 8px solid #1F2D27;
       border-radius: 38px;
       box-shadow: 0 22px 48px -18px rgba(20, 40, 32, 0.32);
-      position: relative;
     }
-    .phone-notch {
-      width: 96px;
-      height: 18px;
-      background-color: #1F2D27;
-      border-radius: 9999px;
-      margin: 0 auto;
-    }
+    .phone-notch { width: 96px; height: 18px; background-color: #1F2D27; border-radius: 9999px; margin: 0 auto; }
+    .progress-fill { background: linear-gradient(90deg, #C5A059 0%, #1B5E4A 100%); transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
 
-    .progress-fill {
-      background: linear-gradient(90deg, #C5A059 0%, #1B5E4A 100%);
-      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .toast-enter {
-      animation: toastSlide 0.3s ease forwards;
-    }
-    @keyframes toastSlide {
-      from { opacity: 0; transform: translate(-50%, 14px); }
-      to { opacity: 1; transform: translate(-50%, 0); }
-    }
-
-    .wave-bar {
-      width: 3px;
-      background-color: #1B5E4A;
-      border-radius: 999px;
-      height: 6px;
-      transition: height 0.2s ease;
-    }
-    .listening-active .wave-bar {
-      animation: soundWave 0.9s ease-in-out infinite;
-    }
+    .wave-bar { width: 3px; background-color: #1B5E4A; border-radius: 999px; height: 6px; }
+    .listening-active .wave-bar { animation: soundWave 0.9s ease-in-out infinite; }
     .listening-active .wave-bar:nth-child(2) { animation-delay: 0.15s; }
     .listening-active .wave-bar:nth-child(3) { animation-delay: 0.3s; }
     .listening-active .wave-bar:nth-child(4) { animation-delay: 0.45s; }
     .listening-active .wave-bar:nth-child(5) { animation-delay: 0.2s; }
-    @keyframes soundWave {
-      0%, 100% { height: 6px; }
-      50% { height: 22px; }
+    @keyframes soundWave { 0%, 100% { height: 6px; } 50% { height: 22px; } }
+
+    .toast-enter { animation: toastSlide 0.3s ease forwards; }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
     }
   </style>
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#1B5E4A">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="سند">
 </head>
 <body class="text-ink antialiased">
 
-  <!-- Main App Shell -->
+  <!-- ==================== SPLASH SCREEN ==================== -->
+  <div id="splashScreen" role="presentation">
+    <div class="splash-logo-wrap w-24 h-24 rounded-3xl bg-emerald-deep flex items-center justify-center shadow-2xl shadow-emerald-deep/30 mb-5">
+      <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.5" stroke-linejoin="round">
+        <rect x="6" y="6" width="12" height="12" rx="1"/>
+        <rect x="6" y="6" width="12" height="12" rx="1" transform="rotate(45 12 12)"/>
+        <circle cx="12" cy="12" r="2.2" fill="#FAF7F0" stroke="none"/>
+      </svg>
+    </div>
+    <h1 class="splash-text text-5xl font-extrabold text-emerald-deep tracking-tight">سند</h1>
+    <p class="splash-text text-sm font-bold text-gold-dark mt-2">حفظ وتسميع القرآن الكريم · حفص عن عاصم</p>
+    <p class="splash-text text-xs text-muted mt-8">اضغط في أي مكان للدخول</p>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
   <div class="max-w-3xl mx-auto px-4 py-4 sm:py-6">
 
     <!-- Header -->
     <header class="flex items-center justify-between gap-3 mb-4">
       <div class="flex items-center gap-3">
-        <!-- Geometric 8-point Islamic Star Logo -->
         <div class="w-11 h-11 rounded-2xl bg-emerald-deep text-white flex items-center justify-center shadow-md shadow-emerald-deep/20 shrink-0">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6" stroke-linejoin="round">
             <rect x="6" y="6" width="12" height="12" rx="1"/>
@@ -291,123 +279,108 @@
           </svg>
         </div>
         <div>
-          <h1 class="text-2xl font-extrabold text-emerald-deep leading-tight tracking-tight">سند</h1>
-          <p class="text-xs text-muted font-semibold">رواية حفص عن عاصم · حفظ وتسميع بالأربعة سطور</p>
+          <h1 class="text-2xl font-extrabold text-emerald-deep leading-tight">سند</h1>
+          <p id="headerSub" class="text-xs text-muted font-semibold">رواية حفص عن عاصم · ٤ سطور بالترتيب</p>
         </div>
       </div>
 
-      <!-- Sync status pill -->
-      <div id="syncPill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-soft border border-emerald-deep/15 text-emerald-deep text-xs font-bold shrink-0">
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
-          <path d="m9.5 13.5 1.8 1.8 3.2-3.6"/>
-        </svg>
-        <span id="syncText">متزامن</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="syncPill" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-soft border border-emerald-deep/15 text-emerald-deep text-xs font-bold">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+            <path d="m9.5 13.5 1.8 1.8 3.2-3.6"/>
+          </svg>
+          <span id="syncText">متزامن</span>
+        </div>
+
+        <!-- Settings Button -->
+        <button
+          id="openSettingsBtn"
+          type="button"
+          aria-label="الإعدادات"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-white hover:bg-cream border border-gold-muted/35 text-emerald-deep text-xs font-bold shadow-sm transition-all active:scale-95">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+          <span>الإعدادات</span>
+        </button>
       </div>
     </header>
 
-    <!-- Primary Segmented Navigation -->
-    <nav class="bg-cream p-1.5 rounded-2xl border border-gold-muted/25 flex gap-1.5 mb-4" role="tablist" aria-label="أقسام التطبيق">
-      <button
-        id="tabWidgetBtn"
-        type="button"
-        role="tab"
-        aria-selected="true"
-        class="flex-1 py-2.5 px-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 bg-emerald-deep text-white shadow-sm">
-        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="18" height="10" rx="2"/>
-          <rect x="3" y="16" width="8" height="5" rx="1"/>
-          <rect x="13" y="16" width="8" height="5" rx="1"/>
-        </svg>
-        <span>الودجت (٤ سطور)</span>
+    <!-- Clean 3-Tab Navigation -->
+    <nav class="bg-cream p-1.5 rounded-2xl border border-gold-muted/25 flex gap-1.5 mb-5" role="tablist">
+      <button id="tabHomeBtn" type="button" role="tab" aria-selected="true"
+        class="flex-1 py-2.5 px-2.5 rounded-xl text-sm font-bold transition-all bg-emerald-deep text-white shadow-sm">
+        الورد اليومي
       </button>
-      <button
-        id="tabReciteBtn"
-        type="button"
-        role="tab"
-        aria-selected="false"
-        class="flex-1 py-2.5 px-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 text-muted hover:text-emerald-deep">
-        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-          <line x1="12" x2="12" y1="19" y2="22"/>
-        </svg>
-        <span>جلسة التسميع</span>
+      <button id="tabReciteBtn" type="button" role="tab" aria-selected="false"
+        class="flex-1 py-2.5 px-2.5 rounded-xl text-sm font-bold transition-all text-muted hover:text-emerald-deep">
+        جلسة التسميع
+      </button>
+      <button id="tabSettingsBtn" type="button" role="tab" aria-selected="false"
+        class="flex-1 py-2.5 px-2.5 rounded-xl text-sm font-bold transition-all text-muted hover:text-emerald-deep">
+        الإعدادات
       </button>
     </nav>
 
-    <!-- Wird Selector Strip -->
-    <section class="mb-4">
-      <div class="flex items-center justify-between gap-2 mb-2 px-1">
-        <span class="text-xs font-bold text-muted">اختر الورد اليومي (٤ سطور من المصحف):</span>
-        <span id="streakBadge" class="text-xs font-bold text-gold-dark bg-gold-light border border-gold-muted/35 px-2.5 py-0.5 rounded-full">المُنجَز: ٠ / ٣</span>
+    <!-- ==================== VIEW 1: SINGLE DAILY WIRD & WIDGET ==================== -->
+    <main id="homeView" class="space-y-4">
+      <!-- Compact Active Plan Summary Bar -->
+      <div class="bg-white/85 rounded-2xl border border-gold-muted/25 px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-bold">
+        <div class="flex items-center gap-2 text-emerald-deep">
+          <span class="w-2 h-2 rounded-full bg-gold-muted"></span>
+          <span id="planSummaryText">البداية: السور الصغيرة · سورة الإخلاص</span>
+        </div>
+        <span id="streakBadge" class="text-gold-dark bg-gold-light border border-gold-muted/35 px-2.5 py-0.5 rounded-full">المُنجَز: ٠</span>
       </div>
-      <div id="wirdSelector" class="grid grid-cols-3 gap-2"></div>
-    </section>
 
-    <!-- ==================== VIEW 1: HOME SCREEN WIDGET ==================== -->
-    <main id="widgetView" class="space-y-4">
       <div class="flex flex-col items-center">
-        <!-- Realistic Mobile Home Screen Preview -->
         <div class="phone-frame w-full max-w-[490px] px-4 pt-3 pb-4">
           <div class="phone-notch mb-2.5"></div>
-
-          <!-- Top status bar inside phone -->
           <div class="flex items-center justify-between text-[11px] font-bold text-ink/70 px-2 mb-2.5">
             <span>9:41</span>
-            <span>السبت · ورد الفجر</span>
+            <span id="reminderChip">تذكير الفجر</span>
             <span>100%</span>
           </div>
 
-          <!-- Subtle app icon placeholders top row -->
-          <div class="grid grid-cols-4 gap-3 px-2 mb-3 opacity-35">
-            <div class="h-8 rounded-xl bg-white/75"></div>
-            <div class="h-8 rounded-xl bg-white/75"></div>
-            <div class="h-8 rounded-xl bg-white/75"></div>
-            <div class="h-8 rounded-xl bg-white/75"></div>
-          </div>
-
-          <!-- LARGE 4-LINE QURAN WIDGET -->
+          <!-- SINGLE 4-LINE QURAN WIDGET -->
           <div class="mushaf-card rounded-3xl px-5 py-4 islamic-pattern shadow-lg">
-            <!-- Decorative corners tucked neatly clear of header content -->
             <svg class="corner-ornament corner-tl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
             <svg class="corner-ornament corner-tr" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
             <svg class="corner-ornament corner-bl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
             <svg class="corner-ornament corner-br" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
 
-            <!-- Widget Header (padded cleanly away from corner ornaments) -->
             <div class="flex items-center justify-between border-b border-gold-muted/25 pb-2 mb-2.5 px-2">
               <div class="flex items-center gap-2">
                 <span class="text-base font-extrabold text-emerald-deep">سند</span>
-                <span id="widgetMeta" class="text-[11px] font-bold text-gold-dark bg-gold-light px-2.5 py-0.5 rounded-full border border-gold-muted/30">سورة الملك · ص ٥٦٢</span>
+                <span id="widgetMeta" class="text-[11px] font-bold text-gold-dark bg-gold-light px-2.5 py-0.5 rounded-full border border-gold-muted/30">سورة الإخلاص · ص ٦٠٤</span>
               </div>
-              <div class="flex items-center gap-1.5 text-emerald-deep" title="حالة المزامنة">
+              <div class="flex items-center gap-1.5 text-emerald-deep">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
                   <path d="m9.5 13.5 1.8 1.8 3.2-3.6"/>
                 </svg>
-                <span id="widgetStatusDot" class="w-2 h-2 rounded-full bg-emerald-deep"></span>
+                <span class="w-2 h-2 rounded-full bg-emerald-deep"></span>
               </div>
             </div>
 
             <!-- EXACT 4 MUSHAF LINES -->
-            <div id="widgetLines" class="py-1 space-y-0.5" aria-label="أربع سطور الورد اليومي"></div>
+            <div id="widgetLines" class="py-1.5 space-y-0.5"></div>
 
-            <!-- Widget Footer: Progress + "حفظتها" button -->
+            <!-- Footer -->
             <div class="mt-3 pt-2.5 border-t border-gold-muted/25 flex items-center justify-between gap-3 px-2">
-              <button
-                id="widgetMemorizedBtn"
-                type="button"
+              <button id="widgetMemorizedBtn" type="button"
                 class="px-5 py-2 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white text-sm font-bold shadow-md shadow-emerald-deep/20 transition-all active:scale-95 flex items-center gap-1.5 shrink-0">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                <span id="widgetMemorizedLabel">حفظتها</span>
+                <span>حفظتها</span>
               </button>
 
               <div class="flex-1">
                 <div class="flex items-center justify-between text-[10px] font-bold text-muted mb-1">
-                  <span id="widgetProgressLabel">التثبيت</span>
+                  <span>تقدم الورد الحالي</span>
                   <span id="widgetProgressPct">٠٪</span>
                 </div>
                 <div class="w-full h-2 rounded-full bg-cream overflow-hidden border border-gold-muted/20">
@@ -417,44 +390,27 @@
             </div>
           </div>
 
-          <!-- Action shortcut beneath widget -->
           <div class="mt-3.5 flex justify-center">
-            <button
-              id="openReciteFromWidgetBtn"
-              type="button"
-              class="px-4 py-2 rounded-full bg-white/90 hover:bg-white border border-emerald-deep/20 text-emerald-deep text-xs font-bold shadow-sm transition-all flex items-center gap-1.5">
+            <button id="openReciteFromHomeBtn" type="button"
+              class="px-5 py-2 rounded-full bg-white/95 hover:bg-white border border-emerald-deep/25 text-emerald-deep text-xs font-bold shadow-sm transition-all flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
               </svg>
-              <span>افتح شاشة التسميع (الصفحة الفارغة)</span>
+              <span>ابدأ تسميع الورد (الصفحة الفارغة)</span>
             </button>
           </div>
-
-          <!-- Subtle app icon placeholders bottom dock -->
-          <div class="grid grid-cols-4 gap-3 px-2 mt-3 opacity-35">
-            <div class="h-8 rounded-xl bg-white/75"></div>
-            <div class="h-8 rounded-xl bg-white/75"></div>
-            <div class="h-8 rounded-xl bg-white/75"></div>
-            <div class="h-8 rounded-xl bg-white/75"></div>
-          </div>
         </div>
-
-        <p class="text-xs text-muted text-center mt-2.5 max-w-md leading-relaxed">
-          الودجت بيعرض <strong class="text-ink">٤ سطور كاملة</strong> من المصحف بحجم واضح. لما تدوس <strong class="text-emerald-deep">"حفظتها"</strong> بيتم تسجيل الحفظ ومزامنته لتنتقل بعدها لشاشة التسميع.
-        </p>
       </div>
     </main>
 
-    <!-- ==================== VIEW 2: BLANK-PAGE RECITATION SESSION ==================== -->
+    <!-- ==================== VIEW 2: BLANK-PAGE RECITATION ==================== -->
     <main id="reciteView" class="hidden space-y-4">
-
-      <!-- Session Top Bar -->
       <div class="bg-white/85 rounded-2xl border border-gold-muted/25 p-3.5 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-2">
           <div>
-            <h2 id="reciteTitle" class="text-base font-extrabold text-emerald-deep">سورة الملك · الآيات ١ - ٣</h2>
-            <p id="reciteSubtitle" class="text-xs text-muted font-semibold">الصفحة فارغة بأرقام الآيات فقط — كل ما تسمّع هتظهر الكلمات فوراً</p>
+            <h2 id="reciteTitle" class="text-base font-extrabold text-emerald-deep">سورة الإخلاص</h2>
+            <p class="text-xs text-muted font-semibold">الصفحة فارغة بأرقام الآيات فقط — كل ما تسمّع هتظهر الكلمات فوراً</p>
           </div>
           <span id="recitePct" class="text-sm font-extrabold text-emerald-deep bg-emerald-soft px-3 py-1 rounded-full shrink-0">٠٪</span>
         </div>
@@ -463,98 +419,58 @@
         </div>
         <div class="flex items-center justify-between text-[11px] font-bold text-muted mt-1.5">
           <span id="wordCountText">تم تسميع ٠ من ٠ كلمة</span>
-          <span id="pageNumberBadge">ص ٥٦٢</span>
+          <span id="pageNumberBadge">ص ٦٠٤</span>
         </div>
       </div>
 
-      <!-- BLANK 4-LINE MUSHAF CANVAS (ONLY AYAH NUMBERS VISIBLE INITIALLY) -->
       <div class="mushaf-card rounded-3xl px-5 py-5 sm:px-7 sm:py-6 islamic-pattern">
         <svg class="corner-ornament corner-tl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
         <svg class="corner-ornament corner-tr" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
         <svg class="corner-ornament corner-bl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
         <svg class="corner-ornament corner-br" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
 
-        <!-- Surah Header Banner inside mushaf -->
         <div class="flex items-center justify-center mb-3">
           <div id="surahBanner" class="px-5 py-1 rounded-full bg-gold-light border border-gold-muted/45 text-emerald-deep text-sm font-bold font-mushaf">
-            سُورَةُ الْمُلْكِ
+            سُورَةُ الْإِخْلَاصِ
           </div>
         </div>
 
-        <!-- The 4 Blank Lines -->
-        <div id="reciteLines" class="space-y-1 min-h-[210px] flex flex-col justify-center" aria-live="polite"></div>
+        <div id="reciteLines" class="space-y-1 min-h-[210px] flex flex-col justify-center"></div>
 
-        <!-- Completion Celebration Banner (hidden until 100%) -->
         <div id="completionBanner" class="hidden mt-4 p-3.5 rounded-2xl bg-emerald-soft border border-emerald-deep/25 text-center">
           <p class="text-sm font-extrabold text-emerald-deep mb-1">ما شاء الله! أتممت تسميع الأربع سطور كاملة</p>
-          <p class="text-xs text-muted mb-2.5">تم تسجيل الورد وحفظ تقدمك في سجل المزامنة.</p>
-          <button
-            id="nextWirdBtn"
-            type="button"
-            class="px-5 py-2 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-bold shadow-sm transition-all">
-            انتقل إلى الورد التالي
+          <p class="text-xs text-muted mb-2.5">تم تسجيل الورد — جاهز للانتقال إلى الورد التالي بالترتيب.</p>
+          <button id="nextWirdBtn" type="button"
+            class="px-5 py-2 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-bold shadow-sm">
+            الورد التالي
           </button>
         </div>
       </div>
 
-      <!-- Audio Playback & Helper Controls Row -->
+      <!-- Audio & Helpers -->
       <div class="flex flex-wrap items-center justify-between gap-2.5 bg-white/85 rounded-2xl border border-gold-muted/25 p-3">
-        <!-- Audio Play Button -->
-        <button
-          id="playAudioBtn"
-          type="button"
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gold-light hover:bg-[#efe6d0] border border-gold-muted/50 text-ink text-xs font-bold transition-all active:scale-95">
-          <span id="audioIconWrap" class="w-6 h-6 rounded-full bg-gold-muted text-white flex items-center justify-center">
-            <svg id="audioPlayIcon" class="w-3.5 h-3.5 mr-0.5" viewBox="0 0 24 24" fill="currentColor">
-              <polygon points="5 3 19 12 5 21 5 3"/>
-            </svg>
-            <svg id="audioStopIcon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="6" y="6" width="12" height="12" rx="1"/>
-            </svg>
+        <button id="playAudioBtn" type="button"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gold-light hover:bg-[#efe6d0] border border-gold-muted/50 text-ink text-xs font-bold">
+          <span class="w-6 h-6 rounded-full bg-gold-muted text-white flex items-center justify-center">
+            <svg id="audioPlayIcon" class="w-3.5 h-3.5 mr-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <svg id="audioStopIcon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
           </span>
           <span id="playAudioLabel">تشغيل الصوت</span>
         </button>
 
         <div class="flex items-center gap-2">
-          <!-- Hint button -->
-          <button
-            id="hintBtn"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-cream hover:bg-[#eae4d6] border border-gold-muted/30 text-ink text-xs font-bold transition-all active:scale-95">
-            <svg class="w-3.5 h-3.5 text-gold-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
-              <path d="M9 18h6"/>
-              <path d="M10 22h4"/>
-            </svg>
-            <span>تلميح</span>
-          </button>
-
-          <!-- Reset button -->
-          <button
-            id="resetBtn"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-cream hover:bg-[#eae4d6] border border-gold-muted/30 text-ink text-xs font-bold transition-all active:scale-95">
-            <svg class="w-3.5 h-3.5 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-              <path d="M3 3v5h5"/>
-            </svg>
-            <span>إفراغ الصفحة</span>
-          </button>
+          <button id="hintBtn" type="button" class="px-3 py-2 rounded-full bg-cream hover:bg-[#eae4d6] border border-gold-muted/30 text-ink text-xs font-bold">تلميح (٣)</button>
+          <button id="resetBtn" type="button" class="px-3 py-2 rounded-full bg-cream hover:bg-[#eae4d6] border border-gold-muted/30 text-ink text-xs font-bold">إفراغ الصفحة</button>
         </div>
       </div>
 
-      <!-- Live Microphone & Interactive Simulation Dock -->
+      <!-- Mic & Demo Dock -->
       <div class="bg-white/90 rounded-3xl border border-gold-muted/30 p-5 text-center shadow-sm">
         <div class="flex flex-col items-center gap-3">
-
-          <!-- Live Mic Button -->
           <div id="micContainer" class="relative inline-flex items-center justify-center my-1">
             <span class="mic-ring"></span>
             <span class="mic-ring ring-2"></span>
-            <button
-              id="micBtn"
-              type="button"
-              aria-label="ابدأ الاستماع بالمايك"
+            <button id="micBtn" type="button" aria-label="ابدأ الاستماع بالمايك"
               class="mic-btn w-16 h-16 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white flex items-center justify-center shadow-lg shadow-emerald-deep/25">
               <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
@@ -563,85 +479,153 @@
               </svg>
             </button>
           </div>
-
-          <!-- Animated Waveform + Status -->
           <div class="flex items-center justify-center gap-2 min-h-[26px]">
             <div id="waveBars" class="flex items-center gap-1 opacity-30">
-              <span class="wave-bar"></span>
-              <span class="wave-bar"></span>
-              <span class="wave-bar"></span>
-              <span class="wave-bar"></span>
-              <span class="wave-bar"></span>
+              <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
             </div>
             <span id="micStatus" class="text-xs font-bold text-muted">اضغط على المايك وابدأ القراءة — أو جرّب المحاكاة بالأسفل</span>
           </div>
-
-          <!-- Last heard transcript chip -->
           <div id="transcriptBox" class="hidden text-xs font-semibold text-emerald-deep bg-emerald-soft px-3.5 py-1.5 rounded-full border border-emerald-deep/15 max-w-full truncate"></div>
-
-          <!-- Interactive Test Controls (for trying instantly without mic) -->
           <div class="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-gold-muted/20 w-full">
-            <button
-              id="revealNextBtn"
-              type="button"
-              class="px-4 py-2 rounded-full bg-emerald-soft hover:bg-[#dcebe5] border border-emerald-deep/20 text-emerald-deep text-xs font-bold transition-all active:scale-95">
-              جرّب: كشف الكلمة التالية
-            </button>
-            <button
-              id="autoDemoBtn"
-              type="button"
-              class="px-4 py-2 rounded-full bg-cream hover:bg-[#e9e2d3] border border-gold-muted/35 text-ink text-xs font-bold transition-all active:scale-95">
-              تشغيل تجريبي تلقائي
-            </button>
-            <button
-              id="showAllBtn"
-              type="button"
-              class="px-3.5 py-2 rounded-full bg-transparent hover:bg-cream text-muted text-xs font-bold transition-all">
-              إظهار الكل
-            </button>
+            <button id="revealNextBtn" type="button" class="px-4 py-2 rounded-full bg-emerald-soft hover:bg-[#dcebe5] border border-emerald-deep/20 text-emerald-deep text-xs font-bold">جرّب: كشف الكلمة التالية</button>
+            <button id="autoDemoBtn" type="button" class="px-4 py-2 rounded-full bg-cream hover:bg-[#e9e2d3] border border-gold-muted/35 text-ink text-xs font-bold">تشغيل تجريبي تلقائي</button>
+            <button id="showAllBtn" type="button" class="px-3.5 py-2 rounded-full bg-transparent hover:bg-cream text-muted text-xs font-bold">إظهار الكل</button>
           </div>
         </div>
       </div>
+    </main>
 
+    <!-- ==================== VIEW 3: SETTINGS ==================== -->
+    <main id="settingsView" class="hidden space-y-4">
+      <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm space-y-5">
+        <div>
+          <h2 class="text-lg font-extrabold text-emerald-deep">إعدادات خطة الحفظ</h2>
+          <p class="text-xs text-muted font-semibold mt-0.5">حدد نقطة البداية، وقت التسميع، ونظام الاختبار المفاجئ.</p>
+        </div>
+
+        <!-- Start Point -->
+        <div class="space-y-2.5">
+          <label class="block text-sm font-extrabold text-ink">1. تبدأ حفظك من فين؟</label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" data-mode="shortSurahs" class="mode-option p-3 rounded-2xl border-2 text-right transition-all">
+              <div class="text-xs font-extrabold">السور الصغيرة</div>
+              <div class="text-[11px] text-muted mt-0.5">يبدأ من سورة الإخلاص</div>
+            </button>
+            <button type="button" data-mode="juz" class="mode-option p-3 rounded-2xl border-2 text-right transition-all">
+              <div class="text-xs font-extrabold">جزء معين</div>
+              <div class="text-[11px] text-muted mt-0.5">اختار من جزء ١ لـ ٣٠</div>
+            </button>
+            <button type="button" data-mode="surah" class="mode-option p-3 rounded-2xl border-2 text-right transition-all">
+              <div class="text-xs font-extrabold">سورة معينة</div>
+              <div class="text-[11px] text-muted mt-0.5">ابدأ من سورة محددة</div>
+            </button>
+          </div>
+
+          <div id="juzPickerWrap" class="hidden pt-1">
+            <label for="juzSelect" class="block text-xs font-bold text-muted mb-1">اختر رقم الجزء</label>
+            <select id="juzSelect" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select>
+          </div>
+
+          <div id="surahPickerWrap" class="hidden pt-1">
+            <label for="surahSelect" class="block text-xs font-bold text-muted mb-1">اختر السورة</label>
+            <select id="surahSelect" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink">
+              <option value="112">112. سورة الإخلاص (ص ٦٠٤)</option>
+              <option value="1">1. سورة الفاتحة (ص ١)</option>
+              <option value="67">67. سورة الملك (ص ٥٦٢)</option>
+            </select>
+          </div>
+        </div>
+
+        <hr class="border-gold-muted/20">
+
+        <!-- Recitation Schedule -->
+        <div class="space-y-2.5">
+          <label for="reciteSchedule" class="block text-sm font-extrabold text-ink">2. تسمّع كل إمتى؟</label>
+          <select id="reciteSchedule" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink">
+            <option value="بعد الفجر">يومياً · بعد صلاة الفجر</option>
+            <option value="الصباح (٨ ص)">يومياً · الصباح (٨:٠٠ ص)</option>
+            <option value="بعد العصر">يومياً · بعد صلاة العصر</option>
+            <option value="بعد المغرب">يومياً · بعد صلاة المغرب</option>
+            <option value="قبل النوم (١٠ م)">يومياً · قبل النوم (١٠:٠٠ م)</option>
+          </select>
+        </div>
+
+        <hr class="border-gold-muted/20">
+
+        <!-- Surprise Quiz -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-extrabold text-ink">3. الاختبار المفاجئ</div>
+              <div class="text-xs text-muted">يبعتلك تنبيه مفاجئ تختبر فيه آخر ورد حفظته.</div>
+            </div>
+            <button id="surpriseToggleBtn" type="button" role="switch" aria-checked="true"
+              class="w-12 h-7 rounded-full bg-emerald-deep p-1 transition-all flex items-center justify-start shrink-0">
+              <span class="w-5 h-5 rounded-full bg-white shadow transition-transform"></span>
+            </button>
+          </div>
+
+          <div id="surpriseFreqWrap">
+            <label for="surpriseFreq" class="block text-xs font-bold text-muted mb-1">تكرار الاختبار المفاجئ</label>
+            <select id="surpriseFreq" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink">
+              <option value="daily">مرة يومياً</option>
+              <option value="twice">مرتين يومياً</option>
+              <option value="weekly3">٣ مرات أسبوعياً</option>
+            </select>
+          </div>
+        </div>
+
+        <hr class="border-gold-muted/20">
+
+        <!-- Cloud Sync -->
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-extrabold text-ink">المزامنة السحابية</div>
+            <div class="text-xs text-muted">حفظ تقدمك وإعداداتك تلقائياً.</div>
+          </div>
+          <button id="syncToggleBtn" type="button" role="switch" aria-checked="true"
+            class="w-12 h-7 rounded-full bg-emerald-deep p-1 transition-all flex items-center justify-start shrink-0">
+            <span class="w-5 h-5 rounded-full bg-white shadow transition-transform"></span>
+          </button>
+        </div>
+
+        <!-- Save & Reset Actions -->
+        <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+          <button id="saveSettingsBtn" type="button"
+            class="flex-1 py-3 rounded-2xl bg-emerald-deep hover:bg-emerald-dark text-white text-sm font-extrabold shadow-md shadow-emerald-deep/20 transition-all active:scale-95">
+            حفظ الإعدادات وتحديث الورد
+          </button>
+          <button id="resetProgressBtn" type="button"
+            class="py-3 px-4 rounded-2xl bg-cream hover:bg-[#e8e1d2] border border-gold-muted/35 text-ink text-xs font-bold">
+            البدء من الأول
+          </button>
+        </div>
+      </div>
     </main>
 
   </div>
 
-  <!-- Toast Notification -->
+  <!-- Toast -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-ink text-white text-xs font-bold shadow-xl whitespace-nowrap"></div>
 
   <script>
-    // Verified Hafs 'an 'Asim 4-line mushaf blocks (clean standard Arabic diacritics for universal rendering)
+    // Sequential 4-line wirds (starts cleanly from Surah Al-Ikhlas!)
     const WIRDS = [
       {
-        id: 'mulk-1-3',
-        shortTitle: 'سورة الملك',
-        range: '١ - ٣',
-        page: '٥٦٢',
-        surahName: 'سُورَةُ الْمُلْكِ',
-        globalAyahStart: 5242, // 67:1 (Al-Mulk)
-        globalAyahCount: 3,
+        id: 'ikhlas-1-4',
+        shortTitle: 'سورة الإخلاص',
+        range: '١ - ٤',
+        page: '٦٠٤',
+        juz: 30,
+        surahNumber: 112,
+        surahName: 'سُورَةُ الْإِخْلَاصِ',
+        globalAyahStart: 6222,
+        globalAyahCount: 4,
         lines: [
-          [
-            { text: 'تَبَارَكَ' }, { text: 'الَّذِي' }, { text: 'بِيَدِهِ' }, { text: 'الْمُلْكُ' },
-            { text: 'وَهُوَ' }, { text: 'عَلَى' }, { text: 'كُلِّ' }, { text: 'شَيْءٍ' }, { text: 'قَدِيرٌ' },
-            { ayah: '١' }
-          ],
-          [
-            { text: 'الَّذِي' }, { text: 'خَلَقَ' }, { text: 'الْمَوْتَ' }, { text: 'وَالْحَيَاةَ' },
-            { text: 'لِيَبْلُوَكُمْ' }, { text: 'أَيُّكُمْ' }, { text: 'أَحْسَنُ' }
-          ],
-          [
-            { text: 'عَمَلًا' }, { text: 'وَهُوَ' }, { text: 'الْعَزِيزُ' }, { text: 'الْغَفُورُ' },
-            { ayah: '٢' },
-            { text: 'الَّذِي' }, { text: 'خَلَقَ' }, { text: 'سَبْعَ' }, { text: 'سَمَاوَاتٍ' }
-          ],
-          [
-            { text: 'طِبَاقًا' }, { text: 'مَا' }, { text: 'تَرَى' }, { text: 'فِي' }, { text: 'خَلْقِ' },
-            { text: 'الرَّحْمَنِ' }, { text: 'مِن' }, { text: 'تَفَاوُتٍ' },
-            { text: 'فَارْجِعِ' }, { text: 'الْبَصَرَ' }, { text: 'هَلْ' }, { text: 'تَرَى' }, { text: 'مِن' }, { text: 'فُطُورٍ' },
-            { ayah: '٣' }
-          ]
+          [{ text: 'قُلْ' }, { text: 'هُوَ' }, { text: 'اللَّهُ' }, { text: 'أَحَدٌ' }, { ayah: '١' }],
+          [{ text: 'اللَّهُ' }, { text: 'الصَّمَدُ' }, { ayah: '٢' }],
+          [{ text: 'لَمْ' }, { text: 'يَلِدْ' }, { text: 'وَلَمْ' }, { text: 'يُولَدْ' }, { ayah: '٣' }],
+          [{ text: 'وَلَمْ' }, { text: 'يَكُن' }, { text: 'لَهُ' }, { text: 'كُفُوًا' }, { text: 'أَحَدٌ' }, { ayah: '٤' }]
         ]
       },
       {
@@ -649,71 +633,54 @@
         shortTitle: 'سورة الفاتحة',
         range: '١ - ٧',
         page: '١',
+        juz: 1,
+        surahNumber: 1,
         surahName: 'سُورَةُ الْفَاتِحَةِ',
-        globalAyahStart: 1, // 1:1 (Al-Fatiha)
+        globalAyahStart: 1,
         globalAyahCount: 7,
         lines: [
-          [
-            { text: 'بِسْمِ' }, { text: 'اللَّهِ' }, { text: 'الرَّحْمَنِ' }, { text: 'الرَّحِيمِ' },
-            { ayah: '١' },
-            { text: 'الْحَمْدُ' }, { text: 'لِلَّهِ' }, { text: 'رَبِّ' }, { text: 'الْعَالَمِينَ' },
-            { ayah: '٢' }
-          ],
-          [
-            { text: 'الرَّحْمَنِ' }, { text: 'الرَّحِيمِ' },
-            { ayah: '٣' },
-            { text: 'مَالِكِ' }, { text: 'يَوْمِ' }, { text: 'الدِّينِ' },
-            { ayah: '٤' }
-          ],
-          [
-            { text: 'إِيَّاكَ' }, { text: 'نَعْبُدُ' }, { text: 'وَإِيَّاكَ' }, { text: 'نَسْتَعِينُ' },
-            { ayah: '٥' },
-            { text: 'اهْدِنَا' }, { text: 'الصِّرَاطَ' }, { text: 'الْمُسْتَقِيمَ' },
-            { ayah: '٦' }
-          ],
-          [
-            { text: 'صِرَاطَ' }, { text: 'الَّذِينَ' }, { text: 'أَنْعَمْتَ' }, { text: 'عَلَيْهِمْ' },
-            { text: 'غَيْرِ' }, { text: 'الْمَغْضُوبِ' }, { text: 'عَلَيْهِمْ' }, { text: 'وَلَا' }, { text: 'الضَّالِّينَ' },
-            { ayah: '٧' }
-          ]
+          [{ text: 'بِسْمِ' }, { text: 'اللَّهِ' }, { text: 'الرَّحْمَنِ' }, { text: 'الرَّحِيمِ' }, { ayah: '١' }, { text: 'الْحَمْدُ' }, { text: 'لِلَّهِ' }, { text: 'رَبِّ' }, { text: 'الْعَالَمِينَ' }, { ayah: '٢' }],
+          [{ text: 'الرَّحْمَنِ' }, { text: 'الرَّحِيمِ' }, { ayah: '٣' }, { text: 'مَالِكِ' }, { text: 'يَوْمِ' }, { text: 'الدِّينِ' }, { ayah: '٤' }],
+          [{ text: 'إِيَّاكَ' }, { text: 'نَعْبُدُ' }, { text: 'وَإِيَّاكَ' }, { text: 'نَسْتَعِينُ' }, { ayah: '٥' }, { text: 'اهْدِنَا' }, { text: 'الصِّرَاطَ' }, { text: 'الْمُسْتَقِيمَ' }, { ayah: '٦' }],
+          [{ text: 'صِرَاطَ' }, { text: 'الَّذِينَ' }, { text: 'أَنْعَمْتَ' }, { text: 'عَلَيْهِمْ' }, { text: 'غَيْرِ' }, { text: 'الْمَغْضُوبِ' }, { text: 'عَلَيْهِمْ' }, { text: 'وَلَا' }, { text: 'الضَّالِّينَ' }, { ayah: '٧' }]
         ]
       },
       {
-        id: 'ikhlas-1-4',
-        shortTitle: 'سورة الإخلاص',
-        range: '١ - ٤',
-        page: '٦٠٤',
-        surahName: 'سُورَةُ الْإِخْلَاصِ',
-        globalAyahStart: 6222, // 112:1 (Al-Ikhlas)
-        globalAyahCount: 4,
+        id: 'mulk-1-3',
+        shortTitle: 'سورة الملك',
+        range: '١ - ٣',
+        page: '٥٦٢',
+        juz: 29,
+        surahNumber: 67,
+        surahName: 'سُورَةُ الْمُلْكِ',
+        globalAyahStart: 5242,
+        globalAyahCount: 3,
         lines: [
-          [
-            { text: 'قُلْ' }, { text: 'هُوَ' }, { text: 'اللَّهُ' }, { text: 'أَحَدٌ' },
-            { ayah: '١' }
-          ],
-          [
-            { text: 'اللَّهُ' }, { text: 'الصَّمَدُ' },
-            { ayah: '٢' }
-          ],
-          [
-            { text: 'لَمْ' }, { text: 'يَلِدْ' }, { text: 'وَلَمْ' }, { text: 'يُولَدْ' },
-            { ayah: '٣' }
-          ],
-          [
-            { text: 'وَلَمْ' }, { text: 'يَكُن' }, { text: 'لَهُ' }, { text: 'كُفُوًا' }, { text: 'أَحَدٌ' },
-            { ayah: '٤' }
-          ]
+          [{ text: 'تَبَارَكَ' }, { text: 'الَّذِي' }, { text: 'بِيَدِهِ' }, { text: 'الْمُلْكُ' }, { text: 'وَهُوَ' }, { text: 'عَلَى' }, { text: 'كُلِّ' }, { text: 'شَيْءٍ' }, { text: 'قَدِيرٌ' }, { ayah: '١' }],
+          [{ text: 'الَّذِي' }, { text: 'خَلَقَ' }, { text: 'الْمَوْتَ' }, { text: 'وَالْحَيَاةَ' }, { text: 'لِيَبْلُوَكُمْ' }, { text: 'أَيُّكُمْ' }, { text: 'أَحْسَنُ' }],
+          [{ text: 'عَمَلًا' }, { text: 'وَهُوَ' }, { text: 'الْعَزِيزُ' }, { text: 'الْغَفُورُ' }, { ayah: '٢' }, { text: 'الَّذِي' }, { text: 'خَلَقَ' }, { text: 'سَبْعَ' }, { text: 'سَمَاوَاتٍ' }],
+          [{ text: 'طِبَاقًا' }, { text: 'مَا' }, { text: 'تَرَى' }, { text: 'فِي' }, { text: 'خَلْقِ' }, { text: 'الرَّحْمَنِ' }, { text: 'مِن' }, { text: 'تَفَاوُتٍ' }, { text: 'فَارْجِعِ' }, { text: 'الْبَصَرَ' }, { text: 'هَلْ' }, { text: 'تَرَى' }, { text: 'مِن' }, { text: 'فُطُورٍ' }, { ayah: '٣' }]
         ]
       }
     ];
 
-    // App State
     const state = {
-      currentWirdIndex: 0,
-      activeTab: 'widget',
-      revealedCount: {}, // wirdId -> number of revealed words
-      memorized: {},     // wirdId -> boolean
+      activeTab: 'home',
+      settings: {
+        mode: 'shortSurahs', // shortSurahs | juz | surah
+        startJuz: 30,
+        startSurah: 112,
+        schedule: 'بعد الفجر',
+        surpriseEnabled: true,
+        surpriseFreq: 'daily',
+        cloudSync: true
+      },
+      draftSettings: null,
+      stepIndex: 0,
+      completedCount: 0,
+      revealedCount: 0,
       peekIndex: null,
+      hintsLeft: 3,
       isListening: false,
       isPlayingAudio: false,
       demoTimer: null,
@@ -723,36 +690,29 @@
       recognition: null
     };
 
-    // Load saved progress safely
     try {
-      const saved = localStorage.getItem('sanad_state_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') {
-          state.memorized = parsed.memorized || {};
-          state.revealedCount = parsed.revealedCount || {};
-        }
+      const saved = JSON.parse(localStorage.getItem('sanad_v2_state') || 'null');
+      if (saved && typeof saved === 'object') {
+        if (saved.settings) state.settings = { ...state.settings, ...saved.settings };
+        state.stepIndex = saved.stepIndex || 0;
+        state.completedCount = saved.completedCount || 0;
       }
-    } catch (e) {
-      // ignore storage errors
-    }
+    } catch (e) {}
 
     function saveState() {
       try {
-        localStorage.setItem('sanad_state_v1', JSON.stringify({
-          memorized: state.memorized,
-          revealedCount: state.revealedCount
+        localStorage.setItem('sanad_v2_state', JSON.stringify({
+          settings: state.settings,
+          stepIndex: state.stepIndex,
+          completedCount: state.completedCount
         }));
-      } catch (e) {
-        // ignore storage errors
-      }
+      } catch (e) {}
     }
 
-    function toArabicDigits(num) {
-      return String(num).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+    function toArabicDigits(n) {
+      return String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
     }
 
-    // Normalize Arabic text for forgiving live speech matching
     function normalizeArabic(str) {
       return (str || '')
         .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
@@ -764,248 +724,226 @@
         .trim();
     }
 
+    function getStartWirdIndex() {
+      if (state.settings.mode === 'juz') {
+        if (state.settings.startJuz === 1) return 1;
+        if (state.settings.startJuz === 29) return 2;
+        return 0;
+      }
+      if (state.settings.mode === 'surah') {
+        const idx = WIRDS.findIndex(w => w.surahNumber === Number(state.settings.startSurah));
+        return idx >= 0 ? idx : 0;
+      }
+      return 0; // shortSurahs starts from Surah Al-Ikhlas
+    }
+
     function getCurrentWird() {
-      return WIRDS[state.currentWirdIndex];
+      const idx = (getStartWirdIndex() + state.stepIndex) % WIRDS.length;
+      return WIRDS[idx];
     }
 
     function getWirdWords(wird) {
-      const words = [];
-      wird.lines.forEach(line => {
-        line.forEach(tok => {
-          if (tok.text) words.push(tok.text);
-        });
-      });
-      return words;
-    }
-
-    function getRevealed(wirdId) {
-      return state.revealedCount[wirdId] || 0;
+      const out = [];
+      wird.lines.forEach(line => line.forEach(tok => { if (tok.text) out.push(tok.text); }));
+      return out;
     }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
-      el.classList.remove('hidden');
-      el.classList.remove('toast-enter');
+      el.classList.remove('hidden', 'toast-enter');
       void el.offsetWidth;
       el.classList.add('toast-enter');
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => {
-        el.classList.add('hidden');
-      }, 2600);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
-    // Tab switching
+    // Splash dismissal
+    function dismissSplash() {
+      const splash = document.getElementById('splashScreen');
+      if (splash) splash.classList.add('fade-out');
+    }
+    setTimeout(dismissSplash, 1700);
+    document.getElementById('splashScreen').addEventListener('click', dismissSplash);
+
+    // Populate Juz 1..30 dropdown
+    const juzSelect = document.getElementById('juzSelect');
+    for (let i = 1; i <= 30; i++) {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = `الجزء ${toArabicDigits(i)}`;
+      juzSelect.appendChild(opt);
+    }
+
     function switchTab(tab) {
       state.activeTab = tab;
-      const widgetView = document.getElementById('widgetView');
-      const reciteView = document.getElementById('reciteView');
-      const tabWidgetBtn = document.getElementById('tabWidgetBtn');
-      const tabReciteBtn = document.getElementById('tabReciteBtn');
+      stopDemo(); stopListening(); stopAudio();
 
-      if (tab === 'widget') {
-        stopDemo();
-        stopListening();
-        stopAudio();
-        widgetView.classList.remove('hidden');
-        reciteView.classList.add('hidden');
-        tabWidgetBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 bg-emerald-deep text-white shadow-sm';
-        tabWidgetBtn.setAttribute('aria-selected', 'true');
-        tabReciteBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 text-muted hover:text-emerald-deep';
-        tabReciteBtn.setAttribute('aria-selected', 'false');
+      ['homeView', 'reciteView', 'settingsView'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['tabHomeBtn', 'tabReciteBtn', 'tabSettingsBtn'].forEach(id => {
+        const b = document.getElementById(id);
+        b.className = 'flex-1 py-2.5 px-2.5 rounded-xl text-sm font-bold transition-all text-muted hover:text-emerald-deep';
+        b.setAttribute('aria-selected', 'false');
+      });
+
+      if (tab === 'home') {
+        document.getElementById('homeView').classList.remove('hidden');
+        document.getElementById('tabHomeBtn').className = 'flex-1 py-2.5 px-2.5 rounded-xl text-sm font-bold transition-all bg-emerald-deep text-white shadow-sm';
+        document.getElementById('tabHomeBtn').setAttribute('aria-selected', 'true');
+      } else if (tab === 'recite') {
+        document.getElementById('reciteView').classList.remove('hidden');
+        document.getElementById('tabReciteBtn').className = 'flex-1 py-2.5 px-2.5 rounded-xl text-sm font-bold transition-all bg-emerald-deep text-white shadow-sm';
+        document.getElementById('tabReciteBtn').setAttribute('aria-selected', 'true');
       } else {
-        widgetView.classList.add('hidden');
-        reciteView.classList.remove('hidden');
-        tabReciteBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 bg-emerald-deep text-white shadow-sm';
-        tabReciteBtn.setAttribute('aria-selected', 'true');
-        tabWidgetBtn.className = 'flex-1 py-2.5 px-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 text-muted hover:text-emerald-deep';
-        tabWidgetBtn.setAttribute('aria-selected', 'false');
+        state.draftSettings = { ...state.settings };
+        renderSettingsForm();
+        document.getElementById('settingsView').classList.remove('hidden');
+        document.getElementById('tabSettingsBtn').className = 'flex-1 py-2.5 px-2.5 rounded-xl text-sm font-bold transition-all bg-emerald-deep text-white shadow-sm';
+        document.getElementById('tabSettingsBtn').setAttribute('aria-selected', 'true');
       }
       renderAll();
     }
 
-    function selectWird(index) {
-      stopDemo();
-      stopListening();
-      stopAudio();
-      state.currentWirdIndex = index;
-      state.peekIndex = null;
-      renderAll();
+    function setToggleUI(btn, enabled) {
+      btn.setAttribute('aria-checked', String(enabled));
+      btn.className = enabled
+        ? 'w-12 h-7 rounded-full bg-emerald-deep p-1 transition-all flex items-center justify-start shrink-0'
+        : 'w-12 h-7 rounded-full bg-gray-300 p-1 transition-all flex items-center justify-end shrink-0';
     }
 
-    // Render wird selector chips
-    function renderWirdSelector() {
-      const container = document.getElementById('wirdSelector');
-      container.innerHTML = '';
-      let doneCount = 0;
-
-      WIRDS.forEach((wird, idx) => {
-        const isSelected = idx === state.currentWirdIndex;
-        const isDone = Boolean(state.memorized[wird.id]);
-        if (isDone) doneCount++;
-
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = isSelected
-          ? 'p-2.5 rounded-2xl border-2 border-emerald-deep bg-white shadow-sm text-center transition-all'
-          : 'p-2.5 rounded-2xl border border-gold-muted/25 bg-white/60 hover:bg-white text-center transition-all';
-
-        btn.innerHTML = `
-          <div class="flex items-center justify-center gap-1 text-xs font-extrabold ${isSelected ? 'text-emerald-deep' : 'text-ink'}">
-            <span>${wird.shortTitle}</span>
-            ${isDone ? '<span class="inline-block w-2 h-2 rounded-full bg-gold-muted" title="تم حفظه"></span>' : ''}
-          </div>
-          <div class="text-[10px] font-bold text-muted mt-0.5">ص ${wird.page} · (${wird.range})</div>
-        `;
-        btn.addEventListener('click', () => selectWird(idx));
-        container.appendChild(btn);
+    function renderSettingsForm() {
+      const s = state.draftSettings || state.settings;
+      document.querySelectorAll('.mode-option').forEach(btn => {
+        const active = btn.dataset.mode === s.mode;
+        btn.className = active
+          ? 'mode-option p-3 rounded-2xl border-2 border-emerald-deep bg-emerald-soft text-emerald-deep text-right transition-all'
+          : 'mode-option p-3 rounded-2xl border-2 border-gold-muted/25 bg-parchment text-ink text-right transition-all hover:bg-cream';
       });
-
-      document.getElementById('streakBadge').textContent = `المُنجَز: ${toArabicDigits(doneCount)} / ${toArabicDigits(WIRDS.length)}`;
+      document.getElementById('juzPickerWrap').classList.toggle('hidden', s.mode !== 'juz');
+      document.getElementById('surahPickerWrap').classList.toggle('hidden', s.mode !== 'surah');
+      document.getElementById('juzSelect').value = s.startJuz;
+      document.getElementById('surahSelect').value = s.startSurah;
+      document.getElementById('reciteSchedule').value = s.schedule;
+      document.getElementById('surpriseFreq').value = s.surpriseFreq;
+      setToggleUI(document.getElementById('surpriseToggleBtn'), s.surpriseEnabled);
+      document.getElementById('surpriseFreqWrap').classList.toggle('hidden', !s.surpriseEnabled);
+      setToggleUI(document.getElementById('syncToggleBtn'), s.cloudSync);
     }
 
-    // Render Widget View (4 full Quran lines)
-    function renderWidget() {
+    function renderHome() {
       const wird = getCurrentWird();
-      const totalWords = getWirdWords(wird).length;
-      const rev = Math.min(getRevealed(wird.id), totalWords);
-      const isMem = Boolean(state.memorized[wird.id]);
-      const pct = isMem ? 100 : (totalWords ? Math.round((rev / totalWords) * 100) : 0);
+      const total = getWirdWords(wird).length;
+      const pct = total ? Math.round((Math.min(state.revealedCount, total) / total) * 100) : 0;
 
+      const modeLabel = state.settings.mode === 'shortSurahs'
+        ? 'السور الصغيرة'
+        : state.settings.mode === 'juz'
+          ? `الجزء ${toArabicDigits(state.settings.startJuz)}`
+          : 'سورة محددة';
+
+      document.getElementById('planSummaryText').textContent = `الخطة: ${modeLabel} · الورد الحالي: ${wird.shortTitle}`;
+      document.getElementById('streakBadge').textContent = `المُنجَز: ${toArabicDigits(state.completedCount)}`;
+      document.getElementById('reminderChip').textContent = `تذكير: ${state.settings.schedule}`;
+      document.getElementById('syncText').textContent = state.settings.cloudSync ? 'متزامن' : 'محلي';
       document.getElementById('widgetMeta').textContent = `${wird.shortTitle} · ص ${wird.page}`;
+      document.getElementById('widgetProgressPct').textContent = `${toArabicDigits(pct)}٪`;
+      document.getElementById('widgetProgressBar').style.width = `${pct}%`;
 
       const linesEl = document.getElementById('widgetLines');
       linesEl.innerHTML = '';
       wird.lines.forEach(line => {
         const row = document.createElement('div');
         row.className = 'widget-mushaf-line';
-        row.innerHTML = line.map(tok => {
-          if (tok.ayah) {
-            return `<span class="ayah-badge">${tok.ayah}</span>`;
-          }
-          return `<span>${tok.text}</span>`;
-        }).join(' ');
+        row.innerHTML = line.map(t => t.ayah ? `<span class="ayah-badge">${t.ayah}</span>` : `<span>${t.text}</span>`).join(' ');
         linesEl.appendChild(row);
       });
-
-      const memBtn = document.getElementById('widgetMemorizedBtn');
-      const memLabel = document.getElementById('widgetMemorizedLabel');
-      if (isMem) {
-        memBtn.className = 'px-5 py-2 rounded-full bg-gold-muted hover:bg-gold-dark text-white text-sm font-bold shadow-md shadow-gold-muted/25 transition-all active:scale-95 flex items-center gap-1.5 shrink-0';
-        memLabel.textContent = 'تم الحفظ';
-        document.getElementById('widgetProgressLabel').textContent = 'مُثبَّت';
-      } else {
-        memBtn.className = 'px-5 py-2 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white text-sm font-bold shadow-md shadow-emerald-deep/20 transition-all active:scale-95 flex items-center gap-1.5 shrink-0';
-        memLabel.textContent = 'حفظتها';
-        document.getElementById('widgetProgressLabel').textContent = 'التثبيت';
-      }
-
-      document.getElementById('widgetProgressPct').textContent = `${toArabicDigits(pct)}٪`;
-      document.getElementById('widgetProgressBar').style.width = `${pct}%`;
     }
 
-    // Render Blank-Page Recitation View (only ayah numbers shown until recited!)
-    function renderRecite(animateWordIndex = null) {
+    function renderRecite(animateIdx = null) {
       const wird = getCurrentWird();
-      const totalWords = getWirdWords(wird).length;
-      const rev = Math.min(getRevealed(wird.id), totalWords);
-      const pct = totalWords ? Math.round((rev / totalWords) * 100) : 0;
+      const total = getWirdWords(wird).length;
+      const rev = Math.min(state.revealedCount, total);
+      const pct = total ? Math.round((rev / total) * 100) : 0;
 
       document.getElementById('reciteTitle').textContent = `${wird.shortTitle} · الآيات ${wird.range}`;
       document.getElementById('surahBanner').textContent = wird.surahName;
       document.getElementById('pageNumberBadge').textContent = `ص ${wird.page}`;
       document.getElementById('recitePct').textContent = `${toArabicDigits(pct)}٪`;
       document.getElementById('reciteProgressBar').style.width = `${pct}%`;
-      document.getElementById('wordCountText').textContent = `تم تسميع ${toArabicDigits(rev)} من ${toArabicDigits(totalWords)} كلمة`;
+      document.getElementById('wordCountText').textContent = `تم تسميع ${toArabicDigits(rev)} من ${toArabicDigits(total)} كلمة`;
 
       const linesEl = document.getElementById('reciteLines');
       linesEl.innerHTML = '';
+      let cursor = 0;
 
-      let wordCursor = 0;
       wird.lines.forEach(line => {
-        const lineDiv = document.createElement('div');
-        lineDiv.className = 'mushaf-line';
-
+        const row = document.createElement('div');
+        row.className = 'mushaf-line';
         line.forEach(tok => {
           if (tok.ayah) {
-            const marker = document.createElement('span');
-            marker.className = 'ayah-badge';
-            marker.textContent = tok.ayah;
-            marker.setAttribute('aria-label', `آية رقم ${tok.ayah}`);
-            lineDiv.appendChild(marker);
+            const b = document.createElement('span');
+            b.className = 'ayah-badge';
+            b.textContent = tok.ayah;
+            row.appendChild(b);
           } else {
-            const idx = wordCursor;
-            const span = document.createElement('span');
-            span.textContent = tok.text;
-
-            if (idx < rev) {
-              span.className = idx === animateWordIndex
-                ? 'recite-word revealed just-revealed'
-                : 'recite-word revealed';
-            } else if (state.peekIndex === idx) {
-              span.className = 'recite-word peek-slot';
-            } else {
-              // Completely blank empty space — no dots, no dashes!
-              span.className = 'recite-word hidden-slot';
-            }
-            lineDiv.appendChild(span);
-            wordCursor++;
+            const idx = cursor++;
+            const sp = document.createElement('span');
+            sp.textContent = tok.text;
+            sp.className = idx < rev
+              ? (idx === animateIdx ? 'recite-word revealed just-revealed' : 'recite-word revealed')
+              : (state.peekIndex === idx ? 'recite-word peek-slot' : 'recite-word hidden-slot');
+            row.appendChild(sp);
           }
         });
-
-        linesEl.appendChild(lineDiv);
+        linesEl.appendChild(row);
       });
 
-      const completion = document.getElementById('completionBanner');
-      if (rev >= totalWords && totalWords > 0) {
-        completion.classList.remove('hidden');
-      } else {
-        completion.classList.add('hidden');
+      document.getElementById('completionBanner').classList.toggle('hidden', !(rev >= total && total > 0));
+      const hb = document.getElementById('hintBtn');
+      if (hb) {
+        hb.textContent = state.hintsLeft > 0
+          ? `تلميح (${toArabicDigits(state.hintsLeft)})`
+          : 'تلميح (إعادة)';
+        hb.className = state.hintsLeft > 0
+          ? 'px-3 py-2 rounded-full bg-cream hover:bg-[#eae4d6] border border-gold-muted/30 text-ink text-xs font-bold transition-all'
+          : 'px-3 py-2 rounded-full bg-gold-light hover:bg-[#efe6d0] border border-gold-muted/60 text-gold-dark text-xs font-bold transition-all';
       }
     }
 
-    function renderAll(animateWordIndex = null) {
-      renderWirdSelector();
-      renderWidget();
-      renderRecite(animateWordIndex);
+    function renderAll(animateIdx = null) {
+      renderHome();
+      renderRecite(animateIdx);
     }
 
-    // Reveal the next word in sequence
-    function revealNextWord() {
-      const wird = getCurrentWird();
-      const total = getWirdWords(wird).length;
-      const cur = getRevealed(wird.id);
-      if (cur >= total) {
-        stopDemo();
-        return false;
-      }
-
+    function advanceToNextWird() {
+      state.stepIndex += 1;
+      state.completedCount += 1;
+      state.revealedCount = 0;
       state.peekIndex = null;
-      state.revealedCount[wird.id] = cur + 1;
+      state.hintsLeft = 3;
+      saveState();
+      renderAll();
+      showToast(`ممتاز! الورد الجديد: ${getCurrentWird().shortTitle}`);
+    }
 
-      if (cur + 1 >= total) {
-        state.memorized[wird.id] = true;
-        saveState();
-        stopDemo();
-        stopListening();
-        renderAll(cur);
-        showToast('أتممت تسميع الأربع سطور كاملة! بارك الله فيك');
+    function revealNextWord() {
+      const total = getWirdWords(getCurrentWird()).length;
+      if (state.revealedCount >= total) { stopDemo(); return false; }
+      const idx = state.revealedCount;
+      state.peekIndex = null;
+      state.revealedCount += 1;
+      renderAll(idx);
+      if (state.revealedCount >= total) {
+        stopDemo(); stopListening();
+        showToast('ما شاء الله! أتممت تسميع الأربع سطور كاملة');
         return false;
       }
-
-      saveState();
-      renderAll(cur);
       return true;
     }
 
-    // Auto demo simulation
     function stopDemo() {
-      if (state.demoTimer) {
-        clearInterval(state.demoTimer);
-        state.demoTimer = null;
-      }
-      const btn = document.getElementById('autoDemoBtn');
-      if (btn) btn.textContent = 'تشغيل تجريبي تلقائي';
+      if (state.demoTimer) { clearInterval(state.demoTimer); state.demoTimer = null; }
+      document.getElementById('autoDemoBtn').textContent = 'تشغيل تجريبي تلقائي';
       if (!state.isListening) {
         document.getElementById('waveBars').classList.remove('listening-active');
         document.getElementById('waveBars').classList.add('opacity-30');
@@ -1013,85 +951,21 @@
     }
 
     function toggleDemo() {
-      if (state.demoTimer) {
-        stopDemo();
-        document.getElementById('micStatus').textContent = 'تم إيقاف التشغيل التجريبي';
-        return;
-      }
-      const wird = getCurrentWird();
-      const total = getWirdWords(wird).length;
-      if (getRevealed(wird.id) >= total) {
-        state.revealedCount[wird.id] = 0;
-        renderAll();
-      }
+      if (state.demoTimer) { stopDemo(); return; }
+      const total = getWirdWords(getCurrentWird()).length;
+      if (state.revealedCount >= total) { state.revealedCount = 0; renderAll(); }
       stopListening();
       document.getElementById('autoDemoBtn').textContent = 'إيقاف التشغيل التجريبي';
       document.getElementById('micStatus').textContent = 'جاري محاكاة التسميع الفوري...';
       document.getElementById('waveBars').classList.add('listening-active');
       document.getElementById('waveBars').classList.remove('opacity-30');
-
       revealNextWord();
-      state.demoTimer = setInterval(() => {
-        const cont = revealNextWord();
-        if (!cont) {
-          stopDemo();
-          document.getElementById('micStatus').textContent = 'اكتمل التسميع بنجاح';
-        }
-      }, 650);
+      state.demoTimer = setInterval(() => { if (!revealNextWord()) stopDemo(); }, 650);
     }
 
-    // Hint / Peek next word for 2 seconds
-    function showHint() {
-      const wird = getCurrentWird();
-      const total = getWirdWords(wird).length;
-      const cur = getRevealed(wird.id);
-      if (cur >= total) {
-        showToast('تم إظهار جميع الكلمات بالفعل');
-        return;
-      }
-      clearTimeout(state.peekTimer);
-      state.peekIndex = cur;
-      renderRecite();
-      state.peekTimer = setTimeout(() => {
-        state.peekIndex = null;
-        renderRecite();
-      }, 2000);
-    }
-
-    // Reset current page back to blank (only ayah numbers)
-    function resetPage() {
-      stopDemo();
-      stopListening();
-      const wird = getCurrentWird();
-      state.revealedCount[wird.id] = 0;
-      state.peekIndex = null;
-      saveState();
-      document.getElementById('transcriptBox').classList.add('hidden');
-      document.getElementById('micStatus').textContent = 'تم إفراغ الأربع سطور — جاهز للتسميع';
-      renderAll();
-    }
-
-    // Reveal all words
-    function showAllWords() {
-      stopDemo();
-      stopListening();
-      const wird = getCurrentWird();
-      state.revealedCount[wird.id] = getWirdWords(wird).length;
-      state.peekIndex = null;
-      saveState();
-      renderAll();
-    }
-
-    // Real Quran Recitation Audio Playback (Mishary Alafasy via public Islamic Network CDN)
     function stopAudio() {
       state.isPlayingAudio = false;
-      if (state.audioObj) {
-        try {
-          state.audioObj.pause();
-          state.audioObj.currentTime = 0;
-        } catch (e) { /* ignore */ }
-        state.audioObj = null;
-      }
+      if (state.audioObj) { try { state.audioObj.pause(); } catch (e) {} state.audioObj = null; }
       document.getElementById('audioPlayIcon').classList.remove('hidden');
       document.getElementById('audioStopIcon').classList.add('hidden');
       document.getElementById('playAudioLabel').textContent = 'تشغيل الصوت';
@@ -1099,57 +973,27 @@
 
     function playNextAyahAudio() {
       const wird = getCurrentWird();
-      if (!state.isPlayingAudio || state.audioAyahCursor >= wird.globalAyahCount) {
-        stopAudio();
-        return;
-      }
-      const ayahGlobalId = wird.globalAyahStart + state.audioAyahCursor;
-      const url = `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${ayahGlobalId}.mp3`;
-      const audio = new Audio(url);
+      if (!state.isPlayingAudio || state.audioAyahCursor >= wird.globalAyahCount) { stopAudio(); return; }
+      const audio = new Audio(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${wird.globalAyahStart + state.audioAyahCursor}.mp3`);
       state.audioObj = audio;
-
-      audio.onended = () => {
-        if (!state.isPlayingAudio) return;
-        state.audioAyahCursor++;
-        playNextAyahAudio();
-      };
-      audio.onerror = () => {
-        stopAudio();
-        showToast('تعذّر تحميل الصوت — تأكد من الاتصال بالإنترنت');
-      };
-
-      const p = audio.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          stopAudio();
-          showToast('تعذّر تشغيل الصوت في هذا المتصفح');
-        });
-      }
+      audio.onended = () => { state.audioAyahCursor++; playNextAyahAudio(); };
+      audio.onerror = () => { stopAudio(); showToast('تعذّر تحميل الصوت حالياً'); };
+      audio.play().catch(() => { stopAudio(); showToast('تعذّر تشغيل الصوت في المتصفح'); });
     }
 
     function toggleAudio() {
-      if (state.isPlayingAudio) {
-        stopAudio();
-        return;
-      }
-      stopListening();
-      stopDemo();
-      state.isPlayingAudio = true;
-      state.audioAyahCursor = 0;
+      if (state.isPlayingAudio) { stopAudio(); return; }
+      stopDemo(); stopListening();
+      state.isPlayingAudio = true; state.audioAyahCursor = 0;
       document.getElementById('audioPlayIcon').classList.add('hidden');
       document.getElementById('audioStopIcon').classList.remove('hidden');
       document.getElementById('playAudioLabel').textContent = 'إيقاف الصوت';
-      showToast('جاري تشغيل التلاوة برواية حفص عن عاصم');
       playNextAyahAudio();
     }
 
-    // Live Arabic Speech Recognition matching
     function stopListening() {
       state.isListening = false;
-      if (state.recognition) {
-        try { state.recognition.stop(); } catch (e) { /* ignore */ }
-        state.recognition = null;
-      }
+      if (state.recognition) { try { state.recognition.stop(); } catch (e) {} state.recognition = null; }
       document.getElementById('micContainer').classList.remove('mic-listening');
       if (!state.demoTimer) {
         document.getElementById('waveBars').classList.remove('listening-active');
@@ -1157,62 +1001,39 @@
       }
     }
 
-    function matchTranscriptToWords(transcript) {
-      const wird = getCurrentWird();
-      const targetWords = getWirdWords(wird).map(normalizeArabic);
-      const spokenTokens = normalizeArabic(transcript).split(/\s+/).filter(Boolean);
-      if (!spokenTokens.length) return;
-
-      let cur = getRevealed(wird.id);
-      let advanced = false;
-
-      for (const spoken of spokenTokens) {
-        if (cur >= targetWords.length) break;
-        const expected = targetWords[cur];
-        if (
-          spoken === expected ||
-          (expected.length >= 3 && (spoken.includes(expected) || expected.includes(spoken)))
-        ) {
-          cur++;
-          advanced = true;
+    function matchTranscript(text) {
+      const target = getWirdWords(getCurrentWird()).map(normalizeArabic);
+      const spoken = normalizeArabic(text).split(/\s+/).filter(Boolean);
+      let cur = state.revealedCount;
+      let changed = false;
+      for (const tok of spoken) {
+        if (cur >= target.length) break;
+        const exp = target[cur];
+        if (tok === exp || (exp.length >= 3 && (tok.includes(exp) || exp.includes(tok)))) {
+          cur++; changed = true;
         }
       }
-
-      if (advanced) {
-        state.revealedCount[wird.id] = cur;
-        if (cur >= targetWords.length) {
-          state.memorized[wird.id] = true;
+      if (changed) {
+        state.revealedCount = cur;
+        renderAll(cur - 1);
+        if (cur >= target.length) {
           stopListening();
           showToast('ما شاء الله! أتممت تسميع الأربع سطور كاملة');
         }
-        saveState();
-        renderAll(cur - 1);
       }
     }
 
     function toggleListening() {
-      if (state.isListening) {
-        stopListening();
-        document.getElementById('micStatus').textContent = 'تم إيقاف الاستماع';
-        return;
-      }
-
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) {
-        document.getElementById('micStatus').textContent = 'المتصفح لا يدعم المايك مباشرة — اضغط "جرّب: كشف الكلمة التالية"';
+      if (state.isListening) { stopListening(); return; }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
         showToast('استخدم زر "كشف الكلمة التالية" أو التشغيل التجريبي');
         return;
       }
-
-      stopDemo();
-      stopAudio();
-
+      stopDemo(); stopAudio();
       try {
-        const rec = new SpeechRecognition();
-        rec.lang = 'ar-EG';
-        rec.continuous = true;
-        rec.interimResults = true;
-
+        const rec = new SR();
+        rec.lang = 'ar-EG'; rec.continuous = true; rec.interimResults = true;
         rec.onstart = () => {
           state.isListening = true;
           document.getElementById('micContainer').classList.add('mic-listening');
@@ -1220,76 +1041,107 @@
           document.getElementById('waveBars').classList.remove('opacity-30');
           document.getElementById('micStatus').textContent = 'جاري الاستماع... اقرأ الآيات بهدوء';
         };
-
-        rec.onresult = (event) => {
-          let fullTranscript = '';
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            fullTranscript += ' ' + event.results[i][0].transcript;
-          }
-          const tBox = document.getElementById('transcriptBox');
-          tBox.textContent = `سمعتُ: ${fullTranscript.trim()}`;
-          tBox.classList.remove('hidden');
-          matchTranscriptToWords(fullTranscript);
+        rec.onresult = (e) => {
+          let t = '';
+          for (let i = e.resultIndex; i < e.results.length; i++) t += ' ' + e.results[i][0].transcript;
+          const box = document.getElementById('transcriptBox');
+          box.textContent = `سمعتُ: ${t.trim()}`;
+          box.classList.remove('hidden');
+          matchTranscript(t);
         };
-
-        rec.onerror = () => {
-          stopListening();
-          document.getElementById('micStatus').textContent = 'تعذّر الوصول للمايك — استخدم أزرار التجربة بالأسفل';
-        };
-
-        rec.onend = () => {
-          if (state.isListening) {
-            stopListening();
-            document.getElementById('micStatus').textContent = 'توقف الاستماع — اضغط المايك للمتابعة';
-          }
-        };
-
+        rec.onerror = () => { stopListening(); document.getElementById('micStatus').textContent = 'تعذّر الوصول للمايك — استخدم أزرار التجربة'; };
+        rec.onend = () => { if (state.isListening) stopListening(); };
         state.recognition = rec;
         rec.start();
-      } catch (e) {
-        stopListening();
-        showToast('تعذّر تشغيل المايك — جرّب أزرار المحاكاة');
-      }
+      } catch (e) { stopListening(); }
     }
 
-    // Wire up all controls
-    document.getElementById('tabWidgetBtn').addEventListener('click', () => switchTab('widget'));
+    // Wire events
+    document.getElementById('tabHomeBtn').addEventListener('click', () => switchTab('home'));
     document.getElementById('tabReciteBtn').addEventListener('click', () => switchTab('recite'));
+    document.getElementById('tabSettingsBtn').addEventListener('click', () => switchTab('settings'));
+    document.getElementById('openSettingsBtn').addEventListener('click', () => switchTab('settings'));
+    document.getElementById('openReciteFromHomeBtn').addEventListener('click', () => switchTab('recite'));
 
-    document.getElementById('widgetMemorizedBtn').addEventListener('click', () => {
-      const wird = getCurrentWird();
-      const willBeMem = !state.memorized[wird.id];
-      state.memorized[wird.id] = willBeMem;
-      saveState();
-      document.getElementById('syncText').textContent = 'تمت المزامنة';
-      renderAll();
-      if (willBeMem) {
-        showToast('تم حفظ الورد ومزامنته — افتح التسميع للتثبيت');
-      } else {
-        showToast('تم إلغاء علامة الحفظ مؤقتاً');
-      }
-    });
-
-    document.getElementById('openReciteFromWidgetBtn').addEventListener('click', () => {
-      switchTab('recite');
-    });
-
-    document.getElementById('nextWirdBtn').addEventListener('click', () => {
-      const nextIdx = (state.currentWirdIndex + 1) % WIRDS.length;
-      selectWird(nextIdx);
-      showToast(`تم الانتقال إلى ${WIRDS[nextIdx].shortTitle}`);
-    });
+    document.getElementById('widgetMemorizedBtn').addEventListener('click', advanceToNextWird);
+    document.getElementById('nextWirdBtn').addEventListener('click', () => { advanceToNextWird(); switchTab('home'); });
 
     document.getElementById('playAudioBtn').addEventListener('click', toggleAudio);
-    document.getElementById('hintBtn').addEventListener('click', showHint);
-    document.getElementById('resetBtn').addEventListener('click', resetPage);
+    document.getElementById('hintBtn').addEventListener('click', () => {
+      const total = getWirdWords(getCurrentWird()).length;
+      if (state.revealedCount >= total) return;
+      clearTimeout(state.peekTimer);
+
+      if (state.hintsLeft <= 0) {
+        stopDemo();
+        stopListening();
+        state.revealedCount = 0;
+        state.peekIndex = null;
+        state.hintsLeft = 3;
+        document.getElementById('transcriptBox').classList.add('hidden');
+        document.getElementById('micStatus').textContent = 'أعدنا الأربع سطور من البداية لتثبيت الحفظ';
+        renderAll();
+        showToast('استنفدت الـ ٣ تلميحات — نعيد الأربع سطور من البداية لتثبيت الحفظ');
+        return;
+      }
+
+      state.hintsLeft -= 1;
+      state.peekIndex = state.revealedCount;
+      renderRecite();
+      if (state.hintsLeft === 0) {
+        showToast('ده آخر تلميح! الضغطة الجاية هتعيد الأربع سطور من البداية');
+      }
+      state.peekTimer = setTimeout(() => { state.peekIndex = null; renderRecite(); }, 2000);
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      stopDemo(); stopListening(); state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3;
+      document.getElementById('transcriptBox').classList.add('hidden');
+      renderAll();
+    });
     document.getElementById('micBtn').addEventListener('click', toggleListening);
     document.getElementById('revealNextBtn').addEventListener('click', revealNextWord);
     document.getElementById('autoDemoBtn').addEventListener('click', toggleDemo);
-    document.getElementById('showAllBtn').addEventListener('click', showAllWords);
+    document.getElementById('showAllBtn').addEventListener('click', () => {
+      stopDemo(); stopListening(); state.revealedCount = getWirdWords(getCurrentWird()).length; renderAll();
+    });
 
-    // Initial render
+    // Settings interactions
+    document.querySelectorAll('.mode-option').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.draftSettings.mode = btn.dataset.mode;
+        renderSettingsForm();
+      });
+    });
+    document.getElementById('juzSelect').addEventListener('change', e => state.draftSettings.startJuz = Number(e.target.value));
+    document.getElementById('surahSelect').addEventListener('change', e => state.draftSettings.startSurah = Number(e.target.value));
+    document.getElementById('reciteSchedule').addEventListener('change', e => state.draftSettings.schedule = e.target.value);
+    document.getElementById('surpriseFreq').addEventListener('change', e => state.draftSettings.surpriseFreq = e.target.value);
+    document.getElementById('surpriseToggleBtn').addEventListener('click', () => {
+      state.draftSettings.surpriseEnabled = !state.draftSettings.surpriseEnabled;
+      renderSettingsForm();
+    });
+    document.getElementById('syncToggleBtn').addEventListener('click', () => {
+      state.draftSettings.cloudSync = !state.draftSettings.cloudSync;
+      renderSettingsForm();
+    });
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      state.settings = { ...state.draftSettings };
+      state.stepIndex = 0;
+      state.revealedCount = 0;
+      state.hintsLeft = 3;
+      saveState();
+      showToast('تم حفظ الإعدادات وتحديث وردك');
+      switchTab('home');
+    });
+    document.getElementById('resetProgressBtn').addEventListener('click', () => {
+      state.stepIndex = 0; state.completedCount = 0; state.revealedCount = 0;
+      saveState();
+      showToast('تمت إعادة التقدم للبداية');
+      switchTab('home');
+    });
+
     renderAll();
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
