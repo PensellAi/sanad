@@ -165,6 +165,8 @@ class WirdRepository {
     ),
   ];
 
+  static FourLineWird get fallbackIkhlas => _sampleSequence.first;
+
   static FourLineWird getWirdForPlan(WirdPlan plan) {
     // في النسخة الكاملة يتم جلب الأربع سطور التالية مباشرة من ملف JSON المحلي للمصحف حسب (startJuz / startSurah + stepIndex)
     int startIdx = 0;

@@ -1,7 +1,7 @@
 name: sanad
 description: تطبيق سند لحفظ وتسميع القرآن الكريم برواية حفص عن عاصم بنظام الأربع سطور والودجت التفاعلي.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -26,3 +26,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/sanad_mascot.png

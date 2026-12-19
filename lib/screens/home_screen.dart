@@ -5,6 +5,9 @@ import '../models/wird_plan.dart';
 class HomeScreen extends StatelessWidget {
   final WirdPlan plan;
   final FourLineWird wird;
+  final bool loading;
+  final int chunkNumber;
+  final int totalChunks;
   final Future<void> Function() onMarkMemorized;
   final VoidCallback onOpenRecitation;
 
@@ -14,7 +17,42 @@ class HomeScreen extends StatelessWidget {
     required this.wird,
     required this.onMarkMemorized,
     required this.onOpenRecitation,
+    this.loading = false,
+    this.chunkNumber = 1,
+    this.totalChunks = 1,
   });
+
+  Future<void> _pinWidget(BuildContext context) async {
+    try {
+      final supported = await HomeWidget.isRequestPinWidgetSupported();
+      if (supported == true) {
+        await HomeWidget.requestPinWidget(
+          qualifiedAndroidName: 'com.sanad.app.sanad.SanadWidgetProvider',
+        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('اختر إضافة لتثبيت ودجت سند على الشاشة الرئيسية')),
+          );
+        }
+      } else {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('اضغط ضغطة طويلة على الشاشة الرئيسية ← التطبيقات المصغّرة (Widgets) ← سند'),
+            ),
+          );
+        }
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('لإضافة الودجت: ضغطة طويلة على الشاشة الرئيسية ← Widgets ← سند'),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +60,11 @@ class HomeScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: LinearProgressIndicator(color: Color(0xFF1B5E4A), backgroundColor: Color(0xFFE8F2EE)),
+          ),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -41,12 +84,15 @@ class HomeScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${wird.surahTitle} · ص ${wird.pageNumber}',
-                    style: const TextStyle(
-                      color: Color(0xFF1B5E4A),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                  Expanded(
+                    child: Text(
+                      '${wird.surahTitle} · ص ${wird.pageNumber} ($chunkNumber/$totalChunks)',
+                      style: const TextStyle(
+                        color: Color(0xFF1B5E4A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Row(
@@ -76,7 +122,7 @@ class HomeScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontFamily: 'Amiri',
-                      fontSize: 20,
+                      fontSize: 19,
                       fontWeight: FontWeight.w700,
                       color: Color(0xFF1F2D27),
                       height: 1.7,
@@ -115,9 +161,7 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         FilledButton.tonalIcon(
-          onPressed: () async {
-            await HomeWidget.requestPinWidget(androidName: 'SanadWidgetProvider');
-          },
+          onPressed: () => _pinWidget(context),
           icon: const Icon(Icons.add_to_home_screen),
           label: const Text('تثبيت الودجت على الشاشة الرئيسية'),
         ),
