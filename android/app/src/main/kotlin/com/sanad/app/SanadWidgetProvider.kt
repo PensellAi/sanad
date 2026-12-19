@@ -1,5 +1,4 @@
-package com.sanad.app
-
+package com.sanad.app.sanad
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
