@@ -1,0 +1,12 @@
+{
+  "name": "سند — حفظ وتسميع القرآن الكريم",
+  "short_name": "سند",
+  "description": "حفظ وتسميع القرآن الكريم برواية حفص عن عاصم بنظام الأربع سطور.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#FAF7F0",
+  "theme_color": "#1B5E4A",
+  "orientation": "portrait"
+}
