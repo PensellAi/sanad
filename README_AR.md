@@ -1,0 +1,59 @@
+# تطبيق سند (Sanad) — مشروع Flutter الحقيقي
+
+هذا المشروع يحتوي على الهيكل الأساسي الجاهز لتشغيل **تطبيق سند** على موبايلك مع **ودجت الشاشة الرئيسية الحقيقي** وتسميع الأربع سطور الفارغة وإعدادات نقطة البداية (السور الصغيرة / جزء معين / سورة معينة).
+
+## 1. الفرق بين GitHub و Cloud Firestore
+- **GitHub:** لرفع الكود ومشاركته وبناء ملف **APK تلقائياً عبر GitHub Actions** لتنزيله على موبايلك بدون تعقيد.
+- **Cloud Firestore:** لتخزين **تقدم المستخدم والإعدادات** (هو بدأ من أنهي جزء أو سورة ووصل لأربع سطور رقم كام) مع عمل التطبيق أوفلاين عبر `SharedPreferences`.
+
+## 2. تشغيله على موبايلك في 4 خطوات
+1. أنشئ مشروع Flutter جديد:
+   `flutter create --org com.sanad.app sanad`
+2. انسخ الملفات الموجودة داخل هذا المجلد (`pubspec.yaml` و`lib/` و`android/...`) مكان الملفات الافتراضية.
+3. نزّل الحزم وشغّل على موبايلك:
+   `flutter pub get`
+   `flutter run`
+4. لاستخراج ملف **APK** للتثبيت المباشر:
+   `flutter build apk --release`
+
+## 3. تفعيل الودجت في AndroidManifest.xml
+أضف داخل وسم `<application>` في `android/app/src/main/AndroidManifest.xml`:
+```xml
+<receiver
+    android:name=".SanadWidgetProvider"
+    android:exported="true">
+    <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+    </intent-filter>
+    <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/sanad_widget_info" />
+</receiver>
+```
+وأضف صلاحية المايكروفون والإنترنت فوق `<application>`:
+```xml
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<uses-permission android:name="android.permission.INTERNET" />
+```
+
+## 4. تفعيل Cloud Firestore
+1. أنشئ مشروعاً مجانياً على Firebase Console وأضف تطبيق Android باسم الحزمة `com.sanad.app`.
+2. نزّل ملف `google-services.json` وضعه داخل `android/app/`.
+3. فعّل **Cloud Firestore** في الوضع التجريبي.
+
+## 5. بناء ملف APK تلقائياً عبر GitHub Actions (بدون Android Studio)
+1. ارفع محتويات هذا المجلد (بما فيها مجلد `.github/workflows/build_apk.yml`) إلى مستودع جديد على **GitHub**.
+2. افتح تبويب **Actions** في المستودع.
+3. ستجد عملية **Build Sanad Android APK** تعمل تلقائياً (أو اضغط **Run workflow**).
+4. بعد انتهاء البناء، نزّل ملف **sanad-release-apk** من قسم **Artifacts** وثبّته مباشرة على موبايلك الأندرويد.
+
+## 6. التجربة الفورية على الآيفون بدون حساب مطور Apple (PWA عبر GitHub Pages)
+1. ارفع محتويات هذا المجلد (بما فيها `web_pwa/` و`.github/workflows/deploy_pwa.yml`) إلى مستودع **GitHub**.
+2. افتح **Settings ← Pages** في المستودع واختر **Source: GitHub Actions**.
+3. من تبويب **Actions** شغّل **Deploy Sanad PWA to GitHub Pages** — هيديك رابط دائم مجاني باسمك.
+4. افتح الرابط في **Safari** على الآيفون واضغط **Share ← Add to Home Screen** (إضافة إلى الشاشة الرئيسية).
+
+## 7. ودجت الآيفون الأصلي (WidgetKit)
+- ملف الودجت جاهز داخل `ios/SanadWidget/SanadWidget.swift`.
+- لتفعيله: افتح المشروع في **Xcode** (على Mac)، وأضف **Widget Extension** باسم `SanadWidget` وفعّل **App Group** باسم `group.com.sanad.app` لكل من التطبيق والودجت.
+- يمكنك تجربته على آيفونك **مجاناً بحساب Apple ID العادي** (صلاحية ٧ أيام قابلة للتجديد)، ولا تحتاج حساب Apple Developer المدفوع إلا عند النشر على **TestFlight** أو **App Store**.
