@@ -28,6 +28,28 @@ class QuranApiService {
         .trim();
   }
 
+  String _stripLeadingBasmalah(String text, int surahNum, int ayahInSurah) {
+    if (surahNum == 1 || surahNum == 9 || ayahInSurah != 1) return text;
+    final patterns = [
+      RegExp(r'^بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَـٰنِ\s+ٱلرَّحِيمِ\s*'),
+      RegExp(r'^بِسْمِ\s+اللَّهِ\s+الرَّحْمَنِ\s+الرَّحِيمِ\s*'),
+      RegExp(r'^بسم\s+الله\s+الرحمن\s+الرحيم\s*'),
+    ];
+    for (final p in patterns) {
+      if (p.hasMatch(text)) return text.replaceFirst(p, '').trim();
+    }
+    final words = text.split(RegExp(r'\s+'));
+    if (words.length >= 5) {
+      final normFirst = words.take(4).join(' ')
+          .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
+          .replaceAll('ٱ', 'ا');
+      if (normFirst.contains('بسم الله الرحمن الرحيم')) {
+        return words.skip(4).join(' ').trim();
+      }
+    }
+    return text;
+  }
+
   String _toArDigits(int n) {
     const ar = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
     return n.toString().split('').map((c) {
@@ -36,100 +58,147 @@ class QuranApiService {
     }).join();
   }
 
-  List<FourLineWird> _sliceAyahsToFourLines(
+  /// تقسيم ذكي ومتوازن لقسم «ورد اليوم»:
+  /// 1) كل ورد يخص سورة واحدة فقط (لا يجمع سورتين أبداً).
+  /// 2) لا يقطع أي آية في المنتصف (ينتهي دائماً عند رقم آية كامل).
+  /// 3) السور القصيرة (≤ 36 كلمة) تُعرض كاملة في ورد واحد.
+  /// 4) السور الأكبر تُقسّم بالتساوي (نص ونص / ثلث وثلث...) بدون ترك سطر وحيد في الآخر.
+  List<DailyWird> _sliceSingleSurahBalanced(
+    List<Map<String, dynamic>> ayahs,
+    String fallbackTitle,
+    int fallbackSurahNumber,
+    int fallbackJuz,
+  ) {
+    if (ayahs.isEmpty) return const [];
+
+    final prepared = <Map<String, dynamic>>[];
+    int totalWords = 0;
+
+    for (final a in ayahs) {
+      final sMap = a['surah'] as Map<String, dynamic>?;
+      final sNum = sMap != null ? (sMap['number'] as int) : fallbackSurahNumber;
+      final sTitle = sMap != null ? _clean(sMap['name'] as String) : fallbackTitle;
+      final aInSurah = (a['numberInSurah'] as int?) ?? 1;
+      final cleaned = _clean(_stripLeadingBasmalah((a['text'] as String?) ?? '', sNum, aInSurah));
+      final words = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+      totalWords += words.length;
+      prepared.add({
+        'words': words,
+        'ayahInSurah': aInSurah,
+        'globalNum': (a['number'] as int?) ?? 1,
+        'page': (a['page'] as int?) ?? 1,
+        'juz': (a['juz'] as int?) ?? fallbackJuz,
+        'surahNum': sNum,
+        'surahTitle': sTitle,
+      });
+    }
+
+    DailyWird buildChunk(List<Map<String, dynamic>> slice) {
+      final first = slice.first;
+      final sNum = first['surahNum'] as int;
+      final showBasmalah = (first['ayahInSurah'] as int) == 1 && sNum != 1 && sNum != 9;
+      final tokens = <AyahToken>[];
+      final globals = <int>[];
+
+      for (final p in slice) {
+        globals.add(p['globalNum'] as int);
+        for (final w in (p['words'] as List<String>)) {
+          tokens.add(AyahToken.word(w));
+        }
+        tokens.add(AyahToken.ayah(_toArDigits(p['ayahInSurah'] as int)));
+      }
+
+      return DailyWird(
+        surahTitle: first['surahTitle'] as String,
+        surahNumber: sNum,
+        pageNumber: first['page'] as int,
+        juzNumber: first['juz'] as int,
+        showBasmalah: showBasmalah,
+        globalAyahNumbers: globals,
+        tokens: tokens,
+      );
+    }
+
+    // 1) لو السورة قصيرة (حتى ~36 كلمة): تبقى كاملة في ورد واحد
+    if (totalWords <= 36 || prepared.length == 1) {
+      return [buildChunk(prepared)];
+    }
+
+    // 2) احسب عدد الأوراد المتوازن (حوالي ~20 كلمة للورد بدون بقايا سطر يتيم)
+    int numChunks = (totalWords / 20.0).round();
+    if (numChunks < 2) numChunks = 2;
+    if (numChunks > prepared.length) numChunks = prepared.length;
+
+    final chunks = <DailyWird>[];
+    int startIdx = 0;
+    int consumedWords = 0;
+
+    for (int c = 0; c < numChunks; c++) {
+      final remainingChunks = numChunks - c;
+      if (remainingChunks == 1) {
+        chunks.add(buildChunk(prepared.sublist(startIdx)));
+        break;
+      }
+
+      final remainingWords = totalWords - consumedWords;
+      final idealChunkWords = remainingWords / remainingChunks;
+      final maxEnd = prepared.length - (remainingChunks - 1);
+
+      int bestEnd = startIdx + 1;
+      int running = (prepared[startIdx]['words'] as List<String>).length;
+      double bestDiff = (running - idealChunkWords).abs();
+
+      int sum = running;
+      for (int i = startIdx + 1; i < maxEnd; i++) {
+        sum += (prepared[i]['words'] as List<String>).length;
+        final diff = (sum - idealChunkWords).abs();
+        if (diff <= bestDiff) {
+          bestDiff = diff;
+          bestEnd = i + 1;
+          running = sum;
+        } else if (sum > idealChunkWords) {
+          break;
+        }
+      }
+
+      chunks.add(buildChunk(prepared.sublist(startIdx, bestEnd)));
+      consumedWords += running;
+      startIdx = bestEnd;
+    }
+
+    return chunks;
+  }
+
+  /// يضمن عدم دمج سورتين في ورد واحد حتى داخل استدعاء الجزء (Juz)
+  List<DailyWird> _groupBySurahThenBalance(
     List<dynamic> ayahs,
     String fallbackTitle,
     int fallbackSurahNumber,
     int fallbackJuz,
   ) {
-    final tokens = <Map<String, dynamic>>[];
+    final grouped = <int, List<Map<String, dynamic>>>{};
+    final order = <int>[];
+
     for (final raw in ayahs) {
       final a = raw as Map<String, dynamic>;
-      final surahMap = a['surah'] as Map<String, dynamic>?;
-      final sTitle = surahMap != null ? _clean(surahMap['name'] as String) : fallbackTitle;
-      final sNum = surahMap != null ? (surahMap['number'] as int) : fallbackSurahNumber;
-      final page = (a['page'] as int?) ?? 1;
-      final juz = (a['juz'] as int?) ?? fallbackJuz;
-      final globalNum = (a['number'] as int?) ?? 1;
-      final numInSurah = (a['numberInSurah'] as int?) ?? 1;
-
-      final words = _clean((a['text'] as String?) ?? '')
-          .split(RegExp(r'\s+'))
-          .where((w) => w.isNotEmpty);
-      for (final w in words) {
-        tokens.add({
-          'word': w,
-          'page': page,
-          'juz': juz,
-          'surahTitle': sTitle,
-          'surahNumber': sNum,
-          'globalNum': globalNum,
-        });
+      final sNum = (a['surah'] as Map<String, dynamic>?)?['number'] as int? ?? fallbackSurahNumber;
+      if (!grouped.containsKey(sNum)) {
+        grouped[sNum] = [];
+        order.add(sNum);
       }
-      tokens.add({
-        'ayah': _toArDigits(numInSurah),
-        'page': page,
-        'juz': juz,
-        'surahTitle': sTitle,
-        'surahNumber': sNum,
-        'globalNum': globalNum,
-      });
+      grouped[sNum]!.add(a);
     }
 
-    final lines = <List<Map<String, dynamic>>>[];
-    var curLine = <Map<String, dynamic>>[];
-    var wordsInLine = 0;
-
-    for (final tok in tokens) {
-      curLine.add(tok);
-      if (tok.containsKey('word')) wordsInLine++;
-      if (wordsInLine >= 9 && (tok.containsKey('ayah') || wordsInLine >= 10)) {
-        lines.add(curLine);
-        curLine = [];
-        wordsInLine = 0;
-      }
+    final result = <DailyWird>[];
+    for (final sNum in order) {
+      result.addAll(_sliceSingleSurahBalanced(grouped[sNum]!, fallbackTitle, sNum, fallbackJuz));
     }
-    if (curLine.isNotEmpty) lines.add(curLine);
-
-    final chunks = <FourLineWird>[];
-    for (var i = 0; i < lines.length; i += 4) {
-      final slice = lines.sublist(i, (i + 4).clamp(0, lines.length));
-      while (slice.length < 4) {
-        slice.add([]);
-      }
-      Map<String, dynamic>? first;
-      final globals = <int>[];
-      for (final l in slice) {
-        for (final t in l) {
-          first ??= t;
-          final g = t['globalNum'] as int?;
-          if (g != null && !globals.contains(g)) globals.add(g);
-        }
-      }
-      chunks.add(
-        FourLineWird(
-          surahTitle: (first?['surahTitle'] as String?) ?? fallbackTitle,
-          surahNumber: (first?['surahNumber'] as int?) ?? fallbackSurahNumber,
-          pageNumber: (first?['page'] as int?) ?? 1,
-          juzNumber: (first?['juz'] as int?) ?? fallbackJuz,
-          globalAyahStart: globals.isNotEmpty ? globals.first : 1,
-          globalAyahCount: globals.isNotEmpty ? globals.length : 1,
-          lines: slice
-              .map((l) => l
-                  .map((t) => t.containsKey('ayah')
-                      ? AyahToken.ayah(t['ayah'] as String)
-                      : AyahToken.word(t['word'] as String))
-                  .toList())
-              .toList(),
-        ),
-      );
-    }
-    return chunks.isNotEmpty ? chunks : [WirdRepository.fallbackIkhlas];
+    return result.isNotEmpty ? result : [WirdRepository.fallbackIkhlas];
   }
 
   Future<List<SurahMeta>> fetchAllSurahs() async {
     final prefs = await SharedPreferences.getInstance();
-    final cached = prefs.getString('sanad_surah_list_v1');
+    final cached = prefs.getString('sanad_surah_list_v3');
     if (cached != null) {
       try {
         final list = jsonDecode(cached) as List<dynamic>;
@@ -150,7 +219,7 @@ class QuranApiService {
       if (res.statusCode == 200) {
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         final data = (json['data'] as List<dynamic>);
-        await prefs.setString('sanad_surah_list_v1', jsonEncode(data));
+        await prefs.setString('sanad_surah_list_v3', jsonEncode(data));
         return data
             .map((e) => SurahMeta(
                   number: e['number'] as int,
@@ -169,9 +238,9 @@ class QuranApiService {
     ];
   }
 
-  Future<List<FourLineWird>> fetchSurahChunks(int surahNumber) async {
+  Future<List<DailyWird>> fetchSurahChunks(int surahNumber) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = 'sanad_raw_surah_$surahNumber';
+    final key = 'sanad_raw_surah_v3_$surahNumber';
     String? rawBody = prefs.getString(key);
 
     if (rawBody == null) {
@@ -185,7 +254,7 @@ class QuranApiService {
 
     final json = jsonDecode(rawBody) as Map<String, dynamic>;
     final data = json['data'] as Map<String, dynamic>;
-    return _sliceAyahsToFourLines(
+    return _groupBySurahThenBalance(
       data['ayahs'] as List<dynamic>,
       _clean(data['name'] as String),
       data['number'] as int,
@@ -193,9 +262,9 @@ class QuranApiService {
     );
   }
 
-  Future<List<FourLineWird>> fetchJuzChunks(int juzNumber) async {
+  Future<List<DailyWird>> fetchJuzChunks(int juzNumber) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = 'sanad_raw_juz_$juzNumber';
+    final key = 'sanad_raw_juz_v3_$juzNumber';
     String? rawBody = prefs.getString(key);
 
     if (rawBody == null) {
@@ -209,7 +278,7 @@ class QuranApiService {
 
     final json = jsonDecode(rawBody) as Map<String, dynamic>;
     final data = json['data'] as Map<String, dynamic>;
-    return _sliceAyahsToFourLines(
+    return _groupBySurahThenBalance(
       data['ayahs'] as List<dynamic>,
       'الجزء ${_toArDigits(juzNumber)}',
       0,

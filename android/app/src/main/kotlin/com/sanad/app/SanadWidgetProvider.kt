@@ -1,11 +1,12 @@
 package com.sanad.app.sanad
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
+import android.view.View
 import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 
 class SanadWidgetProvider : HomeWidgetProvider() {
@@ -15,23 +16,29 @@ class SanadWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences
     ) {
-        val launchIntent = Intent(context, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
+        val reciteIntent = HomeWidgetLaunchIntent.getActivity(
             context,
-            0,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            MainActivity::class.java,
+            Uri.parse("sanad://recite")
+        )
+        val playIntent = HomeWidgetLaunchIntent.getActivity(
+            context,
+            MainActivity::class.java,
+            Uri.parse("sanad://play")
         )
         appWidgetIds.forEach { widgetId ->
+            val basmalah = widgetData.getString("wird_basmalah", "") ?: ""
             val views = RemoteViews(context.packageName, R.layout.sanad_widget).apply {
-                setTextViewText(R.id.wird_header, widgetData.getString("wird_header", "سند · ٤ سطور يومياً"))
-                setTextViewText(R.id.wird_line_1, widgetData.getString("wird_line_1", "قُلْ هُوَ اللَّهُ أَحَدٌ (١)"))
-                setTextViewText(R.id.wird_line_2, widgetData.getString("wird_line_2", "اللَّهُ الصَّمَدُ (٢)"))
-                setTextViewText(R.id.wird_line_3, widgetData.getString("wird_line_3", "لَمْ يَلِدْ وَلَمْ يُولَدْ (٣)"))
-                setTextViewText(R.id.wird_line_4, widgetData.getString("wird_line_4", "وَلَمْ يَكُن لَهُ كُفُوًا أَحَدٌ (٤)"))
+                setTextViewText(R.id.wird_header, widgetData.getString("wird_header", "ورد اليوم"))
                 setTextViewText(R.id.sync_status, widgetData.getString("sync_status", "متزامن"))
-                setOnClickPendingIntent(R.id.btn_memorized, pendingIntent)
-                setOnClickPendingIntent(R.id.wird_header, pendingIntent)
+                setTextViewText(R.id.wird_basmalah, basmalah)
+                setViewVisibility(R.id.wird_basmalah, if (basmalah.isNotEmpty()) View.VISIBLE else View.GONE)
+                setTextViewText(
+                    R.id.wird_text,
+                    widgetData.getString("wird_text", "قُلْ هُوَ اللَّهُ أَحَدٌ (١)")
+                )
+                setOnClickPendingIntent(R.id.btn_memorized, reciteIntent)
+                setOnClickPendingIntent(R.id.btn_play, playIntent)
             }
             appWidgetManager.updateAppWidget(widgetId, views)
         }

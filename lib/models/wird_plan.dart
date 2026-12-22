@@ -1,41 +1,86 @@
 enum StartMode {
-  shortSurahs, // السور الصغيرة (جزء عمّ)
-  juz,         // البدء من جزء معين
-  surah,       // البدء من سورة معينة
+  shortSurahs,
+  juz,
+  surah,
+}
+
+enum AudioMode {
+  repeatWird,       // تكرار ورد اليوم
+  playMemorized,    // تشغيل كل ما تم حفظه
 }
 
 class WirdPlan {
   final StartMode mode;
-  final int startJuz;       // 1..30
-  final int startSurah;     // 1..114
-  final int stepIndex;      // التقدم المتسلسل (كل خطوة = ٤ سطور)
-  final int totalCompletedLines;
+  final int startJuz;
+  final int startSurah;
+  final int currentSurah;
+  final int shortOrderIdx;
+  final int chunkIdx;
+  final int juzCursor;
+  final int totalCompletedAyahs;
+  final List<int> memorizedGlobalAyahs;
+  final AudioMode audioMode;
   final bool cloudSyncEnabled;
+  final String username;
+  final String refCode;
+  final int monthlyPoints;
+  final int verifiedReferrals;
+  final String lastDailyOpenDate;
 
   const WirdPlan({
     this.mode = StartMode.shortSurahs,
     this.startJuz = 30,
     this.startSurah = 112,
-    this.stepIndex = 0,
-    this.totalCompletedLines = 0,
+    this.currentSurah = 112,
+    this.shortOrderIdx = 0,
+    this.chunkIdx = 0,
+    this.juzCursor = 30,
+    this.totalCompletedAyahs = 0,
+    this.memorizedGlobalAyahs = const [],
+    this.audioMode = AudioMode.repeatWird,
     this.cloudSyncEnabled = true,
+    this.username = 'حافظ للقرآن',
+    this.refCode = 'SANAD',
+    this.monthlyPoints = 0,
+    this.verifiedReferrals = 0,
+    this.lastDailyOpenDate = '',
   });
 
   WirdPlan copyWith({
     StartMode? mode,
     int? startJuz,
     int? startSurah,
-    int? stepIndex,
-    int? totalCompletedLines,
+    int? currentSurah,
+    int? shortOrderIdx,
+    int? chunkIdx,
+    int? juzCursor,
+    int? totalCompletedAyahs,
+    List<int>? memorizedGlobalAyahs,
+    AudioMode? audioMode,
     bool? cloudSyncEnabled,
+    String? username,
+    String? refCode,
+    int? monthlyPoints,
+    int? verifiedReferrals,
+    String? lastDailyOpenDate,
   }) {
     return WirdPlan(
       mode: mode ?? this.mode,
       startJuz: startJuz ?? this.startJuz,
       startSurah: startSurah ?? this.startSurah,
-      stepIndex: stepIndex ?? this.stepIndex,
-      totalCompletedLines: totalCompletedLines ?? this.totalCompletedLines,
+      currentSurah: currentSurah ?? this.currentSurah,
+      shortOrderIdx: shortOrderIdx ?? this.shortOrderIdx,
+      chunkIdx: chunkIdx ?? this.chunkIdx,
+      juzCursor: juzCursor ?? this.juzCursor,
+      totalCompletedAyahs: totalCompletedAyahs ?? this.totalCompletedAyahs,
+      memorizedGlobalAyahs: memorizedGlobalAyahs ?? this.memorizedGlobalAyahs,
+      audioMode: audioMode ?? this.audioMode,
       cloudSyncEnabled: cloudSyncEnabled ?? this.cloudSyncEnabled,
+      username: username ?? this.username,
+      refCode: refCode ?? this.refCode,
+      monthlyPoints: monthlyPoints ?? this.monthlyPoints,
+      verifiedReferrals: verifiedReferrals ?? this.verifiedReferrals,
+      lastDailyOpenDate: lastDailyOpenDate ?? this.lastDailyOpenDate,
     );
   }
 
@@ -43,9 +88,19 @@ class WirdPlan {
         'mode': mode.name,
         'startJuz': startJuz,
         'startSurah': startSurah,
-        'stepIndex': stepIndex,
-        'totalCompletedLines': totalCompletedLines,
+        'currentSurah': currentSurah,
+        'shortOrderIdx': shortOrderIdx,
+        'chunkIdx': chunkIdx,
+        'juzCursor': juzCursor,
+        'totalCompletedAyahs': totalCompletedAyahs,
+        'memorizedGlobalAyahs': memorizedGlobalAyahs,
+        'audioMode': audioMode.name,
         'cloudSyncEnabled': cloudSyncEnabled,
+        'username': username,
+        'refCode': refCode,
+        'monthlyPoints': monthlyPoints,
+        'verifiedReferrals': verifiedReferrals,
+        'lastDailyOpenDate': lastDailyOpenDate,
       };
 
   factory WirdPlan.fromMap(Map<String, dynamic> map) {
@@ -54,13 +109,29 @@ class WirdPlan {
       (e) => e.name == modeName,
       orElse: () => StartMode.shortSurahs,
     );
+    final audioName = map['audioMode'] as String? ?? 'repeatWird';
+    final audioMode = AudioMode.values.firstWhere(
+      (e) => e.name == audioName,
+      orElse: () => AudioMode.repeatWird,
+    );
+    final rawMem = map['memorizedGlobalAyahs'] as List<dynamic>? ?? const [];
     return WirdPlan(
       mode: mode,
       startJuz: (map['startJuz'] as num?)?.toInt() ?? 30,
       startSurah: (map['startSurah'] as num?)?.toInt() ?? 112,
-      stepIndex: (map['stepIndex'] as num?)?.toInt() ?? 0,
-      totalCompletedLines: (map['totalCompletedLines'] as num?)?.toInt() ?? 0,
+      currentSurah: (map['currentSurah'] as num?)?.toInt() ?? 112,
+      shortOrderIdx: (map['shortOrderIdx'] as num?)?.toInt() ?? 0,
+      chunkIdx: (map['chunkIdx'] as num?)?.toInt() ?? 0,
+      juzCursor: (map['juzCursor'] as num?)?.toInt() ?? 30,
+      totalCompletedAyahs: (map['totalCompletedAyahs'] as num?)?.toInt() ?? 0,
+      memorizedGlobalAyahs: rawMem.map((e) => (e as num).toInt()).toList(),
+      audioMode: audioMode,
       cloudSyncEnabled: map['cloudSyncEnabled'] as bool? ?? true,
+      username: (map['username'] as String?) ?? 'حافظ للقرآن',
+      refCode: (map['refCode'] as String?) ?? 'SANAD',
+      monthlyPoints: (map['monthlyPoints'] as num?)?.toInt() ?? 0,
+      verifiedReferrals: (map['verifiedReferrals'] as num?)?.toInt() ?? 0,
+      lastDailyOpenDate: (map['lastDailyOpenDate'] as String?) ?? '',
     );
   }
 }
@@ -72,110 +143,64 @@ class AyahToken {
   const AyahToken.ayah(this.ayahNumber) : word = null;
 }
 
-class FourLineWird {
+class DailyWird {
   final String surahTitle;
   final int surahNumber;
   final int pageNumber;
   final int juzNumber;
-  final int globalAyahStart;
-  final int globalAyahCount;
-  final List<List<AyahToken>> lines; // ٤ سطور بالظبط
+  final bool showBasmalah; // البسملة تظهر منفصلة فوق الآية الأولى (ما عدا الفاتحة والتوبة)
+  final List<int> globalAyahNumbers;
+  final List<AyahToken> tokens; // آيات كاملة فقط (بدون قطع نصف آية!)
 
-  const FourLineWird({
+  const DailyWird({
     required this.surahTitle,
     required this.surahNumber,
     required this.pageNumber,
     required this.juzNumber,
-    required this.globalAyahStart,
-    required this.globalAyahCount,
-    required this.lines,
+    required this.showBasmalah,
+    required this.globalAyahNumbers,
+    required this.tokens,
   });
 
-  List<String> get plainLines => lines
-      .map((line) => line
-          .map((t) => t.word ?? '(${t.ayahNumber})')
-          .join(' '))
-      .toList();
+  String get displayText =>
+      tokens.map((t) => t.word ?? '(${t.ayahNumber})').join(' ');
 
   List<String> get allWords => [
-        for (final line in lines)
-          for (final tok in line)
-            if (tok.word != null) tok.word!,
+        for (final tok in tokens)
+          if (tok.word != null) tok.word!,
       ];
 }
 
-/// بيانات مبدئية متسلسلة للتجربة المباشرة — في الإنتاج يتم ربطها بقاعدة بيانات مصحف حفص عن عاصم كاملة (604 صفحة)
-/// مقسّمة بالضبط إلى شرائح من ٤ سطور متتالية.
 class WirdRepository {
-  static const Map<int, String> surahNames = {
-    1: 'الفاتحة',
-    2: 'البقرة',
-    18: 'الكهف',
-    36: 'يس',
-    55: 'الرحمن',
-    67: 'الملك',
-    78: 'النبأ',
-    112: 'الإخلاص',
-    113: 'الفلق',
-    114: 'الناس',
-  };
+  static const String basmalahText = 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ';
 
-  static final List<FourLineWird> _sampleSequence = [
-    const FourLineWird(
-      surahTitle: 'سورة الإخلاص',
-      surahNumber: 112,
-      pageNumber: 604,
-      juzNumber: 30,
-      globalAyahStart: 6222,
-      globalAyahCount: 4,
-      lines: [
-        [AyahToken.word('قُلْ'), AyahToken.word('هُوَ'), AyahToken.word('اللَّهُ'), AyahToken.word('أَحَدٌ'), AyahToken.ayah('١')],
-        [AyahToken.word('اللَّهُ'), AyahToken.word('الصَّمَدُ'), AyahToken.ayah('٢')],
-        [AyahToken.word('لَمْ'), AyahToken.word('يَلِدْ'), AyahToken.word('وَلَمْ'), AyahToken.word('يُولَدْ'), AyahToken.ayah('٣')],
-        [AyahToken.word('وَلَمْ'), AyahToken.word('يَكُن'), AyahToken.word('لَهُ'), AyahToken.word('كُفُوًا'), AyahToken.word('أَحَدٌ'), AyahToken.ayah('٤')],
-      ],
-    ),
-    const FourLineWird(
-      surahTitle: 'سورة الفاتحة',
-      surahNumber: 1,
-      pageNumber: 1,
-      juzNumber: 1,
-      globalAyahStart: 1,
-      globalAyahCount: 7,
-      lines: [
-        [AyahToken.word('بِسْمِ'), AyahToken.word('اللَّهِ'), AyahToken.word('الرَّحْمَنِ'), AyahToken.word('الرَّحِيمِ'), AyahToken.ayah('١'), AyahToken.word('الْحَمْدُ'), AyahToken.word('لِلَّهِ'), AyahToken.word('رَبِّ'), AyahToken.word('الْعَالَمِينَ'), AyahToken.ayah('٢')],
-        [AyahToken.word('الرَّحْمَنِ'), AyahToken.word('الرَّحِيمِ'), AyahToken.ayah('٣'), AyahToken.word('مَالِكِ'), AyahToken.word('يَوْمِ'), AyahToken.word('الدِّينِ'), AyahToken.ayah('٤')],
-        [AyahToken.word('إِيَّاكَ'), AyahToken.word('نَعْبُدُ'), AyahToken.word('وَإِيَّاكَ'), AyahToken.word('نَسْتَعِينُ'), AyahToken.ayah('٥'), AyahToken.word('اهْدِنَا'), AyahToken.word('الصِّرَاطَ'), AyahToken.word('الْمُسْتَقِيمَ'), AyahToken.ayah('٦')],
-        [AyahToken.word('صِرَاطَ'), AyahToken.word('الَّذِينَ'), AyahToken.word('أَنْعَمْتَ'), AyahToken.word('عَلَيْهِمْ'), AyahToken.word('غَيْرِ'), AyahToken.word('الْمَغْضُوبِ'), AyahToken.word('عَلَيْهِمْ'), AyahToken.word('وَلَا'), AyahToken.word('الضَّالِّينَ'), AyahToken.ayah('٧')],
-      ],
-    ),
-    const FourLineWird(
-      surahTitle: 'سورة الملك',
-      surahNumber: 67,
-      pageNumber: 562,
-      juzNumber: 29,
-      globalAyahStart: 5242,
-      globalAyahCount: 3,
-      lines: [
-        [AyahToken.word('تَبَارَكَ'), AyahToken.word('الَّذِي'), AyahToken.word('بِيَدِهِ'), AyahToken.word('الْمُلْكُ'), AyahToken.word('وَهُوَ'), AyahToken.word('عَلَى'), AyahToken.word('كُلِّ'), AyahToken.word('شَيْءٍ'), AyahToken.word('قَدِيرٌ'), AyahToken.ayah('١')],
-        [AyahToken.word('الَّذِي'), AyahToken.word('خَلَقَ'), AyahToken.word('الْمَوْتَ'), AyahToken.word('وَالْحَيَاةَ'), AyahToken.word('لِيَبْلُوَكُمْ'), AyahToken.word('أَيُّكُمْ'), AyahToken.word('أَحْسَنُ')],
-        [AyahToken.word('عَمَلًا'), AyahToken.word('وَهُوَ'), AyahToken.word('الْعَزِيزُ'), AyahToken.word('الْغَفُورُ'), AyahToken.ayah('٢'), AyahToken.word('الَّذِي'), AyahToken.word('خَلَقَ'), AyahToken.word('سَبْعَ'), AyahToken.word('سَمَاوَاتٍ')],
-        [AyahToken.word('طِبَاقًا'), AyahToken.word('مَا'), AyahToken.word('تَرَى'), AyahToken.word('فِي'), AyahToken.word('خَلْقِ'), AyahToken.word('الرَّحْمَنِ'), AyahToken.word('مِن'), AyahToken.word('تَفَاوُتٍ'), AyahToken.word('فَارْجِعِ'), AyahToken.word('الْبَصَرَ'), AyahToken.word('هَلْ'), AyahToken.word('تَرَى'), AyahToken.word('مِن'), AyahToken.word('فُطُورٍ'), AyahToken.ayah('٣')],
-      ],
-    ),
-  ];
-
-  static FourLineWird get fallbackIkhlas => _sampleSequence.first;
-
-  static FourLineWird getWirdForPlan(WirdPlan plan) {
-    // في النسخة الكاملة يتم جلب الأربع سطور التالية مباشرة من ملف JSON المحلي للمصحف حسب (startJuz / startSurah + stepIndex)
-    int startIdx = 0;
-    if (plan.mode == StartMode.juz) {
-      startIdx = plan.startJuz == 29 ? 2 : (plan.startJuz == 1 ? 1 : 0);
-    } else if (plan.mode == StartMode.surah) {
-      startIdx = plan.startSurah == 67 ? 2 : (plan.startSurah == 1 ? 1 : 0);
-    }
-    final idx = (startIdx + plan.stepIndex) % _sampleSequence.length;
-    return _sampleSequence[idx];
-  }
+  static const DailyWird fallbackIkhlas = DailyWird(
+    surahTitle: 'سورة الإخلاص',
+    surahNumber: 112,
+    pageNumber: 604,
+    juzNumber: 30,
+    showBasmalah: true,
+    globalAyahNumbers: [6222, 6223, 6224, 6225],
+    tokens: [
+      AyahToken.word('قُلْ'),
+      AyahToken.word('هُوَ'),
+      AyahToken.word('اللَّهُ'),
+      AyahToken.word('أَحَدٌ'),
+      AyahToken.ayah('١'),
+      AyahToken.word('اللَّهُ'),
+      AyahToken.word('الصَّمَدُ'),
+      AyahToken.ayah('٢'),
+      AyahToken.word('لَمْ'),
+      AyahToken.word('يَلِدْ'),
+      AyahToken.word('وَلَمْ'),
+      AyahToken.word('يُولَدْ'),
+      AyahToken.ayah('٣'),
+      AyahToken.word('وَلَمْ'),
+      AyahToken.word('يَكُن'),
+      AyahToken.word('لَهُ'),
+      AyahToken.word('كُفُوًا'),
+      AyahToken.word('أَحَدٌ'),
+      AyahToken.ayah('٤'),
+    ],
+  );
 }

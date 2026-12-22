@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/wird_plan.dart';
+import '../services/quran_api_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   final WirdPlan plan;
@@ -19,7 +20,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late StartMode _mode;
   late int _startJuz;
   late int _startSurah;
+  late AudioMode _audioMode;
   late bool _cloudSync;
+  List<SurahMeta> _surahs = const [];
 
   @override
   void initState() {
@@ -27,7 +30,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _mode = widget.plan.mode;
     _startJuz = widget.plan.startJuz;
     _startSurah = widget.plan.startSurah;
+    _audioMode = widget.plan.audioMode;
     _cloudSync = widget.plan.cloudSyncEnabled;
+    _loadSurahs();
+  }
+
+  Future<void> _loadSurahs() async {
+    final list = await QuranApiService.instance.fetchAllSurahs();
+    if (mounted) setState(() => _surahs = list);
   }
 
   @override
@@ -35,23 +45,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(
-          'نقطة بداية الحفظ (بالترتيب)',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A)),
-        ),
-        const SizedBox(height: 10),
+        const Text('نقطة بداية الحفظ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A))),
+        const SizedBox(height: 8),
         RadioListTile<StartMode>(
           value: StartMode.shortSurahs,
           groupValue: _mode,
           title: const Text('السور الصغيرة (جزء عمّ)'),
-          subtitle: const Text('مثالي للبداية السريعة بأربع سطور قصيرة متدرجة'),
+          subtitle: const Text('الإخلاص ← الفلق ← الناس ← ...'),
           onChanged: (v) => setState(() => _mode = v!),
         ),
         RadioListTile<StartMode>(
           value: StartMode.juz,
           groupValue: _mode,
           title: const Text('ابدأ من جزء معين'),
-          subtitle: const Text('اختر أي جزء من ١ إلى ٣٠ بالترتيب'),
           onChanged: (v) => setState(() => _mode = v!),
         ),
         if (_mode == StartMode.juz)
@@ -60,40 +66,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: DropdownButtonFormField<int>(
               value: _startJuz,
               decoration: const InputDecoration(labelText: 'اختر رقم الجزء'),
-              items: List.generate(
-                30,
-                (i) => DropdownMenuItem(value: i + 1, child: Text('الجزء ${i + 1}')),
-              ),
+              items: List.generate(30, (i) => DropdownMenuItem(value: i + 1, child: Text('الجزء ${i + 1}'))),
               onChanged: (v) => setState(() => _startJuz = v!),
             ),
           ),
         RadioListTile<StartMode>(
           value: StartMode.surah,
           groupValue: _mode,
-          title: const Text('ابدأ من سورة معينة'),
-          subtitle: const Text('اختر السورة التي تريد البدء منها'),
+          title: const Text('ابدأ من سورة معينة (١١٤ سورة)'),
           onChanged: (v) => setState(() => _mode = v!),
         ),
-        if (_mode == StartMode.surah)
+        if (_mode == StartMode.surah && _surahs.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: DropdownButtonFormField<int>(
-              value: _startSurah,
+              value: _surahs.any((s) => s.number == _startSurah) ? _startSurah : _surahs.first.number,
               decoration: const InputDecoration(labelText: 'اختر السورة'),
-              items: WirdRepository.surahNames.entries
-                  .map((e) => DropdownMenuItem(value: e.key, child: Text('${e.key}. سورة ${e.value}')))
+              items: _surahs
+                  .map((s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name}')))
                   .toList(),
               onChanged: (v) => setState(() => _startSurah = v!),
             ),
           ),
         const Divider(height: 28),
+        const Text('وضع تشغيل الصوت والتكرار', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A))),
+        RadioListTile<AudioMode>(
+          value: AudioMode.repeatWird,
+          groupValue: _audioMode,
+          title: const Text('تكرار ورد اليوم'),
+          subtitle: const Text('مثالي للمواصلات والمشي لتثبيت الآية الحالية'),
+          onChanged: (v) => setState(() => _audioMode = v!),
+        ),
+        RadioListTile<AudioMode>(
+          value: AudioMode.playMemorized,
+          groupValue: _audioMode,
+          title: const Text('تشغيل كل ما تم حفظه'),
+          subtitle: const Text('مراجعة مستمرة لكل الآيات التي أتممت تسميعها'),
+          onChanged: (v) => setState(() => _audioMode = v!),
+        ),
+        const Divider(height: 28),
         SwitchListTile(
           value: _cloudSync,
           onChanged: (v) => setState(() => _cloudSync = v),
           title: const Text('مزامنة سحابية (Cloud Firestore)'),
-          subtitle: const Text('يحفظ تقدمك وإعداداتك تلقائياً عند الاتصال'),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFF1B5E4A),
@@ -105,13 +122,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 mode: _mode,
                 startJuz: _startJuz,
                 startSurah: _startSurah,
-                stepIndex: 0,
+                currentSurah: _startSurah,
+                juzCursor: _startJuz,
+                shortOrderIdx: 0,
+                chunkIdx: 0,
+                audioMode: _audioMode,
                 cloudSyncEnabled: _cloudSync,
               ),
             );
             if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('تم حفظ نقطة البداية وتحديث الودجت')),
+              const SnackBar(content: Text('تم حفظ الإعدادات وتحديث ورد اليوم')),
             );
           },
           child: const Text('حفظ الإعدادات وتحديث الورد'),

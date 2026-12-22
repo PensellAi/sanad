@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:home_widget/home_widget.dart';
 import 'screens/home_screen.dart';
 import 'screens/recitation_screen.dart';
 import 'screens/insights_screen.dart';
+import 'screens/leaderboard_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/sync_service.dart';
 import 'services/quran_api_service.dart';
+import 'services/audio_service.dart';
 import 'models/wird_plan.dart';
 
 Future<void> main() async {
@@ -62,7 +65,7 @@ class _SplashGateState extends State<SplashGate> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 1600), () {
+    Future.delayed(const Duration(milliseconds: 550), () {
       if (mounted) setState(() => _ready = true);
     });
   }
@@ -78,31 +81,10 @@ class _SplashGateState extends State<SplashGate> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(28),
-              child: Image.asset(
-                'assets/images/sanad_mascot.png',
-                width: 118,
-                height: 118,
-                fit: BoxFit.cover,
-              ),
+              child: Image.asset('assets/images/sanad_mascot.png', width: 108, height: 108, fit: BoxFit.cover),
             ),
-            const SizedBox(height: 18),
-            const Text(
-              'سند',
-              style: TextStyle(
-                color: Color(0xFF1B5E4A),
-                fontSize: 38,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'المصحف كامل · حفص عن عاصم',
-              style: TextStyle(
-                color: Color(0xFF9C7B37),
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            const SizedBox(height: 14),
+            const Text('سند', style: TextStyle(color: Color(0xFF1B5E4A), fontSize: 36, fontWeight: FontWeight.w800)),
           ],
         ),
       ),
@@ -121,85 +103,129 @@ class _SanadShellState extends State<SanadShell> {
   int _tab = 0;
   bool _loading = false;
   late WirdPlan _plan;
-  List<FourLineWird> _chunks = [WirdRepository.fallbackIkhlas];
-  int _chunkIdx = 0;
-  int _shortOrderIdx = 0;
-  int _currentSurah = 112;
-  int _juzCursor = 30;
-  int _ayahsMemorized = 0;
-  int _surahsCompleted = 0;
+  List<DailyWird> _chunks = [WirdRepository.fallbackIkhlas];
+  int _viewChunkIdx = 0;
 
   @override
   void initState() {
     super.initState();
     _plan = SyncService.instance.loadPlan();
-    _currentSurah = _plan.startSurah;
-    _juzCursor = _plan.startJuz;
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    if (_plan.lastDailyOpenDate != today) {
+      _plan = _plan.copyWith(
+        lastDailyOpenDate: today,
+        monthlyPoints: _plan.monthlyPoints + 1,
+      );
+      SyncService.instance.savePlan(_plan);
+    }
     _loadCurrentSource();
+    _handleWidgetLaunchUri();
   }
 
-  FourLineWird get _currentWird =>
-      _chunks.isNotEmpty ? _chunks[_chunkIdx.clamp(0, _chunks.length - 1)] : WirdRepository.fallbackIkhlas;
+  Future<void> _handleWidgetLaunchUri() async {
+    try {
+      final uri = await HomeWidget.initiallyLaunchedFromHomeWidget();
+      if (uri != null) {
+        if (uri.host == 'recite') {
+          setState(() => _tab = 1);
+        } else if (uri.host == 'play') {
+          final list = _plan.audioMode == AudioMode.playMemorized && _plan.memorizedGlobalAyahs.isNotEmpty
+              ? _plan.memorizedGlobalAyahs
+              : _currentWird.globalAyahNumbers;
+          await SanadAudioService.instance.togglePlayAyahs(list, loop: true);
+        }
+      }
+    } catch (_) {}
+  }
+
+  DailyWird get _currentWird {
+    if (_chunks.isEmpty) return WirdRepository.fallbackIkhlas;
+    return _chunks[_viewChunkIdx.clamp(0, _chunks.length - 1)];
+  }
+
+  DailyWird get _bookmarkedWird {
+    if (_chunks.isEmpty) return WirdRepository.fallbackIkhlas;
+    return _chunks[_plan.chunkIdx.clamp(0, _chunks.length - 1)];
+  }
 
   Future<void> _loadCurrentSource() async {
     setState(() => _loading = true);
     try {
       if (_plan.mode == StartMode.juz) {
-        _chunks = await QuranApiService.instance.fetchJuzChunks(_juzCursor);
+        _chunks = await QuranApiService.instance.fetchJuzChunks(_plan.juzCursor);
       } else if (_plan.mode == StartMode.shortSurahs) {
-        final sNum = QuranApiService.shortSurahOrder[_shortOrderIdx % QuranApiService.shortSurahOrder.length];
-        _currentSurah = sNum;
+        final sNum = QuranApiService.shortSurahOrder[_plan.shortOrderIdx % QuranApiService.shortSurahOrder.length];
+        _plan = _plan.copyWith(currentSurah: sNum);
         _chunks = await QuranApiService.instance.fetchSurahChunks(sNum);
       } else {
-        _chunks = await QuranApiService.instance.fetchSurahChunks(_currentSurah);
+        _chunks = await QuranApiService.instance.fetchSurahChunks(_plan.currentSurah);
       }
-      if (_chunkIdx >= _chunks.length) _chunkIdx = 0;
-      await SyncService.instance.pushWirdToHomeWidget(_currentWird);
+      if (_plan.chunkIdx >= _chunks.length) {
+        _plan = _plan.copyWith(chunkIdx: 0);
+      }
+      _viewChunkIdx = _plan.chunkIdx;
+      await SyncService.instance.savePlan(_plan);
+      await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird);
     } catch (_) {
       _chunks = [WirdRepository.fallbackIkhlas];
-      _chunkIdx = 0;
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _onPlanChanged(WirdPlan updated) async {
-    setState(() {
-      _plan = updated;
-      _chunkIdx = 0;
-      _shortOrderIdx = 0;
-      _currentSurah = updated.startSurah;
-      _juzCursor = updated.startJuz;
-    });
+    setState(() => _plan = updated);
     await SyncService.instance.savePlan(_plan);
     await _loadCurrentSource();
   }
 
-  Future<void> _markMemorizedAndAdvance() async {
-    final addedAyahs = _currentWird.globalAyahCount;
-    setState(() {
-      _ayahsMemorized += addedAyahs;
-      _plan = _plan.copyWith(totalCompletedLines: _plan.totalCompletedLines + 4);
-    });
-    if (_chunkIdx + 1 < _chunks.length) {
-      setState(() => _chunkIdx += 1);
+  /// لا يُستدعى إلا بعد إتمام التسميع الفعلي!
+  Future<void> _onRecitationCompleted() async {
+    final addedGlobals = _currentWird.globalAyahNumbers;
+    final mergedMem = <int>{..._plan.memorizedGlobalAyahs, ...addedGlobals}.toList()..sort();
+
+    if (_plan.chunkIdx + 1 < _chunks.length) {
+      _plan = _plan.copyWith(
+        chunkIdx: _plan.chunkIdx + 1,
+        totalCompletedAyahs: mergedMem.length,
+        memorizedGlobalAyahs: mergedMem,
+        monthlyPoints: _plan.monthlyPoints + 1,
+      );
+      _viewChunkIdx = _plan.chunkIdx;
       await SyncService.instance.savePlan(_plan);
-      await SyncService.instance.pushWirdToHomeWidget(_currentWird);
+      await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird);
+      if (mounted) setState(() => _tab = 0);
       return;
     }
-    setState(() {
-      _surahsCompleted += 1;
-      _chunkIdx = 0;
-      if (_plan.mode == StartMode.shortSurahs) {
-        _shortOrderIdx = (_shortOrderIdx + 1) % QuranApiService.shortSurahOrder.length;
-      } else if (_plan.mode == StartMode.juz) {
-        _juzCursor = _juzCursor >= 30 ? 1 : _juzCursor + 1;
-      } else {
-        _currentSurah = _currentSurah >= 114 ? 1 : _currentSurah + 1;
+
+    // انتقل للسورة / الجزء التالي بالترتيب بدون العودة للأول!
+    int nextShort = _plan.shortOrderIdx;
+    int nextJuz = _plan.juzCursor;
+    int nextSurah = _plan.currentSurah;
+
+    if (_plan.mode == StartMode.shortSurahs) {
+      nextShort = _plan.shortOrderIdx + 1;
+      if (nextShort >= QuranApiService.shortSurahOrder.length) {
+        nextShort = QuranApiService.shortSurahOrder.length - 1;
       }
-    });
+    } else if (_plan.mode == StartMode.juz) {
+      nextJuz = _plan.juzCursor >= 30 ? 30 : _plan.juzCursor + 1;
+    } else {
+      nextSurah = _plan.currentSurah >= 114 ? 114 : _plan.currentSurah + 1;
+    }
+
+    _plan = _plan.copyWith(
+      shortOrderIdx: nextShort,
+      juzCursor: nextJuz,
+      currentSurah: nextSurah,
+      chunkIdx: 0,
+      totalCompletedAyahs: mergedMem.length,
+      memorizedGlobalAyahs: mergedMem,
+      monthlyPoints: _plan.monthlyPoints + 1,
+    );
     await SyncService.instance.savePlan(_plan);
     await _loadCurrentSource();
+    if (mounted) setState(() => _tab = 0);
   }
 
   @override
@@ -209,25 +235,37 @@ class _SanadShellState extends State<SanadShell> {
         plan: _plan,
         wird: _currentWird,
         loading: _loading,
-        chunkNumber: _chunkIdx + 1,
-        totalChunks: _chunks.length,
-        onMarkMemorized: _markMemorizedAndAdvance,
+        isBookmarkedWird: _viewChunkIdx == _plan.chunkIdx,
+        isMemorizedWird: _currentWird.globalAyahNumbers.every((id) => _plan.memorizedGlobalAyahs.contains(id)),
+        canGoPrev: _viewChunkIdx > 0,
+        canGoNext: _viewChunkIdx + 1 < _chunks.length,
+        onPrev: () => setState(() => _viewChunkIdx = (_viewChunkIdx - 1).clamp(0, _chunks.length - 1)),
+        onNext: () => setState(() => _viewChunkIdx = (_viewChunkIdx + 1).clamp(0, _chunks.length - 1)),
+        onReturnToBookmark: () => setState(() => _viewChunkIdx = _plan.chunkIdx),
         onOpenRecitation: () => setState(() => _tab = 1),
       ),
       RecitationScreen(
         wird: _currentWird,
-        onCompleted: () async {
-          await _markMemorizedAndAdvance();
-          if (mounted) setState(() => _tab = 0);
+        onCompleted: _onRecitationCompleted,
+      ),
+      LeaderboardScreen(
+        username: _plan.username,
+        refCode: _plan.refCode,
+        myMonthlyPoints: _plan.monthlyPoints,
+        myCompletedWirds: _plan.memorizedGlobalAyahs.length,
+        myVerifiedReferrals: _plan.verifiedReferrals,
+        onUpdateUsername: (name) async {
+          setState(() => _plan = _plan.copyWith(username: name));
+          await SyncService.instance.savePlan(_plan);
         },
       ),
       InsightsScreen(
-        ayahsMemorized: _ayahsMemorized,
-        surahsCompleted: _surahsCompleted,
-        linesCompleted: _plan.totalCompletedLines,
-        streakDays: _plan.totalCompletedLines > 0 ? 1 : 0,
-        monthAyahs: _ayahsMemorized,
-        sharesCount: 0,
+        ayahsMemorized: _plan.memorizedGlobalAyahs.length,
+        surahsCompleted: _plan.shortOrderIdx,
+        linesCompleted: _plan.memorizedGlobalAyahs.length * 2,
+        streakDays: _plan.memorizedGlobalAyahs.isNotEmpty ? 1 : 0,
+        monthAyahs: _plan.memorizedGlobalAyahs.length,
+        sharesCount: _plan.verifiedReferrals,
       ),
       SettingsScreen(
         plan: _plan,
@@ -243,7 +281,7 @@ class _SanadShellState extends State<SanadShell> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.asset('assets/images/sanad_mascot.png', width: 38, height: 38, fit: BoxFit.cover),
+              child: Image.asset('assets/images/sanad_mascot.png', width: 36, height: 36, fit: BoxFit.cover),
             ),
             const SizedBox(width: 10),
             const Column(
@@ -263,8 +301,9 @@ class _SanadShellState extends State<SanadShell> {
         indicatorColor: const Color(0xFFE8F2EE),
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.widgets_outlined), selectedIcon: Icon(Icons.widgets, color: Color(0xFF1B5E4A)), label: 'الورد'),
+          NavigationDestination(icon: Icon(Icons.widgets_outlined), selectedIcon: Icon(Icons.widgets, color: Color(0xFF1B5E4A)), label: 'ورد اليوم'),
           NavigationDestination(icon: Icon(Icons.mic_none), selectedIcon: Icon(Icons.mic, color: Color(0xFF1B5E4A)), label: 'التسميع'),
+          NavigationDestination(icon: Icon(Icons.emoji_events_outlined), selectedIcon: Icon(Icons.emoji_events, color: Color(0xFF1B5E4A)), label: 'الترتيب'),
           NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights, color: Color(0xFF1B5E4A)), label: 'تقاريري'),
           NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune, color: Color(0xFF1B5E4A)), label: 'الإعدادات'),
         ],
