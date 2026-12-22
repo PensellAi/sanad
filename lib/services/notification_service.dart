@@ -18,6 +18,6 @@ class NotificationTemplates {
 
   static const Map<String, String> surpriseQuiz = {
     'title': 'سند · اختبار مفاجئ',
-    'body': 'تحدي سريع: افتكر آخر ٤ سطور حفظتهم واملأ الصفحة بأرقام الآيات!',
+    'body': 'تحدي سريع: افتكر آخر ورد حفظته واملأ الصفحة بأرقام الآيات!',
   };
 }

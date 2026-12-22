@@ -157,6 +157,9 @@
     .notif-slide { animation: notifIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     @keyframes notifIn { from { opacity: 0; transform: translateY(-18px); } to { opacity: 1; transform: translateY(0); } }
   </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 </head>
 <body class="text-ink antialiased">
 
@@ -178,7 +181,7 @@
         <span id="notifTitle" class="text-xs font-extrabold text-emerald-deep">سند · تذكير الورد</span>
         <span class="text-[10px] text-muted font-bold">الآن</span>
       </div>
-      <p id="notifBody" class="text-xs text-ink font-semibold mt-0.5 leading-relaxed">ما تنساش ورد النهارده — ٤ سطور بس وتثبّت حفظك بإذن الله!</p>
+      <p id="notifBody" class="text-xs text-ink font-semibold mt-0.5 leading-relaxed">ما تنساش ورد النهارده — وردك اليومي في انتظارك لتثبّت حفظك بإذن الله!</p>
     </div>
     <button id="closeNotifBtn" type="button" class="text-muted hover:text-ink text-xs font-bold px-1">✕</button>
   </div>
@@ -220,7 +223,7 @@
       <!-- Daily Motivational Quote Banner -->
       <div class="bg-gradient-to-l from-emerald-soft via-white to-gold-light rounded-2xl border border-gold-muted/30 px-4 py-3 flex items-center gap-3">
         <div class="w-8 h-8 rounded-full bg-gold-muted/20 text-gold-dark flex items-center justify-center shrink-0 font-bold text-sm">✦</div>
-        <p id="dailyQuoteText" class="text-xs sm:text-sm font-bold text-emerald-deep leading-relaxed">«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ» — استمر، ٤ سطور كل يوم تصنع فرقاً عظيماً.</p>
+        <p id="dailyQuoteText" class="text-xs sm:text-sm font-bold text-emerald-deep leading-relaxed">«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ» — استمر، ورد بسيط كل يوم يصنع فرقاً عظيماً.</p>
       </div>
 
       <div class="bg-white/85 rounded-2xl border border-gold-muted/25 px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-bold">
@@ -322,7 +325,7 @@
         </div>
         <div id="reciteLines" class="space-y-1 min-h-[210px] flex flex-col justify-center"></div>
         <div id="completionBanner" class="hidden mt-4 p-3.5 rounded-2xl bg-emerald-soft border border-emerald-deep/25 text-center">
-          <p class="text-sm font-extrabold text-emerald-deep mb-1">ما شاء الله! أتممت تسميع الأربع سطور كاملة</p>
+          <p class="text-sm font-extrabold text-emerald-deep mb-1">ما شاء الله! أتممت تسميع الورد بالكامل</p>
           <p class="text-xs text-muted mb-2.5">تم تسجيل الإنجاز في تقاريرك — جاهز للورد التالي.</p>
           <button id="nextWirdBtn" type="button" class="px-5 py-2 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-bold shadow-sm">الورد التالي</button>
         </div>
@@ -404,7 +407,7 @@
         <div class="bg-white rounded-2xl border border-gold-muted/25 p-3.5 text-center shadow-sm">
           <p class="text-[11px] font-bold text-muted">الأسطر المُنجَزة</p>
           <p id="insLines" class="text-2xl font-extrabold text-emerald-deep mt-1">٠</p>
-          <p class="text-[10px] text-muted">٤ سطور / ورد</p>
+          <p class="text-[10px] text-muted">آيات كاملة</p>
         </div>
       </div>
 
@@ -424,7 +427,7 @@
               <h3 class="text-sm font-extrabold text-emerald-deep">إنجاز الشهر</h3>
               <span id="insMonthCount" class="text-xs font-extrabold text-emerald-deep bg-emerald-soft px-2.5 py-0.5 rounded-full">٠ آية</span>
             </div>
-            <p class="text-xs text-muted leading-relaxed">لو كملت بمعدل **٤ سطور يومياً**، تقدر تختم حوالي **١٠٠–١٢٠ سطر** كل شهر بثبات من غير ضغط.</p>
+            <p class="text-xs text-muted leading-relaxed">لو كملت بمعدل **وردك اليومي**، تقدر تختم حوالي **١٠٠–١٢٠ سطر** كل شهر بثبات من غير ضغط.</p>
           </div>
           <div class="mt-3 pt-3 border-t border-gold-muted/20 flex items-center justify-between text-xs font-bold">
             <span class="text-muted">تذاكر إتمام حفظ ورد</span>
@@ -481,11 +484,25 @@
             </p>
           </div>
         </div>
-        <div class="mt-3.5 flex flex-wrap items-center gap-2">
-          <button id="googleSignInBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-extrabold shadow-sm active:scale-95">
-            تسجيل الدخول بـ Google (تجريبي)
-          </button>
-          <span id="accountBadge" class="text-xs font-bold text-muted bg-cream px-3 py-1.5 rounded-full">وضع الزائر — محفوظ على الجهاز</span>
+        <div class="mt-3.5 space-y-2.5">
+          <div id="signedOutPanel" class="space-y-2.5">
+            <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-extrabold shadow-sm active:scale-95">
+              تسجيل الدخول بـ Google (حقيقي)
+            </button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="authEmail" type="email" placeholder="البريد الإلكتروني" class="rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2 text-xs font-bold text-ink">
+              <input id="authPassword" type="password" placeholder="كلمة المرور (٦ أحرف+)" class="rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2 text-xs font-bold text-ink">
+            </div>
+            <div class="flex gap-2">
+              <button id="emailSignInBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-cream hover:bg-[#e8e1d2] border border-gold-muted/35 text-ink text-xs font-bold">دخول بالإيميل</button>
+              <button id="emailSignUpBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-gold-light hover:bg-[#efe6d0] border border-gold-muted/50 text-emerald-deep text-xs font-bold">إنشاء حساب جديد</button>
+            </div>
+          </div>
+          <div id="signedInPanel" class="hidden flex flex-wrap items-center justify-between gap-2 bg-emerald-soft border border-emerald-deep/20 rounded-2xl p-3">
+            <span id="accountBadge" class="text-xs font-bold text-emerald-deep">متصل</span>
+            <button id="signOutBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-gold-muted/40 text-xs font-bold text-ink">تسجيل الخروج</button>
+          </div>
+          <p id="authStatusMsg" class="text-[11px] font-bold text-muted">وضع الزائر — بياناتك محفوظة على الجهاز حالياً</p>
         </div>
       </div>
 
@@ -599,16 +616,16 @@
     ];
 
     const QUOTES = [
-      '«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ» — ٤ سطور كل يوم تصنع فرقاً عظيماً.',
+      '«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ» — ورد بسيط كل يوم يصنع فرقاً عظيماً.',
       '«الْمَاهِرُ بِالْقُرْآنِ مَعَ السَّفَرَةِ الْكِرَامِ الْبَرَرَةِ» — خطوة ثابتة كل يوم تكفي.',
       '«أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ» — ثباتك على الورد هو الكنز الحقيقي.',
       '«وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ» — ابدأ وتوكل على الله.'
     ];
 
     const NOTIF_MESSAGES = [
-      { title: 'سند · ما تنساش ورد النهارده', body: '٤ سطور بس في انتظارك — ادخل احفظهم وثبّتهم دلوقتي.' },
+      { title: 'سند · ما تنساش ورد النهارده', body: 'وردك اليومي في انتظارك — ادخل احفظه وثبّته دلوقتي.' },
       { title: 'سند · وقت التسميع', body: 'جاهز تختبر حفظك على الصفحة الفارغة؟ خد دقيقتين وسمّع وردك.' },
-      { title: 'سند · اختبار مفاجئ', body: 'تحدي سريع: افتكر آخر ٤ سطور حفظتهم واملأ الصفحة بأرقام الآيات!' }
+      { title: 'سند · اختبار مفاجئ', body: 'تحدي سريع: افتكر آخر ورد حفظته واملأ الصفحة بأرقام الآيات!' }
     ];
 
     const state = {
@@ -993,13 +1010,7 @@
 
       const ab = document.getElementById('accountBadge');
       const gbtn = document.getElementById('googleSignInBtn');
-      if (state.account.signedIn) {
-        ab.textContent = `متصل: ${state.account.email}`;
-        gbtn.textContent = 'تسجيل الخروج';
-      } else {
-        ab.textContent = 'وضع الزائر — محفوظ على الجهاز';
-        gbtn.textContent = 'تسجيل الدخول بـ Google (تجريبي)';
-      }
+      if (ab && state.account.signedIn) ab.textContent = `متصل: ${state.account.email}`;
     }
 
     function renderAll(animateIdx = null) { renderHome(); renderRecite(animateIdx); renderInsights(); }
@@ -1035,7 +1046,7 @@
       const total = getChunkWords(getCurrentChunk()).length;
       if (state.revealedCount >= total) { stopDemo(); return false; }
       const idx = state.revealedCount; state.peekIndex = null; state.revealedCount += 1; renderAll(idx);
-      if (state.revealedCount >= total) { stopDemo(); stopListening(); showToast('ما شاء الله! أتممت تسميع الأربع سطور كاملة'); return false; }
+      if (state.revealedCount >= total) { stopDemo(); stopListening(); showToast('ما شاء الله! أتممت تسميع الورد بالكامل'); return false; }
       return true;
     }
 
@@ -1094,7 +1105,7 @@
       }
       if (changed) {
         state.revealedCount = cur; renderAll(cur - 1);
-        if (cur >= target.length) { stopListening(); showToast('ما شاء الله! أتممت تسميع الأربع سطور كاملة'); }
+        if (cur >= target.length) { stopListening(); showToast('ما شاء الله! أتممت تسميع الورد بالكامل'); }
       }
     }
     function toggleListening() {
@@ -1129,10 +1140,10 @@
       clearTimeout(state.peekTimer);
       if (state.hintsLeft <= 0) {
         stopDemo(); stopListening(); state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3;
-        renderAll(); showToast('استنفدت الـ ٣ تلميحات — نعيد الأربع سطور لتثبيت الحفظ'); return;
+        renderAll(); showToast('استنفدت الـ ٣ تلميحات — نعيد الورد لتثبيت الحفظ'); return;
       }
       state.hintsLeft -= 1; state.peekIndex = state.revealedCount; renderRecite();
-      if (state.hintsLeft === 0) showToast('ده آخر تلميح! الضغطة الجاية هتعيد الأربع سطور من البداية');
+      if (state.hintsLeft === 0) showToast('ده آخر تلميح! الضغطة الجاية هتعيد الورد من البداية');
       state.peekTimer = setTimeout(() => { state.peekIndex = null; renderRecite(); }, 2000);
     });
     document.getElementById('micBtn').addEventListener('click', toggleListening);
@@ -1157,7 +1168,7 @@
 
     const inviteUrl = `https://pensellai.github.io/sanad/?ref=${state.stats.refCode}`;
     document.getElementById('shareAppBtn').addEventListener('click', async () => {
-      const shareData = { title: 'تطبيق سند — حفظ القرآن الكريم', text: 'جرّب تطبيق سند لحفظ القرآن ٤ سطور يومياً مع تسميع تفاعلي:', url: inviteUrl };
+      const shareData = { title: 'تطبيق سند — حفظ القرآن الكريم', text: 'جرّب تطبيق سند لحفظ القرآن وردك اليومي مع تسميع تفاعلي:', url: inviteUrl };
       if (navigator.share) { try { await navigator.share(shareData); } catch (e) {} }
       recordShareReward();
     });
@@ -1168,12 +1179,178 @@
       recordShareReward();
     });
 
-    // Optional Google Account demo toggle
-    document.getElementById('googleSignInBtn').addEventListener('click', () => {
-      state.account.signedIn = !state.account.signedIn;
-      state.account.email = state.account.signedIn ? 'user@gmail.com' : '';
-      saveState(); renderSettingsForm(); renderHome();
-      showToast(state.account.signedIn ? 'تم ربط الحساب (تجريبي) — في Flutter يتم عبر Firebase Auth' : 'عدت إلى وضع الزائر');
+    // REAL Firebase Initialization (SanadQuran - sanadquran-c88e9)
+    const firebaseConfig = {
+      apiKey: "AIzaSyBIR7mk2uQiElgXSCsMuGHQUalLSgPe4mI",
+      authDomain: "sanadquran-c88e9.firebaseapp.com",
+      projectId: "sanadquran-c88e9",
+      storageBucket: "sanadquran-c88e9.firebasestorage.app",
+      messagingSenderId: "745326629026",
+      appId: "1:745326629026:web:c3572dcff7abd7a58a07fb",
+      measurementId: "G-2KX6DZY0LK"
+    };
+
+    let fbAuth = null;
+    let fbDb = null;
+    try {
+      if (window.firebase && !firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      if (window.firebase) {
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+      }
+    } catch (e) {}
+
+    // Track incoming referral code (?ref=CODE)
+    try {
+      const refParam = new URLSearchParams(window.location.search).get('ref');
+      if (refParam) localStorage.setItem('sanad_pending_ref', refParam.trim());
+    } catch (e) {}
+
+    function monthKey() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    }
+
+    async function pushToFirestore() {
+      if (!fbDb || !fbAuth || !fbAuth.currentUser) return;
+      const uid = fbAuth.currentUser.uid;
+      try {
+        await fbDb.collection('users').doc(uid).set({
+          email: fbAuth.currentUser.email || '',
+          settings: state.settings,
+          stats: state.stats,
+          currentSurah: state.currentSurah,
+          shortOrderIdx: state.shortOrderIdx,
+          chunkIdx: state.chunkIdx,
+          juzCursor: state.juzCursor,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        await fbDb.collection('leaderboards').doc(monthKey()).collection('users').doc(uid).set({
+          username: (fbAuth.currentUser.displayName || (fbAuth.currentUser.email || 'حافظ').split('@')[0]),
+          monthlyPoints: (state.stats.ayahsMemorized || 0) + (state.stats.sharesCount || 0) * 10,
+          completedWirds: state.stats.linesCompleted ? Math.floor(state.stats.linesCompleted / 4) : 0,
+          verifiedReferrals: state.stats.sharesCount || 0,
+          refCode: state.stats.refCode,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      } catch (e) {}
+    }
+
+    async function pullFromFirestore(user) {
+      if (!fbDb || !user) return;
+      try {
+        const doc = await fbDb.collection('users').doc(user.uid).get();
+        if (doc.exists) {
+          const data = doc.data();
+          if (data.settings) state.settings = { ...state.settings, ...data.settings };
+          if (data.stats) state.stats = { ...state.stats, ...data.stats };
+          if (data.currentSurah) state.currentSurah = data.currentSurah;
+          if (typeof data.shortOrderIdx === 'number') state.shortOrderIdx = data.shortOrderIdx;
+          if (typeof data.chunkIdx === 'number') state.chunkIdx = data.chunkIdx;
+          if (data.juzCursor) state.juzCursor = data.juzCursor;
+          saveState();
+          await loadCurrentSource();
+        } else {
+          await pushToFirestore();
+        }
+
+        // Credit inviter +10 once if user came via ?ref=CODE
+        const pendingRef = localStorage.getItem('sanad_pending_ref');
+        if (pendingRef && pendingRef !== state.stats.refCode) {
+          const claimRef = fbDb.collection('referral_claims').doc(user.uid);
+          const claimed = await claimRef.get();
+          if (!claimed.exists) {
+            const q = await fbDb.collection('leaderboards').doc(monthKey()).collection('users')
+              .where('refCode', '==', pendingRef).limit(1).get();
+            if (!q.empty) {
+              await claimRef.set({ inviterRefCode: pendingRef, claimedAt: firebase.firestore.FieldValue.serverTimestamp() });
+              await q.docs[0].ref.update({
+                monthlyPoints: firebase.firestore.FieldValue.increment(10),
+                verifiedReferrals: firebase.firestore.FieldValue.increment(1)
+              });
+            }
+          }
+          localStorage.removeItem('sanad_pending_ref');
+        }
+      } catch (e) {}
+    }
+
+    function updateAuthUI(user) {
+      const outP = document.getElementById('signedOutPanel');
+      const inP = document.getElementById('signedInPanel');
+      const msg = document.getElementById('authStatusMsg');
+      if (user) {
+        state.account.signedIn = true;
+        state.account.email = user.email || user.displayName || 'مستخدم Google';
+        outP.classList.add('hidden');
+        inP.classList.remove('hidden');
+        document.getElementById('accountBadge').textContent = `متصل: ${state.account.email}`;
+        msg.textContent = 'تقدمك محفوظ تلقائياً في سحابة Firestore';
+      } else {
+        state.account.signedIn = false;
+        state.account.email = '';
+        outP.classList.remove('hidden');
+        inP.classList.add('hidden');
+        msg.textContent = 'وضع الزائر — بياناتك محفوظة على الجهاز حالياً';
+      }
+      renderHome();
+    }
+
+    if (fbAuth) {
+      fbAuth.onAuthStateChanged(async (user) => {
+        updateAuthUI(user);
+        if (user) await pullFromFirestore(user);
+      });
+    }
+
+    // Hook saveState to push live to Firestore whenever signed in
+    const _origSaveState = saveState;
+    saveState = function() {
+      _origSaveState();
+      pushToFirestore();
+    };
+
+    document.getElementById('googleSignInBtn').addEventListener('click', async () => {
+      if (!fbAuth) { showToast('تعذّر تحميل Firebase'); return; }
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await fbAuth.signInWithPopup(provider);
+        showToast('تم تسجيل الدخول بحساب Google بنجاح!');
+      } catch (e) {
+        showToast('تعذّر الدخول بـ Google: تأكد من إضافة pensellai.github.io في Authorized domains');
+      }
+    });
+
+    document.getElementById('emailSignInBtn').addEventListener('click', async () => {
+      const email = document.getElementById('authEmail').value.trim();
+      const pass = document.getElementById('authPassword').value;
+      if (!email || !pass) { showToast('اكتب البريد الإلكتروني وكلمة المرور'); return; }
+      try {
+        await fbAuth.signInWithEmailAndPassword(email, pass);
+        showToast('تم تسجيل الدخول بنجاح!');
+      } catch (e) {
+        showToast('البريد أو كلمة المرور غير صحيحة');
+      }
+    });
+
+    document.getElementById('emailSignUpBtn').addEventListener('click', async () => {
+      const email = document.getElementById('authEmail').value.trim();
+      const pass = document.getElementById('authPassword').value;
+      if (!email || pass.length < 6) { showToast('اكتب بريداً صحيحاً وكلمة مرور من ٦ أحرف على الأقل'); return; }
+      try {
+        await fbAuth.createUserWithEmailAndPassword(email, pass);
+        showToast('تم إنشاء حسابك وحفظ تقدمك في السحابة!');
+      } catch (e) {
+        showToast('تعذّر إنشاء الحساب — ربما البريد مسجّل بالفعل');
+      }
+    });
+
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      if (fbAuth) await fbAuth.signOut();
+      showToast('تم تسجيل الخروج');
     });
 
     // Theme picker
