@@ -95,6 +95,27 @@
       box-shadow: 0 14px 36px -14px rgba(156, 123, 55, 0.28), inset 0 0 0 4px #FBF4E4, inset 0 0 0 5px rgba(156, 123, 55, 0.35);
     }
 
+    .mushaf-card.theme-turquoise {
+      background: linear-gradient(180deg, #0F5C6B 0%, #0A3F4C 100%);
+      border-color: #8FD3CF;
+      box-shadow: 0 14px 36px -14px rgba(10, 63, 76, 0.5), inset 0 0 0 4px #0F5C6B, inset 0 0 0 5px rgba(143, 211, 207, 0.45);
+      color: #F2FBFA;
+    }
+    .mushaf-card.theme-turquoise .widget-mushaf-line { color: #F2FBFA; border-bottom-color: rgba(143, 211, 207, 0.28); }
+    .mushaf-card.theme-turquoise .widget-header-title { color: #CDEFEA; }
+    .mushaf-card.theme-night {
+      background: radial-gradient(circle at 80% 0%, #2B3A78 0%, #151C42 55%, #0D1230 100%);
+      border-color: #E3C27A;
+      box-shadow: 0 16px 40px -14px rgba(13, 18, 48, 0.6), inset 0 0 0 4px #1A2350, inset 0 0 0 5px rgba(227, 194, 122, 0.55);
+      color: #FBF6E9;
+    }
+    .mushaf-card.theme-night .widget-mushaf-line { color: #FBF6E9; border-bottom-color: rgba(227, 194, 122, 0.28); }
+    .mushaf-card.theme-night .widget-header-title { color: #F3DDA6; }
+
+    .mushaf-card.theme-emerald .basmalah-line { color: #F7E7C4 !important; }
+    .mushaf-card.theme-turquoise .basmalah-line { color: #CDEFEA !important; }
+    .mushaf-card.theme-night .basmalah-line { color: #F3DDA6 !important; }
+
     .corner-ornament { position: absolute; width: 18px; height: 18px; pointer-events: none; opacity: 0.65; }
     .corner-tl { top: 7px; left: 7px; transform: rotate(90deg); }
     .corner-tr { top: 7px; right: 7px; transform: rotate(180deg); }
@@ -210,10 +231,11 @@
       </div>
     </header>
 
-    <!-- 4-Tab Navigation -->
-    <nav class="bg-cream p-1.5 rounded-2xl border border-gold-muted/25 grid grid-cols-4 gap-1 mb-5" role="tablist">
+    <!-- 5-Tab Navigation -->
+    <nav class="bg-cream p-1.5 rounded-2xl border border-gold-muted/25 grid grid-cols-5 gap-1 mb-5" role="tablist">
       <button id="tabHomeBtn" type="button" role="tab" aria-selected="true" class="py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all bg-emerald-deep text-white shadow-sm">الورد</button>
       <button id="tabReciteBtn" type="button" role="tab" aria-selected="false" class="py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-muted hover:text-emerald-deep">التسميع</button>
+      <button id="tabBoardBtn" type="button" role="tab" aria-selected="false" class="py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-muted hover:text-emerald-deep">الترتيب</button>
       <button id="tabInsightsBtn" type="button" role="tab" aria-selected="false" class="py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-muted hover:text-emerald-deep">تقاريري</button>
       <button id="tabSettingsBtn" type="button" role="tab" aria-selected="false" class="py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-muted hover:text-emerald-deep">الإعدادات</button>
     </nav>
@@ -367,6 +389,35 @@
     </main>
 
     <!-- ==================== VIEW 3: INSIGHTS & PROGRESS REPORTS ==================== -->
+    <main id="boardView" class="hidden space-y-4">
+      <div class="bg-emerald-deep text-white rounded-3xl p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-extrabold">نقاطك هذا الشهر</h2>
+          <span id="boardMyPoints" class="text-2xl font-extrabold">٠</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 my-3 text-center text-[11px] font-bold">
+          <div class="rounded-2xl p-2" style="background:rgba(255,255,255,.12)">فتح التطبيق<br>+١ يومياً</div>
+          <div class="rounded-2xl p-2" style="background:rgba(255,255,255,.12)">حفظ ورد<br>+١</div>
+          <div class="rounded-2xl p-2" style="background:rgba(255,255,255,.12)">صديق يسجّل<br>+١٠</div>
+        </div>
+        <p id="boardThemeText" class="text-xs font-bold"></p>
+        <div class="h-2 rounded-full mt-2 overflow-hidden" style="background:rgba(255,255,255,.2)"><div id="boardThemeBar" class="h-full rounded-full" style="width:0;background:#C5A059"></div></div>
+      </div>
+      <div id="boardNameCard" class="hidden bg-white/95 rounded-3xl border border-gold-muted/35 p-4 shadow-sm">
+        <label for="boardName" class="block text-xs font-extrabold text-emerald-deep mb-1.5">اسمك في الترتيب (يظهر لكل المستخدمين)</label>
+        <div class="flex gap-2">
+          <input id="boardName" type="text" maxlength="40" class="flex-1 min-w-0 rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2 text-xs font-bold text-ink">
+          <button id="boardNameBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-deep text-white text-xs font-extrabold">حفظ</button>
+        </div>
+      </div>
+      <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm">
+        <h3 class="text-sm font-extrabold text-emerald-deep mb-3">أعلى ٢٠ مستخدم هذا الشهر</h3>
+        <p id="boardMsg" class="text-xs font-bold text-muted"></p>
+        <div id="boardList" class="space-y-2"></div>
+        <div id="boardMyRank" class="hidden mt-3 p-3 rounded-2xl bg-gold-light border border-gold-muted/60 text-sm font-extrabold text-emerald-deep text-center"></div>
+      </div>
+    </main>
+
     <main id="insightsView" class="hidden space-y-4">
       <!-- Overall Quran Progress Hero Card -->
       <div class="bg-emerald-deep text-white rounded-3xl p-5 shadow-lg shadow-emerald-deep/20">
@@ -427,7 +478,7 @@
               <h3 class="text-sm font-extrabold text-emerald-deep">إنجاز الشهر</h3>
               <span id="insMonthCount" class="text-xs font-extrabold text-emerald-deep bg-emerald-soft px-2.5 py-0.5 rounded-full">٠ آية</span>
             </div>
-            <p class="text-xs text-muted leading-relaxed">لو كملت بمعدل **وردك اليومي**، تقدر تختم حوالي **١٠٠–١٢٠ سطر** كل شهر بثبات من غير ضغط.</p>
+            <p class="text-xs text-muted leading-relaxed">لو كملت بمعدل <strong>وردك اليومي</strong>، تقدر تختم حوالي <strong>١٠٠–١٢٠ سطر</strong> كل شهر بثبات من غير ضغط.</p>
           </div>
           <div class="mt-3 pt-3 border-t border-gold-muted/20 flex items-center justify-between text-xs font-bold">
             <span class="text-muted">تذاكر إتمام حفظ ورد</span>
@@ -509,10 +560,13 @@
       <!-- Widget Theme Picker (Rewarded!) -->
       <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm">
         <h3 class="text-sm font-extrabold text-emerald-deep mb-2.5">شكل الودجت (المكافآت)</h3>
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" data-theme="classic" class="theme-btn p-2.5 rounded-2xl border-2 text-xs font-bold">كريمي كلاسيكي</button>
-          <button type="button" data-theme="emerald" class="theme-btn p-2.5 rounded-2xl border-2 text-xs font-bold">الزمرد الليلي</button>
-          <button type="button" data-theme="gold" class="theme-btn p-2.5 rounded-2xl border-2 text-xs font-bold">الذهب الأندلسي</button>
+        <p id="themeProgressText" class="text-xs text-muted mb-2.5"></p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <button type="button" data-theme="classic" class="theme-btn"></button>
+          <button type="button" data-theme="emerald" class="theme-btn"></button>
+          <button type="button" data-theme="gold" class="theme-btn"></button>
+          <button type="button" data-theme="turquoise" class="theme-btn"></button>
+          <button type="button" data-theme="night" class="theme-btn"></button>
         </div>
       </div>
 
@@ -638,6 +692,12 @@
       return 'SANAD-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => abc[b % abc.length]).join('');
     }
 
+    // بالترتيب: كل ١٠٠ نقطة تفتح الذي يليه. نفس القائمة في lib/models/widget_theme.dart
+    const THEMES = [
+      { id: 'classic', name: 'كريمي كلاسيكي' }, { id: 'emerald', name: 'الزمرد الليلي' }, { id: 'gold', name: 'الذهب الأندلسي' },
+      { id: 'turquoise', name: 'الفيروز' }, { id: 'night', name: 'الليل الملكي' }
+    ];
+
     const state = {
       activeTab: 'home',
       settings: { mode: 'shortSurahs', startJuz: 30, startSurah: 112, schedule: 'بعد الفجر', surpriseEnabled: true, surpriseFreq: 'daily', widgetTheme: 'classic' },
@@ -652,6 +712,12 @@
         monthAyahs: 0,
         sharesCount: 0,
         streakFreezes: 1,
+        points: {},      // نقاط الحساب لكل شهر كما أكدها السيرفر
+        guestPoints: 0,  // نقاط الزائر على الجهاز (للثيمات فقط، لا تدخل الترتيب)
+        guestOpenDate: '',
+        bonusTier: 0,    // ثيمات فُتحت بنظام المشاركات القديم
+        themeTier: 0,    // آخر ثيم تم الاحتفال بفتحه
+        username: '',
         refCode: newRefCode()
       },
       currentSurah: 112, shortOrderIdx: 0, chunkIdx: 0, juzCursor: 30,
@@ -681,6 +747,10 @@
       const d = JSON.parse(DEFAULT_PROGRESS), r = rec || {};
       state.settings = { ...d.settings, ...(r.settings || {}) };
       state.stats = { ...d.stats, refCode: newRefCode(), ...(r.stats || {}) };
+      if (r.stats && r.stats.bonusTier === undefined) {
+        const shares = r.stats.sharesCount || 0;
+        state.stats.bonusTier = state.stats.themeTier = shares >= 3 ? 2 : shares >= 1 ? 1 : 0;
+      }
       state.currentSurah = r.currentSurah || d.currentSurah;
       state.shortOrderIdx = r.shortOrderIdx || 0;
       state.chunkIdx = r.chunkIdx || 0;
@@ -952,7 +1022,7 @@
     function addBasmalah(container, chunk) {
       if (!chunk.showBasmalah) return;
       const row = document.createElement('div');
-      row.className = 'text-center text-emerald-deep font-bold';
+      row.className = 'basmalah-line text-center text-emerald-deep font-bold';
       row.style.fontFamily = 'Amiri, serif';
       row.textContent = 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ';
       container.appendChild(row);
@@ -973,19 +1043,20 @@
     function switchTab(tab) {
       state.activeTab = tab;
       stopDemo(); stopListening(); stopAudio();
-      ['homeView', 'reciteView', 'insightsView', 'settingsView'].forEach(id => document.getElementById(id).classList.add('hidden'));
-      ['tabHomeBtn', 'tabReciteBtn', 'tabInsightsBtn', 'tabSettingsBtn'].forEach(id => {
+      ['homeView', 'reciteView', 'boardView', 'insightsView', 'settingsView'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['tabHomeBtn', 'tabReciteBtn', 'tabBoardBtn', 'tabInsightsBtn', 'tabSettingsBtn'].forEach(id => {
         const b = document.getElementById(id);
         b.className = 'py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-muted hover:text-emerald-deep';
         b.setAttribute('aria-selected', 'false');
       });
-      const map = { home: ['homeView', 'tabHomeBtn'], recite: ['reciteView', 'tabReciteBtn'], insights: ['insightsView', 'tabInsightsBtn'], settings: ['settingsView', 'tabSettingsBtn'] };
+      const map = { home: ['homeView', 'tabHomeBtn'], recite: ['reciteView', 'tabReciteBtn'], board: ['boardView', 'tabBoardBtn'], insights: ['insightsView', 'tabInsightsBtn'], settings: ['settingsView', 'tabSettingsBtn'] };
       document.getElementById(map[tab][0]).classList.remove('hidden');
       const ab = document.getElementById(map[tab][1]);
       ab.className = 'py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all bg-emerald-deep text-white shadow-sm';
       ab.setAttribute('aria-selected', 'true');
       if (tab === 'settings') { state.draftSettings = { ...state.settings }; renderSettingsForm(); }
       renderAll();
+      if (tab === 'board') loadBoard();
     }
 
     function setToggleUI(btn, enabled) {
@@ -1011,9 +1082,7 @@
       document.getElementById('widgetProgressBar').style.width = `${pct}%`;
 
       const card = document.getElementById('widgetCard');
-      card.classList.remove('theme-emerald', 'theme-gold');
-      if (state.settings.widgetTheme === 'emerald') card.classList.add('theme-emerald');
-      if (state.settings.widgetTheme === 'gold') card.classList.add('theme-gold');
+      THEMES.forEach(t => card.classList.toggle('theme-' + t.id, t.id === state.settings.widgetTheme));
 
       const linesEl = document.getElementById('widgetLines');
       linesEl.innerHTML = '';
@@ -1088,10 +1157,6 @@
         barsEl.innerHTML += `<div class="flex-1 flex flex-col items-center gap-1"><div class="w-full rounded-t-lg ${v > 0 ? 'bg-emerald-deep' : 'bg-cream'}" style="height:${h}px"></div><span class="text-[10px] font-bold text-muted">${days[i]}</span></div>`;
       });
 
-      document.getElementById('rewardThemeEmerald').className = state.stats.sharesCount >= 1
-        ? 'p-2.5 rounded-2xl bg-emerald-soft border border-emerald-deep/30 text-xs' : 'p-2.5 rounded-2xl bg-white border border-gold-muted/25 text-xs';
-      document.getElementById('rewardThemeGold').className = state.stats.sharesCount >= 3
-        ? 'p-2.5 rounded-2xl bg-gold-light border border-gold-muted/60 text-xs' : 'p-2.5 rounded-2xl bg-white border border-gold-muted/25 text-xs';
     }
 
     function renderSettingsForm() {
@@ -1107,7 +1172,11 @@
         btn.className = active
           ? 'theme-btn p-2.5 rounded-2xl border-2 border-emerald-deep bg-emerald-soft text-emerald-deep text-xs font-extrabold'
           : 'theme-btn p-2.5 rounded-2xl border-2 border-gold-muted/25 bg-parchment text-ink text-xs font-bold';
+        const i = THEMES.findIndex(t => t.id === btn.dataset.theme), locked = i > themeTier();
+        btn.textContent = locked ? `${THEMES[i].name} · 🔒 ${toAr(i * 100)} نقطة` : THEMES[i].name;
+        btn.style.opacity = locked ? '0.55' : '';
       });
+      document.getElementById('themeProgressText').textContent = themeProgressLabel();
       document.getElementById('juzPickerWrap').classList.toggle('hidden', s.mode !== 'juz');
       document.getElementById('surahPickerWrap').classList.toggle('hidden', s.mode !== 'surah');
       document.getElementById('juzSelect').value = s.startJuz;
@@ -1122,7 +1191,98 @@
       if (ab && state.account.signedIn) ab.textContent = `متصل: ${state.account.email}`;
     }
 
-    function renderAll(animateIdx = null) { refreshStats(); renderHome(); renderRecite(animateIdx); renderInsights(); }
+    function renderAll(animateIdx = null) { refreshStats(); renderHome(); renderRecite(animateIdx); renderInsights(); renderBoardCard(); }
+
+    // ===== النقاط والثيمات: ثيم جديد مع كل ١٠٠ نقطة (إجمالي كل الشهور، فلا يضيع عند بداية شهر جديد) =====
+    function totalPoints() { return Object.values(state.stats.points || {}).reduce((a, b) => a + (Number(b) || 0), 0) + (state.stats.guestPoints || 0); }
+    function themeTier() { return Math.min(THEMES.length - 1, Math.max(state.stats.bonusTier || 0, Math.floor(totalPoints() / 100))); }
+    function themeProgressLabel() {
+      const next = themeTier() + 1, total = totalPoints();
+      return next < THEMES.length
+        ? `إجمالي نقاطك ${toAr(total)} — باقي ${toAr(next * 100 - total)} نقطة وتفتح ثيم «${THEMES[next].name}»`
+        : `إجمالي نقاطك ${toAr(total)} — فتحت كل الثيمات، ما شاء الله!`;
+    }
+    function celebrateTheme() {
+      const tier = themeTier();
+      if (tier <= (state.stats.themeTier || 0)) return;
+      state.stats.themeTier = tier;
+      state.settings.widgetTheme = THEMES[tier].id;
+      showToast(`مبارك! وصلت ${toAr(tier * 100)} نقطة واتفتحلك ثيم «${THEMES[tier].name}»`);
+    }
+    function setMonthPoints(uid, month, points) {
+      if (uid !== ownerUid || state.stats.points[month] === points) return;
+      state.stats.points[month] = points;
+      celebrateTheme(); saveState(); renderAll();
+    }
+    function addGuestPoint() {
+      state.stats.guestPoints += 1;
+      celebrateTheme(); saveState(); renderAll();
+    }
+    function guestDailyOpen() {
+      if (ownerUid || state.stats.guestOpenDate === daysAgo(0)) return;
+      state.stats.guestOpenDate = daysAgo(0);
+      addGuestPoint();
+    }
+    function renderBoardCard() {
+      const next = themeTier() + 1;
+      document.getElementById('boardMyPoints').textContent = toAr(ownerUid ? (state.stats.points[monthKey()] || 0) : state.stats.guestPoints);
+      document.getElementById('boardThemeText').textContent = themeProgressLabel();
+      document.getElementById('boardThemeBar').style.width = `${next < THEMES.length ? Math.max(0, Math.min(100, totalPoints() - (next - 1) * 100)) : 100}%`;
+    }
+
+    let boardSeq = 0;
+    async function loadBoard() {
+      const seq = ++boardSeq, uid = syncUid;
+      const msg = document.getElementById('boardMsg'), list = document.getElementById('boardList'), mine = document.getElementById('boardMyRank');
+      list.innerHTML = ''; mine.classList.add('hidden');
+      document.getElementById('boardNameCard').classList.toggle('hidden', !uid);
+      if (!uid) { msg.textContent = ownerUid ? 'جاري الاتصال بحسابك...' : 'سجّل دخولك من الإعدادات عشان تدخل الترتيب وتشوف مكانك.'; return; }
+      document.getElementById('boardName').value = publicName();
+      msg.textContent = 'جاري تحميل الترتيب...';
+      try {
+        const [top, me] = await Promise.all([
+          fbDb.collection(BOARD).doc(monthKey()).collection('users').orderBy('monthlyPoints', 'desc').limit(20).get({ source: 'server' }),
+          boardRef(uid).get({ source: 'server' })
+        ]);
+        if (seq !== boardSeq || uid !== syncUid) return;
+        let last = null, rank = 0, inTop = false;
+        top.docs.forEach((doc, i) => {
+          const d = doc.data(), isMe = doc.id === uid;
+          if (d.monthlyPoints !== last) { rank = i + 1; last = d.monthlyPoints; } // المتساوون في النقاط لهم نفس الترتيب
+          inTop = inTop || isMe;
+          const row = document.createElement('div');
+          row.className = `flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-sm font-bold ${isMe ? 'bg-emerald-soft border-emerald-deep/30' : i < 3 ? 'bg-gold-light border-gold-muted/60' : 'bg-white border-gold-muted/25'}`;
+          const cell = (text, cls) => { const e = document.createElement('span'); e.textContent = text; e.className = cls; row.appendChild(e); };
+          cell(toAr(rank), 'w-8 text-center text-gold-dark font-extrabold shrink-0');
+          cell(isMe ? `${d.username} (أنت)` : d.username, 'flex-1 min-w-0 truncate text-ink');
+          cell(`${toAr(d.monthlyPoints)} نقطة`, 'text-emerald-deep font-extrabold shrink-0');
+          list.appendChild(row);
+        });
+        msg.textContent = top.empty ? 'لسه مفيش نقاط الشهر ده — كن أول واحد!' : '';
+        if (me.exists && !inTop) {
+          const points = me.data().monthlyPoints, ahead = await countAhead(points);
+          if (seq !== boardSeq || uid !== syncUid) return;
+          mine.textContent = `ترتيبك: ${toAr(ahead + 1)} · ${toAr(points)} نقطة`;
+          mine.classList.remove('hidden');
+        }
+      } catch (e) {
+        console.warn('sanad: board load failed', e.code || e);
+        if (seq === boardSeq) msg.textContent = 'تعذّر تحميل الترتيب. اتأكد من الإنترنت وافتح التبويب تاني.';
+      }
+    }
+    // عدد من نقاطهم أعلى: استعلام تجميع على السيرفر بدل قراءة كل المستخدمين (غير متاح في مكتبة compat).
+    async function countAhead(points) {
+      const res = await fetch(`${FIRESTORE_REST}/projects/${firebaseConfig.projectId}/databases/(default)/documents/${BOARD}/${monthKey()}:runAggregationQuery`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${await fbAuth.currentUser.getIdToken()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ structuredAggregationQuery: {
+          aggregations: [{ alias: 'n', count: {} }],
+          structuredQuery: { from: [{ collectionId: 'users' }], where: { fieldFilter: { field: { fieldPath: 'monthlyPoints' }, op: 'GREATER_THAN', value: { integerValue: String(points) } } } }
+        } })
+      });
+      if (!res.ok) throw new Error(`count ${res.status}`);
+      return Number((await res.json())[0].result.aggregateFields.n.integerValue);
+    }
 
     function dayKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
     function daysAgo(n, now = new Date()) { return dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n)); }
@@ -1143,7 +1303,7 @@
       if (!wordTotal || state.revealedCount < wordTotal) {
         switchTab('recite'); showToast('سمّع الورد الأول عشان يتحسب في محفوظك'); return;
       }
-      if (!state.selfRevealed) recordWirdPoint();
+      if (!state.selfRevealed) { if (ownerUid) recordWirdPoint(); else addGuestPoint(); }
       refreshStats();
       const ayahCount = Math.max(1, (chunk.globalAyahNumbers || []).length);
       state.stats.ayahsMemorized += ayahCount;
@@ -1341,6 +1501,7 @@
     // Event wiring
     document.getElementById('tabHomeBtn').addEventListener('click', () => switchTab('home'));
     document.getElementById('tabReciteBtn').addEventListener('click', () => switchTab('recite'));
+    document.getElementById('tabBoardBtn').addEventListener('click', () => switchTab('board'));
     document.getElementById('tabInsightsBtn').addEventListener('click', () => switchTab('insights'));
     document.getElementById('tabSettingsBtn').addEventListener('click', () => switchTab('settings'));
     document.getElementById('headerAccountBtn').addEventListener('click', () => switchTab('settings'));
@@ -1376,17 +1537,11 @@
     // Referral / Share rewards (non-blocking!)
     function recordShareReward() {
       state.stats.sharesCount += 1;
-      if (state.stats.sharesCount === 1) {
-        state.settings.widgetTheme = 'emerald';
-        showToast('مبارك! اتفتحلك ثيم "الزمرد الليلي" للودجت');
-      } else if (state.stats.sharesCount === 2) {
+      if (state.stats.sharesCount === 2) {
         state.stats.streakFreezes += 1;
         showToast('مبارك! كسبت تذكرة إتمام حفظ ورد');
-      } else if (state.stats.sharesCount === 3) {
-        state.settings.widgetTheme = 'gold';
-        showToast('مبارك! حصلت على وسام "ناشر الخير" وثيم الذهب الأندلسي');
       } else {
-        showToast('جزاك الله خيراً! «الدال على الخير كفاعله»');
+        showToast('جزاك الله خيراً! هتاخد ١٠ نقط لما صاحبك يسجّل من رابطك');
       }
       saveState(); renderAll();
     }
@@ -1436,11 +1591,13 @@
 
     // الترتيب: النقاط لا تُرسل كرقم من الجهاز. كل عملية تزيد قيمة ثابتة، و firestore.rules تتحقق منها.
     const BOARD = 'leaderboards_v2';
+    const FIRESTORE_REST = 'https://firestore.googleapis.com/v1';
     let syncUid = null; // لا كتابة في السحابة قبل اكتمال تحميل بيانات هذا الحساب بالذات
     let authSeq = 0;
     const serverNow = () => firebase.firestore.FieldValue.serverTimestamp();
     const boardRef = uid => fbDb.collection(BOARD).doc(monthKey()).collection('users').doc(uid);
-    const publicName = () => ((fbAuth.currentUser && fbAuth.currentUser.displayName) || 'حافظ للقرآن').slice(0, 40);
+    // الاسم الأول فقط افتراضياً، لأن الترتيب ظاهر لكل المستخدمين
+    const publicName = () => (state.stats.username || ((fbAuth.currentUser && fbAuth.currentUser.displayName) || '').trim().split(/\s+/)[0] || 'حافظ للقرآن').slice(0, 40);
     const sameUtcDay = (ts, d) => !!ts && ts.toDate().toISOString().slice(0, 10) === d.toISOString().slice(0, 10);
 
     function progressDoc(user) {
@@ -1463,15 +1620,19 @@
 
     // نقطة الفتح اليومي (وتنشئ سجل الشهر أول مرة)
     async function recordDailyOpen(uid) {
-      const ref = boardRef(uid);
-      await fbDb.runTransaction(async tx => {
+      const ref = boardRef(uid), month = monthKey();
+      const points = await fbDb.runTransaction(async tx => {
         const snap = await tx.get(ref);
         if (!snap.exists) {
           tx.set(ref, { username: publicName(), monthlyPoints: 1, completedWirds: 0, verifiedReferrals: 0, wirdsToday: 0, lastOpenAt: serverNow() });
+          return 1;
         } else if (!sameUtcDay(snap.data().lastOpenAt, new Date())) {
           tx.update(ref, { username: publicName(), monthlyPoints: snap.data().monthlyPoints + 1, lastOpenAt: serverNow() });
+          return snap.data().monthlyPoints + 1;
         }
+        return snap.data().monthlyPoints;
       });
+      setMonthPoints(uid, month, points);
     }
 
     async function recordWirdPoint() {
@@ -1479,14 +1640,16 @@
       if (!uid || !fbDb) return;
       try {
         await recordDailyOpen(uid);
-        const ref = boardRef(uid);
-        await fbDb.runTransaction(async tx => {
+        const ref = boardRef(uid), month = monthKey();
+        const points = await fbDb.runTransaction(async tx => {
           const d = (await tx.get(ref)).data();
           tx.update(ref, {
             monthlyPoints: d.monthlyPoints + 1, completedWirds: d.completedWirds + 1,
             wirdsToday: sameUtcDay(d.lastWirdAt, new Date()) ? d.wirdsToday + 1 : 1, lastWirdAt: serverNow()
           });
+          return d.monthlyPoints + 1;
         });
+        setMonthPoints(uid, month, points);
       } catch (e) { console.warn('sanad: wird point not counted', e.code || e); }
     }
 
@@ -1504,11 +1667,14 @@
     async function settleReferrals(uid) {
       const q = await fbDb.collection('referral_claims').where('inviterUid', '==', uid).where('credited', '==', false).limit(10).get();
       for (const claim of q.docs) {
-        await fbDb.runTransaction(async tx => {
+        const month = monthKey();
+        const points = await fbDb.runTransaction(async tx => {
           const d = (await tx.get(boardRef(uid))).data();
           tx.update(claim.ref, { credited: true });
           tx.update(boardRef(uid), { monthlyPoints: d.monthlyPoints + 10, verifiedReferrals: d.verifiedReferrals + 1, lastClaim: claim.id });
+          return d.monthlyPoints + 10;
         });
+        setMonthPoints(uid, month, points);
       }
     }
 
@@ -1548,6 +1714,9 @@
             const cs = cloud.stats || {};
             state.stats.refCode = cs.refCode || state.stats.refCode;
             state.stats.sharesCount = Math.max(state.stats.sharesCount, cs.sharesCount || 0);
+            state.stats.points = cs.points || {};
+            state.stats.guestPoints += cs.guestPoints || 0;
+            state.stats.username = cs.username || '';
             dirty = true;
             try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
           } else if (!keepLocal) { applyProgress(cloud); dirty = false; }
@@ -1569,6 +1738,7 @@
         if (seq !== authSeq) return;
         try { await step(user.uid); } catch (e) { console.warn('sanad: ' + step.name, e.code || e); }
       }
+      if (seq === authSeq && state.activeTab === 'board') loadBoard();
     }
 
     function updateAuthUI(user) {
@@ -1601,8 +1771,9 @@
         updateAuthUI(user);
         if (changed) await loadCurrentSource();
         if (user && seq === authSeq) await pullFromFirestore(user, seq);
+        if (!user && seq === authSeq) guestDailyOpen();
       });
-    }
+    } else guestDailyOpen();
 
     document.getElementById('googleSignInBtn').addEventListener('click', async () => {
       if (!fbAuth) { showToast('تعذّر تحميل Firebase'); return; }
@@ -1648,11 +1819,22 @@
     document.querySelectorAll('.theme-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const t = btn.dataset.theme;
-        if (t === 'emerald' && state.stats.sharesCount < 1) { showToast('شارك التطبيق مرة واحدة لفتح فتح التطبيق يومياً'); return; }
-        if (t === 'gold' && state.stats.sharesCount < 3) { showToast('شارك التطبيق ٣ مرات لفتح ثيم الذهب الأندلسي'); return; }
+        const tier = THEMES.findIndex(x => x.id === t);
+        if (tier > themeTier()) { showToast(`ثيم «${THEMES[tier].name}» يفتح عند ${toAr(tier * 100)} نقطة`); return; }
         state.settings.widgetTheme = t; saveState(); renderSettingsForm(); renderHome();
         showToast('تم تغيير شكل الودجت');
       });
+    });
+
+    document.getElementById('boardNameBtn').addEventListener('click', async () => {
+      const uid = syncUid, name = document.getElementById('boardName').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!uid || !name) { showToast('اكتب اسمك الأول'); return; }
+      try {
+        await boardRef(uid).update({ username: name });
+        if (uid !== ownerUid) return;
+        state.stats.username = name; saveState();
+        showToast('تم حفظ اسمك في الترتيب'); loadBoard();
+      } catch (e) { showToast('تعذّر حفظ الاسم، جرّب تاني'); }
     });
 
     // Test Notification Preview

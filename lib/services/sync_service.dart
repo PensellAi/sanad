@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/widget_theme.dart';
 import '../models/wird_plan.dart';
 
 class SyncService {
@@ -60,9 +61,9 @@ class SyncService {
   }
 
   /// فشل تحديث الودجت لا يجب أن يؤثر على عرض الورد داخل التطبيق.
-  Future<void> pushWirdToHomeWidget(DailyWird wird) async {
+  Future<void> pushWirdToHomeWidget(DailyWird wird, WidgetTheme theme) async {
     try {
-      await _writeHomeWidget(wird);
+      await _writeHomeWidget(wird, theme);
     } catch (e) {
       debugPrint('sanad: home widget update failed: $e');
     }
@@ -74,7 +75,8 @@ class SyncService {
       .replaceAll('\u08F1', '\u064C')
       .replaceAll('\u08F2', '\u064D');
 
-  Future<void> _writeHomeWidget(DailyWird wird) async {
+  Future<void> _writeHomeWidget(DailyWird wird, WidgetTheme theme) async {
+    await HomeWidget.saveWidgetData<String>('widget_theme', theme.name);
     await HomeWidget.saveWidgetData<String>(
       'wird_header',
       'سند · ${wird.surahTitle}',

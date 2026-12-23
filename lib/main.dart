@@ -11,6 +11,7 @@ import 'screens/settings_screen.dart';
 import 'screens/load_error_view.dart';
 import 'services/sync_service.dart';
 import 'services/quran_api_service.dart';
+import 'models/widget_theme.dart';
 import 'models/wird_plan.dart';
 import 'models/quran_meta.dart';
 
@@ -137,8 +138,28 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   void _registerDailyOpen() {
     final opened = _plan.openedOn(DateTime.now());
     if (identical(opened, _plan)) return;
+    final previous = _plan;
     _plan = opened;
     SyncService.instance.savePlan(_plan);
+    _announceNewTheme(previous);
+    if (_chunks.isNotEmpty) SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
+  }
+
+  void _announceNewTheme(WirdPlan previous) {
+    final theme = _plan.unlockedTheme;
+    if (theme.index <= previous.unlockedTheme.index) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('مبارك! وصلت ${theme.requiredPoints} نقطة واتفتحلك شكل «${theme.label}»')),
+      );
+    });
+  }
+
+  Future<void> _onPickTheme(WidgetTheme theme) async {
+    setState(() => _plan = _plan.copyWith(widgetTheme: theme));
+    await SyncService.instance.savePlan(_plan);
+    if (_chunks.isNotEmpty) await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird, theme);
   }
 
   void _onWidgetUri(Uri? uri) {
@@ -188,7 +209,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     });
     if (chunks.isEmpty) return;
     await SyncService.instance.savePlan(_plan);
-    await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird);
+    await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
   }
 
   Future<void> _onPlanChanged(WirdPlan updated) async {
@@ -203,7 +224,9 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     _completing = true;
     try {
       final wasBookmark = _viewChunkIdx == _plan.chunkIdx;
+      final previous = _plan;
       _plan = _plan.withRecited(_currentWird.globalAyahNumbers, DateTime.now());
+      _announceNewTheme(previous);
 
       // مراجعة ورد قديم أو معاينة ورد قادم لا تحرّك علامة الحفظ.
       if (!wasBookmark || _plan.chunkIdx + 1 < _chunks.length) {
@@ -213,7 +236,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
           _tab = 0;
         });
         await SyncService.instance.savePlan(_plan);
-        await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird);
+        await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
         return;
       }
 
@@ -251,6 +274,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         onNext: () => setState(() => _viewChunkIdx = (_viewChunkIdx + 1).clamp(0, _chunks.length - 1)),
         onReturnToBookmark: () => setState(() => _viewChunkIdx = _plan.chunkIdx),
         onOpenRecitation: () => setState(() => _tab = 1),
+        onPickTheme: _onPickTheme,
       ),
       _chunks.isEmpty ? unavailable : RecitationScreen(
         wird: _currentWird,

@@ -74,3 +74,8 @@
 - المايك: أضف في `ios/Runner/Info.plist` المفتاحين `NSMicrophoneUsageDescription` و`NSSpeechRecognitionUsageDescription` (يضيفهما GitHub Actions تلقائياً).
 - لتفعيله: افتح المشروع في **Xcode** (على Mac)، وأضف **Widget Extension** باسم `SanadWidget` وفعّل **App Group** باسم `group.com.sanad.app` لكل من التطبيق والودجت.
 - يمكنك تجربته على آيفونك **مجاناً بحساب Apple ID العادي** (صلاحية ٧ أيام قابلة للتجديد)، ولا تحتاج حساب Apple Developer المدفوع إلا عند النشر على **TestFlight** أو **App Store**.
+
+## النقاط وأشكال الودجت والترتيب
+- فتح التطبيق +1 يومياً، تسميع ورد +1، صديق يسجّل بحساب موثّق من رابط الدعوة +10.
+- كل 100 نقطة من **إجمالي** النقاط تفتح شكل ودجت جديد ويتطبّق تلقائياً: الزمرد الليلي، الذهب الأندلسي، الفيروز، الليل الملكي. قائمة الأشكال في `lib/models/widget_theme.dart` و `index.html` و `SanadWidgetProvider.kt` و `SanadWidget.swift` ولازم تفضل متطابقة.
+- الترتيب شهري: أعلى 20، ولو المستخدم خارجهم يظهر ترتيبه في الآخر. متاح في الويب بعد تسجيل الدخول.

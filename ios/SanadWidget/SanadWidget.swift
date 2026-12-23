@@ -5,12 +5,34 @@ import SwiftUI
 private let appGroupId = "group.com.sanad.app"
 private let defaultText = "قُلْ هُوَ اللَّهُ أَحَدٌ (١) اللَّهُ الصَّمَدُ (٢) لَمْ يَلِدْ وَلَمْ يُولَدْ (٣) وَلَمْ يَكُن لَهُ كُفُوًا أَحَدٌ (٤)"
 
+// نفس معرّفات lib/models/widget_theme.dart
+struct SanadLook {
+    let background: Color
+    let text: Color
+    let accent: Color
+
+    private static func rgb(_ hex: UInt32) -> Color {
+        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+
+    static func named(_ id: String?) -> SanadLook {
+        switch id {
+        case "emerald": return SanadLook(background: rgb(0x164939), text: rgb(0xFAF7F0), accent: rgb(0xF7E7C4))
+        case "gold": return SanadLook(background: rgb(0xF6EBD0), text: rgb(0x1F2D27), accent: rgb(0x1B5E4A))
+        case "turquoise": return SanadLook(background: rgb(0x0D4F5D), text: rgb(0xF2FBFA), accent: rgb(0xCDEFEA))
+        case "night": return SanadLook(background: rgb(0x151C42), text: rgb(0xFBF6E9), accent: rgb(0xF3DDA6))
+        default: return SanadLook(background: rgb(0xFAF7F0), text: rgb(0x1F2D27), accent: rgb(0x1B5E4A))
+        }
+    }
+}
+
 struct SanadEntry: TimelineEntry {
     let date: Date
     let header: String
     let basmalah: String
     let text: String
     let syncStatus: String
+    let look: SanadLook
 }
 
 struct SanadProvider: TimelineProvider {
@@ -20,7 +42,8 @@ struct SanadProvider: TimelineProvider {
             header: "سند · ٤ سطور يومياً",
             basmalah: "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ",
             text: defaultText,
-            syncStatus: "محلي"
+            syncStatus: "محلي",
+            look: .named(nil)
         )
     }
 
@@ -41,7 +64,8 @@ struct SanadProvider: TimelineProvider {
             header: prefs?.string(forKey: "wird_header") ?? "سند · ٤ سطور يومياً",
             basmalah: prefs?.string(forKey: "wird_basmalah") ?? "",
             text: prefs?.string(forKey: "wird_text") ?? defaultText,
-            syncStatus: prefs?.string(forKey: "sync_status") ?? "محلي"
+            syncStatus: prefs?.string(forKey: "sync_status") ?? "محلي",
+            look: .named(prefs?.string(forKey: "widget_theme"))
         )
     }
 }
@@ -54,21 +78,21 @@ struct SanadWidgetEntryView: View {
             HStack {
                 Text(entry.header)
                     .font(.caption.bold())
-                    .foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.29))
+                    .foregroundColor(entry.look.accent)
                 Spacer()
                 Text(entry.syncStatus)
                     .font(.caption2)
-                    .foregroundColor(Color(red: 0.37, green: 0.44, blue: 0.41))
+                    .foregroundColor(entry.look.accent)
             }
             Divider()
             if !entry.basmalah.isEmpty {
                 Text(entry.basmalah)
                     .font(.system(size: 13, weight: .semibold, design: .serif))
-                    .foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.29))
+                    .foregroundColor(entry.look.accent)
             }
             Text(entry.text)
                 .font(.system(size: 16, weight: .semibold, design: .serif))
-                .foregroundColor(Color(red: 0.12, green: 0.18, blue: 0.15))
+                .foregroundColor(entry.look.text)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.6)
 
@@ -76,10 +100,10 @@ struct SanadWidgetEntryView: View {
             HStack {
                 Text("حفظتها")
                     .font(.caption.bold())
-                    .foregroundColor(.white)
+                    .foregroundColor(entry.look.background)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 5)
-                    .background(Color(red: 0.11, green: 0.37, blue: 0.29))
+                    .background(entry.look.accent)
                     .clipShape(Capsule())
                 Spacer()
             }
@@ -87,7 +111,7 @@ struct SanadWidgetEntryView: View {
         .padding(12)
         .environment(\.layoutDirection, .rightToLeft)
         .widgetURL(URL(string: "sanad://recite?homeWidget"))
-        .containerBackground(Color(red: 0.98, green: 0.97, blue: 0.94), for: .widget)
+        .containerBackground(entry.look.background, for: .widget)
     }
 }
 

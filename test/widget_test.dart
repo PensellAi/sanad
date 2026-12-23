@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sanad/main.dart';
 import 'package:sanad/models/quran_meta.dart';
+import 'package:sanad/models/widget_theme.dart';
 import 'package:sanad/models/wird_plan.dart';
 import 'package:sanad/screens/home_screen.dart';
 import 'package:sanad/screens/load_error_view.dart';
@@ -134,6 +135,28 @@ void main() {
     await t.tap(find.textContaining('الرجوع لأول نقطة البداية'));
     await _settle(t);
     expect((plan().currentSurah, plan().chunkIdx), (78, 0));
+  });
+
+  testWidgets('كل ١٠٠ نقطة تغيّر شكل الودجت، واختيار المستخدم يبقى', (t) async {
+    final today = WirdPlan.dayKey(DateTime.now());
+    await _boot(t, surah80.copyWith(totalPoints: 99, lastDailyOpenDate: today, statsMonth: today.substring(0, 7)), [80]);
+    expect(_saved['widget_theme'], 'classic');
+    await _recite(t);
+    expect((_home(t).plan.totalPoints, _saved['widget_theme']), (100, 'emerald'));
+    expect(find.textContaining('مبارك! وصلت 100'), findsOneWidget);
+    expect(t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'الذهب الأندلسي · 200')).onSelected, isNull);
+    await t.tap(find.widgetWithText(ChoiceChip, 'كريمي كلاسيكي'));
+    await _settle(t);
+    expect(_saved['widget_theme'], 'classic');
+    await _recite(t);
+    expect((_home(t).plan.totalPoints, _saved['widget_theme']), (101, 'classic'));
+  });
+
+  test('الأشكال تعتمد على الإجمالي لا على نقاط الشهر', () {
+    expect([0, 99, 100, 399, 400, 5000].map((n) => WidgetTheme.forPoints(n).index), [0, 0, 1, 3, 4, 4]);
+    final p = const WirdPlan(totalPoints: 150, monthlyPoints: 150, statsMonth: '2026-01').openedOn(DateTime(2026, 2, 1));
+    expect((p.monthlyPoints, p.totalPoints, p.unlockedTheme), (1, 151, WidgetTheme.emerald));
+    expect(WirdPlan.fromMap({'monthlyPoints': 120}).totalPoints, 120);
   });
 
   test('السلسلة والشهر', () {

@@ -1,3 +1,5 @@
+import 'widget_theme.dart';
+
 enum StartMode {
   shortSurahs,
   juz,
@@ -30,6 +32,8 @@ class WirdPlan {
   final int monthAyahs;
   final int streakDays;
   final String lastWirdDate;
+  final int totalPoints; // إجمالي النقاط عبر كل الشهور: يفتح أشكال الودجت ولا يُصفَّر
+  final WidgetTheme widgetTheme;
 
   const WirdPlan({
     this.mode = StartMode.shortSurahs,
@@ -52,6 +56,8 @@ class WirdPlan {
     this.monthAyahs = 0,
     this.streakDays = 0,
     this.lastWirdDate = '',
+    this.totalPoints = 0,
+    this.widgetTheme = WidgetTheme.classic,
   });
 
   WirdPlan copyWith({
@@ -75,6 +81,8 @@ class WirdPlan {
     int? monthAyahs,
     int? streakDays,
     String? lastWirdDate,
+    int? totalPoints,
+    WidgetTheme? widgetTheme,
   }) {
     return WirdPlan(
       mode: mode ?? this.mode,
@@ -97,6 +105,8 @@ class WirdPlan {
       monthAyahs: monthAyahs ?? this.monthAyahs,
       streakDays: streakDays ?? this.streakDays,
       lastWirdDate: lastWirdDate ?? this.lastWirdDate,
+      totalPoints: totalPoints ?? this.totalPoints,
+      widgetTheme: widgetTheme ?? this.widgetTheme,
     );
   }
 
@@ -114,22 +124,29 @@ class WirdPlan {
     return copyWith(statsMonth: month, monthlyPoints: sameMonth ? monthlyPoints : 0, monthAyahs: sameMonth ? monthAyahs : 0);
   }
 
+  WidgetTheme get unlockedTheme => WidgetTheme.forPoints(totalPoints);
+
+  /// يضيف نقطة، ومع كل ١٠٠ نقطة يتحول الودجت للشكل الجديد تلقائياً.
+  WirdPlan _withPoint() {
+    final next = copyWith(monthlyPoints: monthlyPoints + 1, totalPoints: totalPoints + 1);
+    return next.unlockedTheme == unlockedTheme ? next : next.copyWith(widgetTheme: next.unlockedTheme);
+  }
+
   /// نقطة الفتح اليومي: مرة واحدة كل يوم.
   WirdPlan openedOn(DateTime now) {
     final p = _forMonth(now), today = dayKey(now);
     if (p.lastDailyOpenDate == today) return p;
-    return p.copyWith(lastDailyOpenDate: today, monthlyPoints: p.monthlyPoints + 1);
+    return p._withPoint().copyWith(lastDailyOpenDate: today);
   }
 
   /// إضافة ورد تم تسميعه (بدون تحريك علامة الحفظ).
   WirdPlan withRecited(List<int> ayahs, DateTime now) {
     final p = _forMonth(now), today = dayKey(now);
     final merged = {...p.memorizedGlobalAyahs, ...ayahs}.toList()..sort();
-    return p.copyWith(
+    return p._withPoint().copyWith(
       memorizedGlobalAyahs: merged,
       totalCompletedAyahs: merged.length,
       monthAyahs: p.monthAyahs + merged.length - p.memorizedGlobalAyahs.length,
-      monthlyPoints: p.monthlyPoints + 1,
       streakDays: p.lastWirdDate == today
           ? p.streakDays
           : p.lastWirdDate == _dayBefore(now)
@@ -164,6 +181,8 @@ class WirdPlan {
         'monthAyahs': monthAyahs,
         'streakDays': streakDays,
         'lastWirdDate': lastWirdDate,
+        'totalPoints': totalPoints,
+        'widgetTheme': widgetTheme.name,
       };
 
   factory WirdPlan.fromMap(Map<String, dynamic> map) {
@@ -199,6 +218,9 @@ class WirdPlan {
       monthAyahs: (map['monthAyahs'] as num?)?.toInt() ?? 0,
       streakDays: (map['streakDays'] as num?)?.toInt() ?? 0,
       lastWirdDate: (map['lastWirdDate'] as String?) ?? '',
+      // نسخة أقدم بلا إجمالي: نبدأ من نقاط الشهر
+      totalPoints: ((map['totalPoints'] ?? map['monthlyPoints']) as num?)?.toInt() ?? 0,
+      widgetTheme: WidgetTheme.values.asNameMap()[map['widgetTheme']] ?? WidgetTheme.classic,
     );
   }
 }

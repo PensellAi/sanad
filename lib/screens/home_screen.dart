@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
+import '../models/widget_theme.dart';
 import '../models/wird_plan.dart';
 import '../services/audio_service.dart';
 import '../services/sync_service.dart';
@@ -16,12 +17,14 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onNext;
   final VoidCallback onReturnToBookmark;
   final VoidCallback onOpenRecitation;
+  final ValueChanged<WidgetTheme> onPickTheme;
 
   const HomeScreen({
     super.key,
     required this.plan,
     required this.wird,
     required this.onOpenRecitation,
+    required this.onPickTheme,
     required this.onPrev,
     required this.onNext,
     required this.onReturnToBookmark,
@@ -62,6 +65,9 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = plan.widgetTheme;
+    final nextTheme = WidgetTheme.values.elementAtOrNull(plan.unlockedTheme.index + 1);
+
     final statusLabel = isBookmarkedWird
         ? 'ورد اليوم'
         : isMemorizedWird
@@ -149,9 +155,9 @@ class HomeScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFCF7),
+            color: theme.background,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFC5A059), width: 1.4),
+            border: Border.all(color: theme.border, width: 1.4),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF1B5E4A).withValues(alpha: 0.10),
@@ -167,15 +173,15 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   Text(
                     wird.surahTitle,
-                    style: const TextStyle(color: Color(0xFF1B5E4A), fontWeight: FontWeight.bold, fontSize: 13),
+                    style: TextStyle(color: theme.accent, fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   Row(
                     children: [
-                      const Icon(Icons.cloud_done_outlined, size: 17, color: Color(0xFF1B5E4A)),
+                      Icon(Icons.cloud_done_outlined, size: 17, color: theme.accent),
                       const SizedBox(width: 4),
                       Text(
                         plan.cloudSyncEnabled && SyncService.instance.cloudUid != null ? 'متزامن' : 'محلي',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF5F7069)),
+                        style: TextStyle(fontSize: 11, color: theme.accent),
                       ),
                     ],
                   ),
@@ -183,10 +189,10 @@ class HomeScreen extends StatelessWidget {
               ),
               const Divider(color: Color(0x33C5A059), height: 22),
               if (wird.showBasmalah) ...[
-                const Text(
+                Text(
                   WirdRepository.basmalahText,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontFamily: 'Amiri', fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF1B5E4A)),
+                  style: TextStyle(fontFamily: 'Amiri', fontSize: 20, fontWeight: FontWeight.w700, color: theme.accent),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -195,11 +201,11 @@ class HomeScreen extends StatelessWidget {
                 child: Text(
                   wird.displayText,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Amiri',
                     fontSize: 23,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF1F2D27),
+                    color: theme.text,
                     height: 1.9,
                   ),
                 ),
@@ -211,6 +217,7 @@ class HomeScreen extends StatelessWidget {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF1B5E4A),
+                        side: BorderSide(color: theme.border),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       onPressed: onOpenRecitation,
@@ -228,8 +235,8 @@ class HomeScreen extends StatelessWidget {
                       return OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFF1B5E4A),
-                          side: const BorderSide(color: Color(0xFFC5A059), width: 1.4),
-                          backgroundColor: playing ? const Color(0xFFF7F1E3) : Colors.transparent,
+                          side: BorderSide(color: theme.border, width: 1.4),
+                          backgroundColor: playing ? const Color(0xFFE8F2EE) : const Color(0xFFF7F1E3),
                           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
                         ),
                         onPressed: _handleAudioTap,
@@ -263,15 +270,34 @@ class HomeScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0x55C5A059)),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.auto_awesome, size: 18, color: Color(0xFF9C7B37)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'اجمع ١٠٠ نقطة وافتح شكل ودجت جديد (نقاطك الحالية: ${plan.monthlyPoints} / 100)',
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF1B5E4A)),
-                ),
+              Text(
+                nextTheme == null
+                    ? 'إجمالي نقاطك ${plan.totalPoints} — فتحت كل أشكال الودجت، ما شاء الله!'
+                    : 'إجمالي نقاطك ${plan.totalPoints} — باقي ${nextTheme.requiredPoints - plan.totalPoints} نقطة وتفتح شكل «${nextTheme.label}»',
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF1B5E4A)),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 2,
+                children: [
+                  for (final t in WidgetTheme.values)
+                    ChoiceChip(
+                      avatar: t.index > plan.unlockedTheme.index
+                          ? const Icon(Icons.lock_outline, size: 15)
+                          : CircleAvatar(backgroundColor: t.background),
+                      label: Text(
+                        t.index > plan.unlockedTheme.index ? '${t.label} · ${t.requiredPoints}' : t.label,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      showCheckmark: false,
+                      selected: t == theme,
+                      onSelected: t.index > plan.unlockedTheme.index ? null : (_) => onPickTheme(t),
+                    ),
+                ],
               ),
             ],
           ),

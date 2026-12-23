@@ -55,17 +55,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   @override
   Widget build(BuildContext context) {
     final inviteLink = LeaderboardService.buildInviteLink(widget.refCode);
-    final entries = _top20.isNotEmpty
-        ? _top20
-        : [
-            LeaderboardEntry(
-              uid: 'me',
-              username: widget.username,
-              monthlyPoints: widget.myMonthlyPoints,
-              completedWirds: widget.myCompletedWirds,
-              verifiedReferrals: widget.myVerifiedReferrals,
-            ),
-          ];
+    final entries = _top20;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -162,6 +152,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         const SizedBox(height: 8),
         if (_loading)
           const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+        else if (entries.isEmpty)
+          // بدون تسجيل دخول داخل التطبيق لا يمكن قراءة الترتيب، ولا نعرض مركزاً وهمياً.
+          const Text(
+            'الترتيب العام متاح حالياً في نسخة الويب بعد تسجيل الدخول. نقاطك هنا محفوظة على جهازك وبتفتحلك أشكال الودجت.',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF5F7069)),
+          )
         else
           for (int i = 0; i < entries.length; i++)
             Container(
