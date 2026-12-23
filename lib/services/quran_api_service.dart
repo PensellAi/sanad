@@ -23,7 +23,8 @@ class QuranApiService {
 
   String _clean(String s) {
     return s
-        .replaceAll(RegExp(r'[\u06D6-\u06ED\u0670\u06DF\u06E0\u06E2\u06E5\u06E6]'), '')
+        .replaceAll('\u0670', 'ا')
+        .replaceAll(RegExp(r'[\u06D6-\u06ED\u06DF\u06E0\u06E2\u06E5\u06E6]'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
   }

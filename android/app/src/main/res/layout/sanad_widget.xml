@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FAF7F0"
+    android:background="@drawable/sanad_widget_bg"
     android:padding="14dp"
     android:layoutDirection="rtl">
 
@@ -13,12 +13,20 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
+        <ImageView
+            android:id="@+id/widget_logo"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:src="@mipmap/ic_launcher"
+            android:contentDescription="سند" />
+
         <TextView
             android:id="@+id/wird_header"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="ورد اليوم"
+            android:layout_marginStart="8dp"
+            android:text="سند · ورد اليوم"
             android:textColor="#1B5E4A"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -40,7 +48,7 @@
         android:gravity="center"
         android:text="بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ"
         android:textColor="#1B5E4A"
-        android:textSize="15sp"
+        android:textSize="14sp"
         android:textStyle="bold" />
 
     <TextView
@@ -50,10 +58,10 @@
         android:layout_weight="1"
         android:layout_marginTop="4dp"
         android:gravity="center"
-        android:lineSpacingExtra="4dp"
+        android:lineSpacingExtra="5dp"
         android:text="قُلْ هُوَ اللَّهُ أَحَدٌ (١)"
         android:textColor="#1F2D27"
-        android:textSize="18sp"
+        android:textSize="17sp"
         android:textStyle="bold" />
 
     <LinearLayout
@@ -66,12 +74,10 @@
         <TextView
             android:id="@+id/btn_memorized"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="36dp"
             android:layout_weight="1"
             android:gravity="center"
-            android:background="#1B5E4A"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
+            android:background="@drawable/sanad_btn_primary"
             android:text="حفظتها"
             android:textColor="#FFFFFF"
             android:textSize="13sp"
@@ -80,13 +86,11 @@
         <TextView
             android:id="@+id/btn_play"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="36dp"
             android:layout_weight="1"
             android:layout_marginStart="8dp"
             android:gravity="center"
-            android:background="#F7F1E3"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
+            android:background="@drawable/sanad_btn_secondary"
             android:text="▶ تشغيل"
             android:textColor="#1B5E4A"
             android:textSize="13sp"

@@ -255,6 +255,27 @@ class HomeScreen extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF7F1E3),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0x55C5A059)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.auto_awesome, size: 18, color: Color(0xFF9C7B37)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'اجمع ١٠٠ نقطة وافتح شكل ودجت جديد (نقاطك الحالية: ${plan.monthlyPoints} / 100)',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF1B5E4A)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
         FilledButton.tonalIcon(
           onPressed: () => _pinWidget(context),
           icon: const Icon(Icons.add_to_home_screen),

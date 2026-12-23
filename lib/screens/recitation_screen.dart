@@ -43,7 +43,8 @@ class _RecitationScreenState extends State<RecitationScreen> {
 
   String _normalize(String s) {
     return s
-        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
+        .replaceAll('\u0670', 'ا')
+        .replaceAll(RegExp(r'[\u064B-\u065F\u06D6-\u06ED]'), '')
         .replaceAll('ـ', '')
         .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
         .replaceAll('ة', 'ه')
@@ -168,11 +169,12 @@ class _RecitationScreenState extends State<RecitationScreen> {
     }
     setState(() {
       _hintsLeft -= 1;
-      _peekIndex = _revealedCount;
+      _revealedCount += 1; // تتحط الكلمة وتثبت حتى لو المستخدم ما نطقهاش
+      _peekIndex = null;
     });
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _peekIndex = null);
-    });
+    if (_revealedCount >= total) {
+      _stopListening();
+    }
   }
 
   @override

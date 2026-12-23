@@ -46,13 +46,17 @@ class SyncService {
   Future<void> pushWirdToHomeWidget(DailyWird wird) async {
     await HomeWidget.saveWidgetData<String>(
       'wird_header',
-      'ورد اليوم · ${wird.surahTitle}',
+      'سند · ${wird.surahTitle}',
     );
     await HomeWidget.saveWidgetData<String>(
       'wird_basmalah',
       wird.showBasmalah ? WirdRepository.basmalahText : '',
     );
     await HomeWidget.saveWidgetData<String>('wird_text', wird.displayText);
+    final urls = wird.globalAyahNumbers
+        .map((id) => 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$id.mp3')
+        .join(',');
+    await HomeWidget.saveWidgetData<String>('wird_audio_urls', urls);
     await HomeWidget.saveWidgetData<String>('sync_status', 'متزامن');
     await HomeWidget.updateWidget(qualifiedAndroidName: _qualifiedWidgetName);
   }

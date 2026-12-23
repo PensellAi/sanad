@@ -487,7 +487,7 @@
         <div class="mt-3.5 space-y-2.5">
           <div id="signedOutPanel" class="space-y-2.5">
             <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-extrabold shadow-sm active:scale-95">
-              تسجيل الدخول بـ Google (حقيقي)
+              تسجيل الدخول بـ Google
             </button>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input id="authEmail" type="email" placeholder="البريد الإلكتروني" class="rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2 text-xs font-bold text-ink">
@@ -679,7 +679,7 @@
       return (str || '').replace(/[\u06D6-\u06ED\u0670\u06DF\u06E0\u06E2\u06E5\u06E6]/g, '').replace(/\s+/g, ' ').trim();
     }
     function normalizeArabic(str) {
-      return (str || '').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/ـ/g, '')
+      return (str || '').replace(/\u0670/g, 'ا').replace(/[\u064B-\u065F\u06D6-\u06ED]/g, '').replace(/ـ/g, '')
         .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\u0621-\u064A\s]/g, '').trim();
     }
     function showToast(msg) {
@@ -793,7 +793,7 @@
     }
 
     async function fetchSurahChunks(n) {
-      const k = `sanad_surah_v3_${n}`;
+      const k = `sanad_surah_v4_${n}`;
       try { const c = localStorage.getItem(k); if (c) return JSON.parse(c); } catch (e) {}
       const json = await (await fetch(`https://api.alquran.cloud/v1/surah/${n}/quran-uthmani`)).json();
       if (!json || json.code !== 200) throw new Error('API');
@@ -803,7 +803,7 @@
     }
 
     async function fetchJuzChunks(n) {
-      const k = `sanad_juz_v3_${n}`;
+      const k = `sanad_juz_v4_${n}`;
       try { const c = localStorage.getItem(k); if (c) return JSON.parse(c); } catch (e) {}
       const json = await (await fetch(`https://api.alquran.cloud/v1/juz/${n}/quran-uthmani`)).json();
       if (!json || json.code !== 200) throw new Error('API');
@@ -815,13 +815,13 @@
     async function loadSurahList() {
       const select = document.getElementById('surahSelect');
       try {
-        const c = localStorage.getItem('sanad_surah_v3_list');
+        const c = localStorage.getItem('sanad_surah_v4_list');
         if (c) state.surahList = JSON.parse(c);
         else {
           const json = await (await fetch('https://api.alquran.cloud/v1/surah')).json();
           if (json && json.code === 200) {
             state.surahList = json.data;
-            try { localStorage.setItem('sanad_surah_v3_list', JSON.stringify(state.surahList)); } catch (e) {}
+            try { localStorage.setItem('sanad_surah_v4_list', JSON.stringify(state.surahList)); } catch (e) {}
           }
         }
       } catch (e) {
@@ -1142,9 +1142,17 @@
         stopDemo(); stopListening(); state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3;
         renderAll(); showToast('استنفدت الـ ٣ تلميحات — نعيد الورد لتثبيت الحفظ'); return;
       }
-      state.hintsLeft -= 1; state.peekIndex = state.revealedCount; renderRecite();
-      if (state.hintsLeft === 0) showToast('ده آخر تلميح! الضغطة الجاية هتعيد الورد من البداية');
-      state.peekTimer = setTimeout(() => { state.peekIndex = null; renderRecite(); }, 2000);
+      state.hintsLeft -= 1;
+      const idx = state.revealedCount;
+      state.revealedCount += 1;
+      state.peekIndex = null;
+      renderAll(idx);
+      if (state.revealedCount >= total) {
+        stopDemo(); stopListening();
+        showToast('ما شاء الله! أتممت تسميع الورد بالكامل');
+      } else if (state.hintsLeft === 0) {
+        showToast('ده آخر تلميح! الضغطة الجاية هتعيد الورد من البداية');
+      }
     });
     document.getElementById('micBtn').addEventListener('click', toggleListening);
 
