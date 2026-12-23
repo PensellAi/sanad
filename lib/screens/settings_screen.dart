@@ -40,6 +40,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() => _surahs = list);
   }
 
+  bool get _startChanged =>
+      _mode != widget.plan.mode ||
+      (_mode == StartMode.juz && _startJuz != widget.plan.startJuz) ||
+      (_mode == StartMode.surah && _startSurah != widget.plan.startSurah);
+
+  Future<void> _save({required bool restart}) async {
+    var plan = widget.plan.copyWith(
+      mode: _mode,
+      startJuz: _startJuz,
+      startSurah: _startSurah,
+      audioMode: _audioMode,
+      cloudSyncEnabled: _cloudSync,
+    );
+    if (restart) {
+      plan = plan.copyWith(currentSurah: _startSurah, juzCursor: _startJuz, shortOrderIdx: 0, chunkIdx: 0);
+    }
+    await widget.onSavePlan(plan);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(restart ? 'تم الحفظ والبدء من نقطة البداية' : 'تم حفظ الإعدادات')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -116,26 +139,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             backgroundColor: const Color(0xFF1B5E4A),
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
-          onPressed: () async {
-            await widget.onSavePlan(
-              widget.plan.copyWith(
-                mode: _mode,
-                startJuz: _startJuz,
-                startSurah: _startSurah,
-                currentSurah: _startSurah,
-                juzCursor: _startJuz,
-                shortOrderIdx: 0,
-                chunkIdx: 0,
-                audioMode: _audioMode,
-                cloudSyncEnabled: _cloudSync,
-              ),
-            );
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('تم حفظ الإعدادات وتحديث ورد اليوم')),
-            );
-          },
+          onPressed: () => _save(restart: _startChanged),
           child: const Text('حفظ الإعدادات وتحديث الورد'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () => _save(restart: true),
+          child: const Text('الرجوع لأول نقطة البداية (المحفوظ لا يُمسح)'),
         ),
       ],
     );

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -7,10 +8,11 @@ import 'screens/recitation_screen.dart';
 import 'screens/insights_screen.dart';
 import 'screens/leaderboard_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/load_error_view.dart';
 import 'services/sync_service.dart';
 import 'services/quran_api_service.dart';
-import 'services/audio_service.dart';
 import 'models/wird_plan.dart';
+import 'models/quran_meta.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -99,43 +101,48 @@ class SanadShell extends StatefulWidget {
   State<SanadShell> createState() => _SanadShellState();
 }
 
-class _SanadShellState extends State<SanadShell> {
+class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   int _tab = 0;
   bool _loading = false;
+  bool _completing = false;
+  int _loadSeq = 0;
   late WirdPlan _plan;
-  List<DailyWird> _chunks = [WirdRepository.fallbackIkhlas];
+  List<DailyWird> _chunks = const []; // فارغة = لم يُحمَّل الورد بعد أو فشل تحميله
   int _viewChunkIdx = 0;
+  StreamSubscription<Uri?>? _widgetClicks;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _plan = SyncService.instance.loadPlan();
-    final today = DateTime.now().toIso8601String().substring(0, 10);
-    if (_plan.lastDailyOpenDate != today) {
-      _plan = _plan.copyWith(
-        lastDailyOpenDate: today,
-        monthlyPoints: _plan.monthlyPoints + 1,
-      );
-      SyncService.instance.savePlan(_plan);
-    }
+    _registerDailyOpen();
     _loadCurrentSource();
-    _handleWidgetLaunchUri();
+    HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetUri, onError: (_) {});
+    _widgetClicks = HomeWidget.widgetClicked.listen(_onWidgetUri, onError: (_) {});
   }
 
-  Future<void> _handleWidgetLaunchUri() async {
-    try {
-      final uri = await HomeWidget.initiallyLaunchedFromHomeWidget();
-      if (uri != null) {
-        if (uri.host == 'recite') {
-          setState(() => _tab = 1);
-        } else if (uri.host == 'play') {
-          final list = _plan.audioMode == AudioMode.playMemorized && _plan.memorizedGlobalAyahs.isNotEmpty
-              ? _plan.memorizedGlobalAyahs
-              : _currentWird.globalAyahNumbers;
-          await SanadAudioService.instance.togglePlayAyahs(list, loop: true);
-        }
-      }
-    } catch (_) {}
+  @override
+  void dispose() {
+    _widgetClicks?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) setState(_registerDailyOpen);
+  }
+
+  void _registerDailyOpen() {
+    final opened = _plan.openedOn(DateTime.now());
+    if (identical(opened, _plan)) return;
+    _plan = opened;
+    SyncService.instance.savePlan(_plan);
+  }
+
+  void _onWidgetUri(Uri? uri) {
+    if (mounted && uri?.host == 'recite') setState(() => _tab = 1);
   }
 
   DailyWird get _currentWird {
@@ -148,29 +155,40 @@ class _SanadShellState extends State<SanadShell> {
     return _chunks[_plan.chunkIdx.clamp(0, _chunks.length - 1)];
   }
 
-  Future<void> _loadCurrentSource() async {
-    setState(() => _loading = true);
+  Future<List<DailyWird>> _fetchChunks() async {
+    if (_plan.mode == StartMode.juz) return QuranApiService.instance.fetchJuzChunks(_plan.juzCursor);
     try {
-      if (_plan.mode == StartMode.juz) {
-        _chunks = await QuranApiService.instance.fetchJuzChunks(_plan.juzCursor);
-      } else if (_plan.mode == StartMode.shortSurahs) {
-        final sNum = QuranApiService.shortSurahOrder[_plan.shortOrderIdx % QuranApiService.shortSurahOrder.length];
-        _plan = _plan.copyWith(currentSurah: sNum);
-        _chunks = await QuranApiService.instance.fetchSurahChunks(sNum);
-      } else {
-        _chunks = await QuranApiService.instance.fetchSurahChunks(_plan.currentSurah);
-      }
-      if (_plan.chunkIdx >= _chunks.length) {
-        _plan = _plan.copyWith(chunkIdx: 0);
-      }
-      _viewChunkIdx = _plan.chunkIdx;
-      await SyncService.instance.savePlan(_plan);
-      await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird);
+      return await QuranApiService.instance.fetchSurahChunks(_plan.currentSurah);
     } catch (_) {
-      _chunks = [WirdRepository.fallbackIkhlas];
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      // الإخلاص مرفقة مع التطبيق، ولا نستخدمها إلا لو كانت هي الورد المطلوب فعلاً.
+      if (_plan.currentSurah == 112) return const [WirdRepository.fallbackIkhlas];
+      rethrow;
     }
+  }
+
+  Future<void> _loadCurrentSource() async {
+    final seq = ++_loadSeq;
+    if (_plan.mode == StartMode.shortSurahs) {
+      const order = QuranApiService.shortSurahOrder;
+      _plan = _plan.copyWith(currentSurah: order[_plan.shortOrderIdx % order.length]);
+    }
+    setState(() => _loading = true);
+    List<DailyWird> chunks;
+    try {
+      chunks = await _fetchChunks();
+    } catch (_) {
+      chunks = const [];
+    }
+    if (!mounted || seq != _loadSeq) return;
+    setState(() {
+      _loading = false;
+      _chunks = chunks;
+      if (chunks.isNotEmpty && _plan.chunkIdx >= chunks.length) _plan = _plan.copyWith(chunkIdx: 0);
+      _viewChunkIdx = _plan.chunkIdx;
+    });
+    if (chunks.isEmpty) return;
+    await SyncService.instance.savePlan(_plan);
+    await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird);
   }
 
   Future<void> _onPlanChanged(WirdPlan updated) async {
@@ -181,57 +199,47 @@ class _SanadShellState extends State<SanadShell> {
 
   /// لا يُستدعى إلا بعد إتمام التسميع الفعلي!
   Future<void> _onRecitationCompleted() async {
-    final addedGlobals = _currentWird.globalAyahNumbers;
-    final mergedMem = <int>{..._plan.memorizedGlobalAyahs, ...addedGlobals}.toList()..sort();
+    if (_completing || _loading || _chunks.isEmpty) return;
+    _completing = true;
+    try {
+      final wasBookmark = _viewChunkIdx == _plan.chunkIdx;
+      _plan = _plan.withRecited(_currentWird.globalAyahNumbers, DateTime.now());
 
-    if (_plan.chunkIdx + 1 < _chunks.length) {
-      _plan = _plan.copyWith(
-        chunkIdx: _plan.chunkIdx + 1,
-        totalCompletedAyahs: mergedMem.length,
-        memorizedGlobalAyahs: mergedMem,
-        monthlyPoints: _plan.monthlyPoints + 1,
-      );
-      _viewChunkIdx = _plan.chunkIdx;
-      await SyncService.instance.savePlan(_plan);
-      await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird);
-      if (mounted) setState(() => _tab = 0);
-      return;
-    }
-
-    // انتقل للسورة / الجزء التالي بالترتيب بدون العودة للأول!
-    int nextShort = _plan.shortOrderIdx;
-    int nextJuz = _plan.juzCursor;
-    int nextSurah = _plan.currentSurah;
-
-    if (_plan.mode == StartMode.shortSurahs) {
-      nextShort = _plan.shortOrderIdx + 1;
-      if (nextShort >= QuranApiService.shortSurahOrder.length) {
-        nextShort = QuranApiService.shortSurahOrder.length - 1;
+      // مراجعة ورد قديم أو معاينة ورد قادم لا تحرّك علامة الحفظ.
+      if (!wasBookmark || _plan.chunkIdx + 1 < _chunks.length) {
+        if (wasBookmark) _plan = _plan.copyWith(chunkIdx: _plan.chunkIdx + 1);
+        setState(() {
+          _viewChunkIdx = _plan.chunkIdx;
+          _tab = 0;
+        });
+        await SyncService.instance.savePlan(_plan);
+        await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird);
+        return;
       }
-    } else if (_plan.mode == StartMode.juz) {
-      nextJuz = _plan.juzCursor >= 30 ? 30 : _plan.juzCursor + 1;
-    } else {
-      nextSurah = _plan.currentSurah >= 114 ? 114 : _plan.currentSurah + 1;
-    }
 
-    _plan = _plan.copyWith(
-      shortOrderIdx: nextShort,
-      juzCursor: nextJuz,
-      currentSurah: nextSurah,
-      chunkIdx: 0,
-      totalCompletedAyahs: mergedMem.length,
-      memorizedGlobalAyahs: mergedMem,
-      monthlyPoints: _plan.monthlyPoints + 1,
-    );
-    await SyncService.instance.savePlan(_plan);
-    await _loadCurrentSource();
-    if (mounted) setState(() => _tab = 0);
+      // انتقل للسورة / الجزء التالي، وبعد آخر واحد نبدأ من أول القائمة.
+      _plan = switch (_plan.mode) {
+        StartMode.shortSurahs =>
+          _plan.copyWith(chunkIdx: 0, shortOrderIdx: (_plan.shortOrderIdx + 1) % QuranApiService.shortSurahOrder.length),
+        StartMode.juz => _plan.copyWith(chunkIdx: 0, juzCursor: _plan.juzCursor % 30 + 1),
+        StartMode.surah => _plan.copyWith(chunkIdx: 0, currentSurah: _plan.currentSurah % 114 + 1),
+      };
+      setState(() {
+        _chunks = const [];
+        _tab = 0;
+      });
+      await SyncService.instance.savePlan(_plan);
+      await _loadCurrentSource();
+    } finally {
+      _completing = false;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final unavailable = LoadErrorView(loading: _loading, onRetry: _loadCurrentSource);
     final pages = [
-      HomeScreen(
+      _chunks.isEmpty ? unavailable : HomeScreen(
         plan: _plan,
         wird: _currentWird,
         loading: _loading,
@@ -244,7 +252,7 @@ class _SanadShellState extends State<SanadShell> {
         onReturnToBookmark: () => setState(() => _viewChunkIdx = _plan.chunkIdx),
         onOpenRecitation: () => setState(() => _tab = 1),
       ),
-      RecitationScreen(
+      _chunks.isEmpty ? unavailable : RecitationScreen(
         wird: _currentWird,
         onCompleted: _onRecitationCompleted,
       ),
@@ -261,10 +269,10 @@ class _SanadShellState extends State<SanadShell> {
       ),
       InsightsScreen(
         ayahsMemorized: _plan.memorizedGlobalAyahs.length,
-        surahsCompleted: _plan.shortOrderIdx,
+        surahsCompleted: countCompletedSurahs(_plan.memorizedGlobalAyahs),
         linesCompleted: _plan.memorizedGlobalAyahs.length * 2,
-        streakDays: _plan.memorizedGlobalAyahs.isNotEmpty ? 1 : 0,
-        monthAyahs: _plan.memorizedGlobalAyahs.length,
+        streakDays: _plan.currentStreak(DateTime.now()),
+        monthAyahs: _plan.monthAyahs,
         sharesCount: _plan.verifiedReferrals,
       ),
       SettingsScreen(

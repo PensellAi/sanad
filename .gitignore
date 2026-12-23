@@ -1,0 +1,6 @@
+*.jks
+*.keystore
+key.properties
+node_modules/
+build/
+.dart_tool/

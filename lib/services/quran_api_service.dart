@@ -21,12 +21,34 @@ class QuranApiService {
     84, 83, 82, 81, 80, 79, 78,
   ];
 
-  String _clean(String s) {
-    return s
-        .replaceAll('\u0670', 'ا')
-        .replaceAll(RegExp(r'[\u06D6-\u06ED\u06DF\u06E0\u06E2\u06E5\u06E6]'), '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+  /// نص المصحف يُعرض كما ورد من المصدر: لا حذف لأي رمز.
+  /// التحويل الوحيد: المصدر يرمّز التنوين المتتابع بميم صغيرة ترسمها الخطوط العادية كعلامة إقلاب،
+  /// فنستخدم رموز Unicode المخصصة له. الإقلاب الحقيقي (قبل الباء) له ترميز مختلف ولا يتأثر.
+  String _clean(String s) => s
+      .replaceAll('\uFEFF', '')
+      .replaceAll('\u064B\u06ED', '\u08F0')
+      .replaceAll('\u064C\u06ED', '\u08F1')
+      .replaceAll('\u064D\u06E2', '\u08F2')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  static final _letter = RegExp(r'[\u0621-\u063A\u0641-\u064A\u0671]');
+
+  /// علامات الوقف ورموز الأحزاب المنفصلة بمسافة ليست كلمات: تُلصق بالكلمة المجاورة بدل حذفها.
+  List<String> _splitWords(String text) {
+    final out = <String>[];
+    var lead = '';
+    for (final t in _clean(text).split(' ').where((w) => w.isNotEmpty)) {
+      if (_letter.hasMatch(t)) {
+        out.add('$lead$t');
+        lead = '';
+      } else if (out.isNotEmpty) {
+        out.last = '${out.last} $t';
+      } else {
+        lead += '$t ';
+      }
+    }
+    return out;
   }
 
   String _stripLeadingBasmalah(String text, int surahNum, int ayahInSurah) {
@@ -80,8 +102,7 @@ class QuranApiService {
       final sNum = sMap != null ? (sMap['number'] as int) : fallbackSurahNumber;
       final sTitle = sMap != null ? _clean(sMap['name'] as String) : fallbackTitle;
       final aInSurah = (a['numberInSurah'] as int?) ?? 1;
-      final cleaned = _clean(_stripLeadingBasmalah((a['text'] as String?) ?? '', sNum, aInSurah));
-      final words = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+      final words = _splitWords(_stripLeadingBasmalah((a['text'] as String?) ?? '', sNum, aInSurah));
       totalWords += words.length;
       prepared.add({
         'words': words,

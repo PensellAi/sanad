@@ -1,0 +1,99 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function next() { return request.resource.data; }
+    function prev() { return resource.data; }
+    function changedOnly(keys) { return next().diff(prev()).affectedKeys().hasOnly(keys); }
+    function currentMonth() {
+      return string(request.time.year()) + '-' + (request.time.month() < 10 ? '0' : '') + string(request.time.month());
+    }
+
+    // ملف المستخدم الخاص: صاحبه فقط
+    match /users/{uid} {
+      allow get, delete: if isMe(uid);
+      allow create, update: if isMe(uid)
+        && next().keys().hasOnly(['email', 'settings', 'stats', 'currentSurah', 'shortOrderIdx', 'chunkIdx', 'juzCursor', 'updatedAt'])
+        && next().email == request.auth.token.get('email', '');
+    }
+
+    // كود الدعوة -> صاحبه. لا يُعدّل ولا يمكن سرد كل الأكواد
+    match /ref_codes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && code.matches('^SANAD-[A-Z0-9]{4,12}$')
+        && next().keys().hasOnly(['uid'])
+        && next().uid == request.auth.uid;
+    }
+
+    // إثبات دعوة: ينشئه المستخدم الجديد مرة واحدة مع أول إنشاء لملفه، ويصرفه صاحب الدعوة مرة واحدة
+    match /referral_claims/{newUid} {
+      allow read: if signedIn() && prev().inviterUid == request.auth.uid;
+      allow create: if isMe(newUid)
+        && request.auth.token.email_verified == true
+        && next().keys().hasOnly(['inviterUid', 'credited', 'claimedAt'])
+        && next().inviterUid is string
+        && next().inviterUid != newUid
+        && next().credited == false
+        && next().claimedAt == request.time
+        && !exists(/databases/$(db)/documents/users/$(newUid))
+        && existsAfter(/databases/$(db)/documents/users/$(newUid));
+      allow update: if signedIn()
+        && prev().inviterUid == request.auth.uid
+        && changedOnly(['credited'])
+        && prev().credited == false && next().credited == true
+        && getAfter(/databases/$(db)/documents/leaderboards_v2/$(currentMonth())/users/$(request.auth.uid)).data.lastClaim == newUid;
+    }
+
+    // ترتيب الشهر: كل كتابة لازم تكون عملية واحدة معروفة بقيمة ثابتة
+    match /leaderboards_v2/{month}/users/{uid} {
+      allow read: if signedIn();
+
+      function validName() { return next().username is string && next().username.size() > 0 && next().username.size() <= 40; }
+      function sameDay(ts) { return ts.date() == request.time.date(); }
+
+      function firstOpen() {
+        return next().keys().hasOnly(['username', 'monthlyPoints', 'completedWirds', 'verifiedReferrals', 'wirdsToday', 'lastOpenAt'])
+          && next().monthlyPoints == 1 && next().completedWirds == 0
+          && next().verifiedReferrals == 0 && next().wirdsToday == 0
+          && next().lastOpenAt == request.time;
+      }
+      function rename() { return changedOnly(['username']); }
+      function dailyOpen() {
+        return changedOnly(['username', 'monthlyPoints', 'lastOpenAt'])
+          && next().monthlyPoints == prev().monthlyPoints + 1
+          && next().lastOpenAt == request.time
+          && !sameDay(prev().lastOpenAt);
+      }
+      // ورد: +1، بفاصل 30 ثانية على الأقل وبحد أقصى 20 ورد في اليوم
+      function wird() {
+        let last = prev().get('lastWirdAt', timestamp.value(0));
+        return changedOnly(['monthlyPoints', 'completedWirds', 'wirdsToday', 'lastWirdAt'])
+          && next().monthlyPoints == prev().monthlyPoints + 1
+          && next().completedWirds == prev().completedWirds + 1
+          && next().lastWirdAt == request.time
+          && request.time > last + duration.value(30, 's')
+          && next().wirdsToday == (sameDay(last) ? prev().wirdsToday + 1 : 1)
+          && next().wirdsToday <= 20;
+      }
+      // دعوة: +10 مقابل إثبات غير مصروف يتحول لمصروف في نفس العملية
+      function referral() {
+        let claim = /databases/$(db)/documents/referral_claims/$(next().lastClaim);
+        return changedOnly(['monthlyPoints', 'verifiedReferrals', 'lastClaim'])
+          && next().monthlyPoints == prev().monthlyPoints + 10
+          && next().verifiedReferrals == prev().verifiedReferrals + 1
+          && get(claim).data.inviterUid == uid
+          && get(claim).data.credited == false
+          && getAfter(claim).data.credited == true;
+      }
+
+      allow create: if isMe(uid) && month == currentMonth() && validName() && firstOpen();
+      allow update: if isMe(uid) && month == currentMonth() && validName()
+        && (rename() || dailyOpen() || wird() || referral());
+    }
+    // أي مسار آخر (ومنه leaderboards القديم) مرفوض تلقائياً
+  }
+}

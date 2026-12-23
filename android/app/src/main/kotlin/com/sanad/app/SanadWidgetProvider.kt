@@ -119,7 +119,7 @@ class SanadWidgetProvider : HomeWidgetProvider() {
             val basmalah = widgetData.getString("wird_basmalah", "") ?: ""
             val views = RemoteViews(context.packageName, R.layout.sanad_widget).apply {
                 setTextViewText(R.id.wird_header, widgetData.getString("wird_header", "سند · ورد اليوم"))
-                setTextViewText(R.id.sync_status, widgetData.getString("sync_status", "متزامن"))
+                setTextViewText(R.id.sync_status, widgetData.getString("sync_status", "محلي"))
                 setTextViewText(R.id.wird_basmalah, basmalah)
                 setViewVisibility(R.id.wird_basmalah, if (basmalah.isNotEmpty()) View.VISIBLE else View.GONE)
                 setTextViewText(

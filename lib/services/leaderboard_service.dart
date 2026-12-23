@@ -28,7 +28,10 @@ class LeaderboardEntry {
 /// القواعد:
 /// - فتح التطبيق يومياً: +1 نقطة (مرة واحدة كل يوم)
 /// - إتمام تسميع كل ورد: +1 نقطة
-/// - دعوة صديق ويدخل التطبيق فعلياً عبر رابطك: +10 نقاط
+/// - دعوة صديق يسجّل بحساب موثّق عبر رابطك: +10 نقاط
+///
+/// هذه الخدمة للقراءة فقط: كتابة النقاط محكومة بـ firestore.rules وتحتاج مستخدماً مسجلاً
+/// عبر Firebase Auth. راجع recordWirdPoint / settleReferrals في index.html.
 class LeaderboardService {
   LeaderboardService._();
   static final LeaderboardService instance = LeaderboardService._();
@@ -38,45 +41,19 @@ class LeaderboardService {
   static const int pointsPerVerifiedReferral = 10;
 
   static String currentMonthKey() {
-    final now = DateTime.now();
+    final now = DateTime.now().toUtc(); // نفس توقيت firestore.rules
     return '${now.year}-${now.month.toString().padLeft(2, '0')}';
   }
 
   static String buildInviteLink(String refCode) =>
       'https://pensellai.github.io/sanad/?ref=$refCode';
 
-  Future<void> syncUserScore({
-    required String uid,
-    required String username,
-    required int monthlyPoints,
-    required int completedWirds,
-    required int verifiedReferrals,
-    required String refCode,
-  }) async {
-    try {
-      final month = currentMonthKey();
-      await FirebaseFirestore.instance
-          .collection('leaderboards')
-          .doc(month)
-          .collection('users')
-          .doc(uid)
-          .set({
-        'username': username,
-        'monthlyPoints': monthlyPoints,
-        'completedWirds': completedWirds,
-        'verifiedReferrals': verifiedReferrals,
-        'refCode': refCode,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    } catch (_) {}
-  }
-
   /// جلب أعلى 20 مستخدم خلال الشهر الحالي
   Future<List<LeaderboardEntry>> fetchTop20() async {
     try {
       final month = currentMonthKey();
       final snap = await FirebaseFirestore.instance
-          .collection('leaderboards')
+          .collection('leaderboards_v2')
           .doc(month)
           .collection('users')
           .orderBy('monthlyPoints', descending: true)
@@ -88,38 +65,5 @@ class LeaderboardService {
     } catch (_) {
       return const [];
     }
-  }
-
-  /// تُستدعى عند فتح مستخدم جديد عبر رابط دعوة (?ref=CODE)
-  /// تمنح صاحب الكود +10 نقاط بشرط عدم التكرار لنفس المستخدم الجديد.
-  Future<void> creditVerifiedReferral({
-    required String inviterRefCode,
-    required String newUserUid,
-  }) async {
-    try {
-      final db = FirebaseFirestore.instance;
-      final claimRef = db.collection('referral_claims').doc(newUserUid);
-      final existing = await claimRef.get();
-      if (existing.exists) return;
-
-      final month = currentMonthKey();
-      final q = await db
-          .collection('leaderboards')
-          .doc(month)
-          .collection('users')
-          .where('refCode', isEqualTo: inviterRefCode)
-          .limit(1)
-          .get();
-      if (q.docs.isEmpty) return;
-
-      await claimRef.set({
-        'inviterRefCode': inviterRefCode,
-        'claimedAt': FieldValue.serverTimestamp(),
-      });
-      await q.docs.first.reference.update({
-        'monthlyPoints': FieldValue.increment(pointsPerVerifiedReferral),
-        'verifiedReferrals': FieldValue.increment(1),
-      });
-    } catch (_) {}
   }
 }

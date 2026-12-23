@@ -1,15 +1,15 @@
 import WidgetKit
 import SwiftUI
 
+// نفس المفاتيح التي يكتبها pushWirdToHomeWidget في lib/services/sync_service.dart
 private let appGroupId = "group.com.sanad.app"
+private let defaultText = "قُلْ هُوَ اللَّهُ أَحَدٌ (١) اللَّهُ الصَّمَدُ (٢) لَمْ يَلِدْ وَلَمْ يُولَدْ (٣) وَلَمْ يَكُن لَهُ كُفُوًا أَحَدٌ (٤)"
 
 struct SanadEntry: TimelineEntry {
     let date: Date
     let header: String
-    let line1: String
-    let line2: String
-    let line3: String
-    let line4: String
+    let basmalah: String
+    let text: String
     let syncStatus: String
 }
 
@@ -18,11 +18,9 @@ struct SanadProvider: TimelineProvider {
         SanadEntry(
             date: Date(),
             header: "سند · ٤ سطور يومياً",
-            line1: "تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
-            line2: "الَّذِي خَلَقَ الْمَوْتَ وَالْحَيَاةَ لِيَبْلُوَكُمْ أَيُّكُمْ أَحْسَنُ",
-            line3: "عَمَلًا وَهُوَ الْعَزِيزُ الْغَفُورُ",
-            line4: "طِبَاقًا مَا تَرَى فِي خَلْقِ الرَّحْمَنِ مِن تَفَاوُتٍ",
-            syncStatus: "متزامن"
+            basmalah: "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ",
+            text: defaultText,
+            syncStatus: "محلي"
         )
     }
 
@@ -41,11 +39,9 @@ struct SanadProvider: TimelineProvider {
         return SanadEntry(
             date: Date(),
             header: prefs?.string(forKey: "wird_header") ?? "سند · ٤ سطور يومياً",
-            line1: prefs?.string(forKey: "wird_line_1") ?? "تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ...",
-            line2: prefs?.string(forKey: "wird_line_2") ?? "",
-            line3: prefs?.string(forKey: "wird_line_3") ?? "",
-            line4: prefs?.string(forKey: "wird_line_4") ?? "",
-            syncStatus: prefs?.string(forKey: "sync_status") ?? "متزامن"
+            basmalah: prefs?.string(forKey: "wird_basmalah") ?? "",
+            text: prefs?.string(forKey: "wird_text") ?? defaultText,
+            syncStatus: prefs?.string(forKey: "sync_status") ?? "محلي"
         )
     }
 }
@@ -65,17 +61,16 @@ struct SanadWidgetEntryView: View {
                     .foregroundColor(Color(red: 0.37, green: 0.44, blue: 0.41))
             }
             Divider()
-            Group {
-                Text(entry.line1)
-                Text(entry.line2)
-                Text(entry.line3)
-                Text(entry.line4)
+            if !entry.basmalah.isEmpty {
+                Text(entry.basmalah)
+                    .font(.system(size: 13, weight: .semibold, design: .serif))
+                    .foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.29))
             }
-            .font(.system(size: 14, weight: .semibold, design: .serif))
-            .foregroundColor(Color(red: 0.12, green: 0.18, blue: 0.15))
-            .multilineTextAlignment(.center)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
+            Text(entry.text)
+                .font(.system(size: 16, weight: .semibold, design: .serif))
+                .foregroundColor(Color(red: 0.12, green: 0.18, blue: 0.15))
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.6)
 
             Spacer(minLength: 2)
             HStack {
@@ -91,6 +86,7 @@ struct SanadWidgetEntryView: View {
         }
         .padding(12)
         .environment(\.layoutDirection, .rightToLeft)
+        .widgetURL(URL(string: "sanad://recite?homeWidget"))
         .containerBackground(Color(red: 0.98, green: 0.97, blue: 0.94), for: .widget)
     }
 }

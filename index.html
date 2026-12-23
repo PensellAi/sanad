@@ -457,7 +457,7 @@
           </div>
           <div id="rewardThemeGold" class="p-2.5 rounded-2xl bg-white border border-gold-muted/25 text-xs">
             <div class="font-extrabold text-gold-dark">دعوة صديق</div>
-            <div class="text-[10px] text-muted mt-0.5">+١٠ نقاط عند دخوله</div>
+            <div class="text-[10px] text-muted mt-0.5">+١٠ نقاط عند تسجيله بحساب Google</div>
           </div>
         </div>
 
@@ -600,7 +600,7 @@
 
   <script>
     const FALLBACK_CHUNK = {
-      surahTitle: 'سورة الإخلاص', surahNumber: 112, pageNumber: 604, chunkIndex: 0, totalChunks: 1,
+      surahTitle: 'سورة الإخلاص', showBasmalah: true, surahNumber: 112, pageNumber: 604, chunkIndex: 0, totalChunks: 1,
       globalAyahNumbers: [6222, 6223, 6224, 6225],
       lines: [
         [{ text: 'قُلْ' }, { text: 'هُوَ' }, { text: 'اللَّهُ' }, { text: 'أَحَدٌ' }, { ayah: '١' }],
@@ -628,6 +628,16 @@
       { title: 'سند · اختبار مفاجئ', body: 'تحدي سريع: افتكر آخر ورد حفظته واملأ الصفحة بأرقام الآيات!' }
     ];
 
+    // النسخ المخزنة قديماً (v4) تحتوي نصاً ناقص الرموز — تُحذف نهائياً.
+    try {
+      Object.keys(localStorage).filter(k => /^sanad_(surah|juz)_v4_\d+$/.test(k)).forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+
+    function newRefCode() {
+      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return 'SANAD-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => abc[b % abc.length]).join('');
+    }
+
     const state = {
       activeTab: 'home',
       settings: { mode: 'shortSurahs', startJuz: 30, startSurah: 112, schedule: 'بعد الفجر', surpriseEnabled: true, surpriseFreq: 'daily', widgetTheme: 'classic' },
@@ -642,7 +652,7 @@
         monthAyahs: 0,
         sharesCount: 0,
         streakFreezes: 1,
-        refCode: 'SANAD-' + Math.random().toString(36).slice(2, 6).toUpperCase()
+        refCode: newRefCode()
       },
       currentSurah: 112, shortOrderIdx: 0, chunkIdx: 0, juzCursor: 30,
       currentChunks: [FALLBACK_CHUNK], surahList: [],
@@ -651,32 +661,91 @@
       audioObj: null, audioCursor: 0, recognition: null, quoteIdx: 0
     };
 
-    try {
-      const saved = JSON.parse(localStorage.getItem('sanad_full_v2') || 'null');
-      if (saved && typeof saved === 'object') {
-        if (saved.settings) state.settings = { ...state.settings, ...saved.settings };
-        if (saved.account) state.account = { ...state.account, ...saved.account };
-        if (saved.stats) state.stats = { ...state.stats, ...saved.stats };
-        state.currentSurah = saved.currentSurah || 112;
-        state.shortOrderIdx = saved.shortOrderIdx || 0;
-        state.chunkIdx = saved.chunkIdx || 0;
-        state.juzCursor = saved.juzCursor || 30;
-      }
-    } catch (e) {}
+    // تقدم كل حساب محفوظ في مفتاح مستقل، والزائر في مفتاح خاص به، حتى لا يختلط حسابان على نفس الجهاز.
+    const GUEST_KEY = 'sanad_full_v2', OWNER_KEY = 'sanad_owner_uid', LEGACY_KEY = 'sanad_legacy_account';
+    const DEFAULT_PROGRESS = JSON.stringify({
+      settings: state.settings, account: state.account, stats: state.stats,
+      currentSurah: 112, shortOrderIdx: 0, chunkIdx: 0, juzCursor: 30
+    });
+    let ownerUid = '';
+    let fbAuth = null, fbDb = null;
+    let provisional = false; // تقدم زائر معروض داخل حساب لم نتأكد بعد من وجود نسخة سحابية له
+    let dirty = false;       // تغييرات لم يؤكد السيرفر استلامها
+    let saveRev = 0;
 
-    function saveState() {
+    function storageKey(uid) { return uid ? `${GUEST_KEY}:${uid}` : GUEST_KEY; }
+    function readRecord(key) {
+      try { const r = JSON.parse(localStorage.getItem(key) || 'null'); return r && typeof r === 'object' ? r : null; } catch (e) { return null; }
+    }
+    function applyProgress(rec) {
+      const d = JSON.parse(DEFAULT_PROGRESS), r = rec || {};
+      state.settings = { ...d.settings, ...(r.settings || {}) };
+      state.stats = { ...d.stats, refCode: newRefCode(), ...(r.stats || {}) };
+      state.currentSurah = r.currentSurah || d.currentSurah;
+      state.shortOrderIdx = r.shortOrderIdx || 0;
+      state.chunkIdx = r.chunkIdx || 0;
+      state.juzCursor = r.juzCursor || d.juzCursor;
+      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.selfRevealed = false;
+    }
+    function writeLocal() {
       try {
-        localStorage.setItem('sanad_full_v2', JSON.stringify({
+        localStorage.setItem(storageKey(ownerUid), JSON.stringify({
           settings: state.settings, account: state.account, stats: state.stats,
           currentSurah: state.currentSurah, shortOrderIdx: state.shortOrderIdx,
-          chunkIdx: state.chunkIdx, juzCursor: state.juzCursor
+          chunkIdx: state.chunkIdx, juzCursor: state.juzCursor, dirty, provisional
         }));
       } catch (e) {}
     }
+    function saveState() {
+      saveRev++; dirty = !!ownerUid;
+      writeLocal();
+      pushToFirestore();
+    }
+
+    (function restoreLocal() {
+      try { ownerUid = localStorage.getItem(OWNER_KEY) || ''; } catch (e) {}
+      let rec = readRecord(storageKey(ownerUid));
+      // نسخة قديمة كانت تحفظ بيانات الحساب في مفتاح الزائر: نعزلها حتى يدخل صاحبها بنفس البريد.
+      if (!ownerUid && rec && rec.account && rec.account.signedIn) {
+        try { localStorage.setItem(LEGACY_KEY, JSON.stringify(rec)); localStorage.removeItem(GUEST_KEY); } catch (e) {}
+        rec = null;
+      }
+      if (rec) { dirty = !!rec.dirty; provisional = !!rec.provisional; applyProgress(rec); }
+    })();
+
+    function switchOwner(uid, email) {
+      if (uid === ownerUid) return;
+      const fromGuest = !ownerUid;
+      let rec = readRecord(storageKey(uid));
+      provisional = !!(rec && rec.provisional); dirty = !!(rec && rec.dirty);
+      if (!rec && uid && fromGuest) {
+        const legacy = readRecord(LEGACY_KEY);
+        if (legacy && email && legacy.account.email === email) rec = legacy;
+        else rec = readRecord(GUEST_KEY);
+        provisional = true;
+      }
+      ownerUid = uid;
+      try { if (uid) localStorage.setItem(OWNER_KEY, uid); else localStorage.removeItem(OWNER_KEY); } catch (e) {}
+      applyProgress(rec);
+    }
 
     function toAr(n) { return String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]); }
+    // نص المصحف يُعرض كما ورد من المصدر: لا نحذف أي رمز.
+    // التحويل الوحيد: المصدر يرمّز التنوين المتتابع بميم صغيرة ترسمها الخطوط العادية كعلامة إقلاب،
+    // فنستخدم رموز Unicode المخصصة له. الإقلاب الحقيقي (قبل الباء) له ترميز مختلف ولا يتأثر.
     function cleanDisplayText(str) {
-      return (str || '').replace(/[\u06D6-\u06ED\u0670\u06DF\u06E0\u06E2\u06E5\u06E6]/g, '').replace(/\s+/g, ' ').trim();
+      return (str || '').replace(/\uFEFF/g, '')
+        .replace(/\u064B\u06ED/g, '\u08F0').replace(/\u064C\u06ED/g, '\u08F1').replace(/\u064D\u06E2/g, '\u08F2').replace(/\s+/g, ' ').trim();
+    }
+    // علامات الوقف ورموز الأحزاب المنفصلة بمسافة ليست كلمات: نلصقها بالكلمة المجاورة بدل حذفها.
+    function splitQuranWords(text) {
+      const out = []; let lead = '';
+      cleanDisplayText(text).split(' ').filter(Boolean).forEach(t => {
+        if (/[\u0621-\u063A\u0641-\u064A\u0671]/.test(t)) { out.push(lead + t); lead = ''; }
+        else if (out.length) out[out.length - 1] += ' ' + t;
+        else lead += t + ' ';
+      });
+      return out;
     }
     function normalizeArabic(str) {
       return (str || '').replace(/\u0670/g, 'ا').replace(/[\u064B-\u065F\u06D6-\u06ED]/g, '').replace(/ـ/g, '')
@@ -700,9 +769,9 @@
 
     function stripLeadingBasmalah(text, surahNum, ayahInSurah) {
       if (surahNum === 1 || surahNum === 9 || ayahInSurah !== 1) return text;
-      const words = text.split(/\s+/).filter(Boolean);
+      const words = cleanDisplayText(text).split(' ');
       if (words.length >= 5) {
-        const normFirst = normalizeArabic(words.slice(0, 4).join(' '));
+        const normFirst = normalizeArabic(words.slice(0, 4).join(' ').replace(/\u0670/g, ''));
         if (normFirst.includes('بسم الله الرحمن الرحيم')) {
           return words.slice(4).join(' ').trim();
         }
@@ -716,8 +785,7 @@
       const prepared = ayahs.map(a => {
         const sNum = a.surah ? a.surah.number : fallbackSurahNum;
         const sTitle = a.surah ? a.surah.name : fallbackSurahTitle;
-        const cleaned = cleanDisplayText(stripLeadingBasmalah(a.text || '', sNum, a.numberInSurah));
-        const words = cleaned.split(/\s+/).filter(Boolean);
+        const words = splitQuranWords(stripLeadingBasmalah(a.text || '', sNum, a.numberInSurah));
         totalWords += words.length;
         return { words, ayahInSurah: a.numberInSurah, ayahGlobal: a.number, page: a.page || 1, surahNum: sNum, surahTitle: sTitle };
       });
@@ -793,7 +861,7 @@
     }
 
     async function fetchSurahChunks(n) {
-      const k = `sanad_surah_v4_${n}`;
+      const k = `sanad_surah_v5_${n}`;
       try { const c = localStorage.getItem(k); if (c) return JSON.parse(c); } catch (e) {}
       const json = await (await fetch(`https://api.alquran.cloud/v1/surah/${n}/quran-uthmani`)).json();
       if (!json || json.code !== 200) throw new Error('API');
@@ -803,7 +871,7 @@
     }
 
     async function fetchJuzChunks(n) {
-      const k = `sanad_juz_v4_${n}`;
+      const k = `sanad_juz_v5_${n}`;
       try { const c = localStorage.getItem(k); if (c) return JSON.parse(c); } catch (e) {}
       const json = await (await fetch(`https://api.alquran.cloud/v1/juz/${n}/quran-uthmani`)).json();
       if (!json || json.code !== 200) throw new Error('API');
@@ -836,22 +904,59 @@
       select.value = state.settings.startSurah;
     }
 
+    let loadSeq = 0;
     async function loadCurrentSource() {
+      const seq = ++loadSeq;
       const loader = document.getElementById('loadingBanner');
       loader.classList.remove('hidden');
+      state.loading = true;
+      const isJuz = state.settings.mode === 'juz';
+      if (state.settings.mode === 'shortSurahs') state.currentSurah = SHORT_SURAH_ORDER[state.shortOrderIdx % SHORT_SURAH_ORDER.length];
+      let chunks = null;
       try {
-        if (state.settings.mode === 'juz') state.currentChunks = await fetchJuzChunks(state.juzCursor);
-        else if (state.settings.mode === 'shortSurahs') {
-          state.currentSurah = SHORT_SURAH_ORDER[state.shortOrderIdx % SHORT_SURAH_ORDER.length];
-          state.currentChunks = await fetchSurahChunks(state.currentSurah);
-        } else state.currentChunks = await fetchSurahChunks(state.currentSurah);
-        if (state.chunkIdx >= state.currentChunks.length) state.chunkIdx = 0;
+        chunks = isJuz ? await fetchJuzChunks(state.juzCursor) : await fetchSurahChunks(state.currentSurah);
       } catch (e) {
-        state.currentChunks = [FALLBACK_CHUNK]; state.chunkIdx = 0;
-      } finally { loader.classList.add('hidden'); renderAll(); }
+        // الإخلاص مرفقة مع التطبيق، ولا نستخدمها إلا لو كانت هي الورد المطلوب فعلاً.
+        if (!isJuz && state.currentSurah === 112) chunks = [FALLBACK_CHUNK];
+      }
+      if (seq !== loadSeq) return;
+      state.loading = false; state.loadFailed = !chunks;
+      if (chunks) {
+        state.currentChunks = chunks;
+        if (state.chunkIdx >= chunks.length) state.chunkIdx = 0;
+      }
+      loader.classList.add('hidden'); renderAll();
     }
+    window.addEventListener('online', () => { if (state.loadFailed) loadCurrentSource(); });
 
-    function getCurrentChunk() { return state.currentChunks[state.chunkIdx] || FALLBACK_CHUNK; }
+    function getCurrentChunk() { return state.loadFailed ? EMPTY_CHUNK : state.currentChunks[state.chunkIdx] || FALLBACK_CHUNK; }
+    function escapeHtml(t) {
+      return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    // تظهر بدل الورد عند تعذّر التحميل، حتى لا نعرض سورة غير التي اختارها المستخدم.
+    const EMPTY_CHUNK = { surahTitle: 'لم يُحمَّل الورد', surahNumber: 0, pageNumber: 0, chunkIndex: 0, totalChunks: 0, globalAyahNumbers: [], lines: [] };
+    function addLoadError(container) {
+      if (!state.loadFailed) return;
+      const box = document.createElement('div');
+      box.className = 'text-center py-4';
+      const msg = document.createElement('p');
+      msg.className = 'text-sm font-bold mb-3';
+      msg.textContent = 'تعذّر تحميل وردك. تأكد من الإنترنت — مكانك في الحفظ محفوظ كما هو.';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'py-2 px-4 rounded-2xl bg-emerald-deep text-white text-sm font-extrabold';
+      btn.textContent = 'إعادة المحاولة';
+      btn.addEventListener('click', loadCurrentSource);
+      box.append(msg, btn); container.appendChild(box);
+    }
+    function addBasmalah(container, chunk) {
+      if (!chunk.showBasmalah) return;
+      const row = document.createElement('div');
+      row.className = 'text-center text-emerald-deep font-bold';
+      row.style.fontFamily = 'Amiri, serif';
+      row.textContent = 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ';
+      container.appendChild(row);
+    }
     function getChunkWords(chunk) {
       const out = []; chunk.lines.forEach(l => l.forEach(t => { if (t.text) out.push(t.text); })); return out;
     }
@@ -912,9 +1017,11 @@
 
       const linesEl = document.getElementById('widgetLines');
       linesEl.innerHTML = '';
+      addLoadError(linesEl);
+      addBasmalah(linesEl, chunk);
       chunk.lines.forEach(line => {
         const row = document.createElement('div'); row.className = 'widget-mushaf-line';
-        row.innerHTML = line.length ? line.map(t => t.ayah ? `<span class="ayah-badge">${t.ayah}</span>` : `<span>${t.text}</span>`).join(' ') : '<span class="opacity-20 text-xs">—</span>';
+        row.innerHTML = line.length ? line.map(t => t.ayah ? `<span class="ayah-badge">${escapeHtml(t.ayah)}</span>` : `<span>${escapeHtml(t.text)}</span>`).join(' ') : '<span class="opacity-20 text-xs">—</span>';
         linesEl.appendChild(row);
       });
 
@@ -936,6 +1043,8 @@
       document.getElementById('wordCountText').textContent = `تم تسميع ${toAr(rev)} من ${toAr(total)} كلمة`;
 
       const linesEl = document.getElementById('reciteLines'); linesEl.innerHTML = ''; let cursor = 0;
+      addLoadError(linesEl);
+      addBasmalah(linesEl, chunk);
       chunk.lines.forEach(line => {
         const row = document.createElement('div'); row.className = 'mushaf-line';
         line.forEach(tok => {
@@ -1013,27 +1122,47 @@
       if (ab && state.account.signedIn) ab.textContent = `متصل: ${state.account.email}`;
     }
 
-    function renderAll(animateIdx = null) { renderHome(); renderRecite(animateIdx); renderInsights(); }
+    function renderAll(animateIdx = null) { refreshStats(); renderHome(); renderRecite(animateIdx); renderInsights(); }
+
+    function dayKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    function daysAgo(n, now = new Date()) { return dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n)); }
+    const weekDayIndex = d => (d.getDay() + 1) % 7; // السبت = 0
+    // تصفير عدادات الأسبوع والشهر عند بدايتهما، وقطع السلسلة لو مر يوم كامل بدون ورد.
+    function refreshStats() {
+      const st = state.stats, now = new Date();
+      const week = daysAgo(weekDayIndex(now), now), month = dayKey(now).slice(0, 7);
+      if (st.weekKey !== week) { st.weekKey = week; st.weekWirds = [0, 0, 0, 0, 0, 0, 0]; }
+      if (st.monthKey !== month) { st.monthKey = month; st.monthAyahs = 0; }
+      if (st.lastWirdDate !== daysAgo(0, now) && st.lastWirdDate !== daysAgo(1, now)) st.streakDays = 0;
+    }
 
     async function advanceToNextWird() {
+      if (state.loading || state.loadFailed) return;
       const chunk = getCurrentChunk();
+      const wordTotal = getChunkWords(chunk).length;
+      if (!wordTotal || state.revealedCount < wordTotal) {
+        switchTab('recite'); showToast('سمّع الورد الأول عشان يتحسب في محفوظك'); return;
+      }
+      if (!state.selfRevealed) recordWirdPoint();
+      refreshStats();
       const ayahCount = Math.max(1, (chunk.globalAyahNumbers || []).length);
       state.stats.ayahsMemorized += ayahCount;
       state.stats.monthAyahs += ayahCount;
       state.stats.linesCompleted += 4;
-      const dayIdx = (new Date().getDay() + 1) % 7;
+      const dayIdx = weekDayIndex(new Date());
       state.stats.weekWirds[dayIdx] = (state.stats.weekWirds[dayIdx] || 0) + 1;
-      if (state.stats.streakDays === 0) state.stats.streakDays = 1;
+      if (state.stats.lastWirdDate !== daysAgo(0)) { state.stats.streakDays += 1; state.stats.lastWirdDate = daysAgo(0); }
+      const next = state.currentChunks[state.chunkIdx + 1];
+      if (!next || next.surahNumber !== chunk.surahNumber) state.stats.surahsCompleted += 1;
       state.quoteIdx += 1;
 
-      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3;
+      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.selfRevealed = false;
       if (state.chunkIdx + 1 < state.currentChunks.length) {
         state.chunkIdx += 1; saveState(); renderAll();
         showToast(`أحسنت! الورد التالي (${toAr(state.chunkIdx + 1)}/${toAr(state.currentChunks.length)})`);
         return;
       }
 
-      state.stats.surahsCompleted += 1;
       state.chunkIdx = 0;
       if (state.settings.mode === 'shortSurahs') state.shortOrderIdx = (state.shortOrderIdx + 1) % SHORT_SURAH_ORDER.length;
       else if (state.settings.mode === 'juz') state.juzCursor = state.juzCursor >= 30 ? 1 : state.juzCursor + 1;
@@ -1094,30 +1223,117 @@
       document.getElementById('micContainer').classList.remove('mic-listening');
       if (!state.demoTimer) { document.getElementById('waveBars').classList.remove('listening-active'); document.getElementById('waveBars').classList.add('opacity-30'); }
     }
-    function matchTranscript(text) {
-      const target = getChunkWords(getCurrentChunk()).map(normalizeArabic);
-      const spoken = normalizeArabic(text).split(/\s+/).filter(Boolean);
-      let cur = state.revealedCount; let changed = false;
-      for (const tok of spoken) {
-        if (cur >= target.length) break;
-        const exp = target[cur];
-        if (tok === exp || (exp.length >= 3 && (tok.includes(exp) || exp.includes(tok)))) { cur++; changed = true; }
+    // مطابقة ما سمعه المايك (إملاء عادي) مع كلمات المصحف (رسم عثماني): «الكافرون» ← ٱلْكَٰفِرُونَ ، «يا أيها» ← يَٰٓأَيُّهَا
+    // نفس المنطق موجود في lib/services/recitation_matcher.dart — أي تعديل هنا يلزم تكراره هناك.
+    const SPELLED_LETTERS = {
+    'الم': 'الفلامميم', 'المص': 'الفلامميمصاد', 'الر': 'الفلامراء?', 'المر': 'الفلامميمراء?',
+    'كهيعص': 'كافهاء?ياء?عينصاد', 'طه': 'طاء?هاء?', 'طسم': 'طاء?سينميم', 'طس': 'طاء?سين',
+    'يس': 'ياء?سين', 'ص': 'صاد', 'حم': 'حاء?ميم', 'عسق': 'عينسينقاف', 'ق': 'قاف', 'ن': 'نون',
+  };
+    const SPECIAL_SPELLING = { 'يبنؤم': 'ياابن[اؤ]م', 'ليكه': 'الايكه', 'والو': 'وانلو' };
+    function normalizeSpoken(s) {
+      return (s || '').replace(/[^\u0621-\u063A\u0641-\u064A\u0671\s]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+    }
+    function compileWord(word) {
+      let p = '', full = '', bare = '';
+      const units = [...word.matchAll(/([\u0621-\u063A\u0641-\u064A\u0671])([^\u0621-\u063A\u0641-\u064A\u0671]*)/g)];
+      units.forEach(([, c, marks], i) => {
+        const has = m => marks.includes(m), dagger = has('\u0670'), plain = normalizeSpoken(c);
+        let frag = plain;
+        if (c === 'ى') frag = dagger ? '[يا]' : (i === units.length - 1 ? 'يي?' : 'ي');
+        else if (c === 'و' && dagger) frag = '(?:وا?|ا)';
+        else if (c === 'ء') frag = '[ءاوئؤ]?';
+        else if (c === 'ؤ') frag = '[ؤوئءا]?';
+        else if (c === 'ئ') frag = '[ئيءؤ]';
+        else if (c === 'إ' && i > 0) frag = '[ائ]';
+        else if (c === 'ا' && i === units.length - 1) frag = '[ايء]';
+        else if (c === 'أ' && i > 0 && i === units.length - 1) frag = '[اءؤئ]';
+        else if (c === 'و' && i > 0 && i === units.length - 1) frag = 'وا?';
+        else if (c === 'س' && i === 1 && has('\u0654')) frag = 'ا?س';
+        else if (c === 'ة' || (c === 'ت' && i === units.length - 1)) frag = '[هت]';
+        else if (c === 'ل' && has('\u0651')) frag = 'لل?';
+        else if (c === 'ص' && has('\u06DC')) frag = '[صس]';
+        if (has('\u06DF') || has('\u06E0')) frag = `(?:${frag})?`;
+        p += frag; full += plain; bare += plain;
+        if (dagger && c !== 'ى' && c !== 'و') { p += 'ا?'; full += 'ا'; }
+        if (has('\u06E5')) p += 'و?';
+        if (has('\u0654') || has('\u0655')) p += '[ءاويئؤ]?';
+        if (has('\u06E6') || has('\u06E7')) p += 'ي?';
+        if (has('\u06E8')) p += 'ن?';
+      });
+      const spelled = SPELLED_LETTERS[bare];
+      if (spelled && (word.includes('\u0653') || bare === 'طه')) p = `(?:${p}|${spelled})`;
+      const special = SPECIAL_SPELLING[bare];
+      if (special) p = `(?:${p}|${special})`;
+      return { pattern: p, regex: new RegExp(`^(?:${p})$`), forms: [full, bare] };
+    }
+    function withinOneEdit(a, b) {
+      if (Math.abs(a.length - b.length) > 1) return false;
+      let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+      let x = a.length, y = b.length; while (x > i && y > i && a[x - 1] === b[y - 1]) { x--; y--; }
+      return x - i <= 1 && y - i <= 1;
+    }
+    function advanceRecitation(words, spoken, from) {
+      let cur = from, i = 0;
+      while (i < spoken.length && cur < words.length) {
+        const w = words[cur]; let used = 0, gained = 1, joined = '';
+        for (let n = 1; n <= 5 && i + n <= spoken.length; n++) {
+          joined += spoken[i + n - 1];
+          if (w.regex.test(joined)) { used = n; break; }
+        }
+        if (!used && words[cur + 1] && new RegExp(`^(?:${w.pattern})(?:${words[cur + 1].pattern})$`).test(spoken[i])) { used = 1; gained = 2; }
+        if (!used && spoken[i].length >= 5 && w.forms.some(f => f.length >= 5 && withinOneEdit(spoken[i], f))) used = 1;
+        if (used) { i += used; cur += gained; } else i++;
       }
-      if (changed) {
+      return cur;
+    }
+    // البسملة قبل السورة ليست من كلمات الورد: نتجاهلها سواء قالها المستخدم أو لا.
+    function skipBasmalah(tokens, chunk) {
+      if (!chunk.showBasmalah || tokens[0] !== 'بسم') return tokens;
+      const b = [/^بسم$/, /^الله$/, /^الرحما?ن$/, /^الرحيم$/];
+      let n = 0; while (n < 4 && n < tokens.length && b[n].test(tokens[n])) n++;
+      return tokens.slice(n);
+    }
+    // المايك يعيد إرسال نفس النص مع كل تحديث: نحسب من نقطة بداية ثابتة حتى لا تُحتسب الكلمة مرتين.
+    const hearing = { baseWord: 0, baseToken: 0, tokens: 0 };
+    function matchTranscript(text) {
+      const target = getChunkWords(getCurrentChunk()).map(compileWord);
+      const spoken = skipBasmalah(normalizeSpoken(text).split(/\s+/).filter(Boolean), getCurrentChunk());
+      hearing.tokens = spoken.length;
+      const cur = advanceRecitation(target, spoken.slice(hearing.baseToken), hearing.baseWord);
+      if (cur > state.revealedCount) {
         state.revealedCount = cur; renderAll(cur - 1);
         if (cur >= target.length) { stopListening(); showToast('ما شاء الله! أتممت تسميع الورد بالكامل'); }
       }
     }
+    function fullTranscript(results) {
+      const parts = [];
+      for (const r of results) {
+        const t = r[0].transcript.trim();
+        // كروم أندرويد يرسل كل نتيجة متضمنة ما قبلها
+        if (parts.length && t.startsWith(parts[parts.length - 1])) parts[parts.length - 1] = t; else parts.push(t);
+      }
+      return parts.join(' ');
+    }
     function toggleListening() {
       if (state.isListening) { stopListening(); return; }
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { showToast('استخدم زر "كشف الكلمة التالية" أو التشغيل التجريبي'); return; }
+      if (!SR || state.speechBlocked) { // لا يوجد تعرف صوتي: تسميع ذاتي كلمة كلمة، بدون نقاط ترتيب
+        state.selfRevealed = true;
+        if (revealNextWord()) document.getElementById('micStatus').textContent = 'متصفحك لا يدعم التعرف الصوتي — سمّع بنفسك واضغط لكشف كل كلمة';
+        return;
+      }
       stopDemo(); stopAudio();
+      hearing.baseWord = state.revealedCount; hearing.baseToken = 0; hearing.tokens = 0;
       try {
         const rec = new SR(); rec.lang = 'ar-EG'; rec.continuous = true; rec.interimResults = true;
         rec.onstart = () => { state.isListening = true; document.getElementById('micContainer').classList.add('mic-listening'); document.getElementById('waveBars').classList.add('listening-active'); document.getElementById('waveBars').classList.remove('opacity-30'); document.getElementById('micStatus').textContent = 'جاري الاستماع...'; };
-        rec.onresult = e => { let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += ' ' + e.results[i][0].transcript; const b = document.getElementById('transcriptBox'); b.textContent = `سمعتُ: ${t.trim()}`; b.classList.remove('hidden'); matchTranscript(t); };
-        rec.onerror = () => { stopListening(); }; rec.onend = () => { if (state.isListening) stopListening(); };
+        rec.onresult = e => { const t = fullTranscript(e.results); const b = document.getElementById('transcriptBox'); b.textContent = `سمعتُ: ${t.trim()}`; b.classList.remove('hidden'); matchTranscript(t); };
+        rec.onerror = e => {
+          stopListening();
+          if (e.error === 'not-allowed') showToast('اسمح للموقع باستخدام المايك من إعدادات المتصفح');
+          else if (e.error === 'service-not-allowed') { state.speechBlocked = true; showToast('التعرف الصوتي غير متاح هنا — اضغط المايك لكشف كلمة كلمة'); }
+        }; rec.onend = () => { if (state.isListening) stopListening(); };
         state.recognition = rec; rec.start();
       } catch (e) { stopListening(); }
     }
@@ -1132,7 +1348,7 @@
     document.getElementById('closeNotifBtn').addEventListener('click', () => document.getElementById('notifBanner').classList.add('hidden'));
 
     document.getElementById('widgetMemorizedBtn').addEventListener('click', advanceToNextWird);
-    document.getElementById('nextWirdBtn').addEventListener('click', async () => { await advanceToNextWird(); switchTab('home'); });
+    document.getElementById('nextWirdBtn').addEventListener('click', async () => { await advanceToNextWird(); if (!state.loadFailed) switchTab('home'); });
     document.getElementById('playAudioBtn').addEventListener('click', toggleAudio);
     document.getElementById('hintBtn').addEventListener('click', () => {
       const total = getChunkWords(getCurrentChunk()).length;
@@ -1146,6 +1362,7 @@
       const idx = state.revealedCount;
       state.revealedCount += 1;
       state.peekIndex = null;
+      hearing.baseWord = state.revealedCount; hearing.baseToken = hearing.tokens;
       renderAll(idx);
       if (state.revealedCount >= total) {
         stopDemo(); stopListening();
@@ -1174,15 +1391,15 @@
       saveState(); renderAll();
     }
 
-    const inviteUrl = `https://pensellai.github.io/sanad/?ref=${state.stats.refCode}`;
+    const inviteUrl = () => `https://pensellai.github.io/sanad/?ref=${state.stats.refCode}`;
     document.getElementById('shareAppBtn').addEventListener('click', async () => {
-      const shareData = { title: 'تطبيق سند — حفظ القرآن الكريم', text: 'جرّب تطبيق سند لحفظ القرآن وردك اليومي مع تسميع تفاعلي:', url: inviteUrl };
+      const shareData = { title: 'تطبيق سند — حفظ القرآن الكريم', text: 'جرّب تطبيق سند لحفظ القرآن وردك اليومي مع تسميع تفاعلي:', url: inviteUrl() };
       if (navigator.share) { try { await navigator.share(shareData); } catch (e) {} }
       recordShareReward();
     });
     document.getElementById('copyRefBtn').addEventListener('click', () => {
-      try { navigator.clipboard.writeText(inviteUrl); } catch (e) {
-        const ta = document.createElement('textarea'); ta.value = inviteUrl; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      try { navigator.clipboard.writeText(inviteUrl()); } catch (e) {
+        const ta = document.createElement('textarea'); ta.value = inviteUrl(); document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
       }
       recordShareReward();
     });
@@ -1198,8 +1415,6 @@
       measurementId: "G-2KX6DZY0LK"
     };
 
-    let fbAuth = null;
-    let fbDb = null;
     try {
       if (window.firebase && !firebase.apps.length) {
         firebase.initializeApp(firebaseConfig);
@@ -1216,74 +1431,144 @@
       if (refParam) localStorage.setItem('sanad_pending_ref', refParam.trim());
     } catch (e) {}
 
-    function monthKey() {
-      const d = new Date();
-      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    // نفس توقيت السيرفر (UTC) لأن firestore.rules ترفض أي شهر غير الشهر الحالي.
+    function monthKey() { return new Date().toISOString().slice(0, 7); }
+
+    // الترتيب: النقاط لا تُرسل كرقم من الجهاز. كل عملية تزيد قيمة ثابتة، و firestore.rules تتحقق منها.
+    const BOARD = 'leaderboards_v2';
+    let syncUid = null; // لا كتابة في السحابة قبل اكتمال تحميل بيانات هذا الحساب بالذات
+    let authSeq = 0;
+    const serverNow = () => firebase.firestore.FieldValue.serverTimestamp();
+    const boardRef = uid => fbDb.collection(BOARD).doc(monthKey()).collection('users').doc(uid);
+    const publicName = () => ((fbAuth.currentUser && fbAuth.currentUser.displayName) || 'حافظ للقرآن').slice(0, 40);
+    const sameUtcDay = (ts, d) => !!ts && ts.toDate().toISOString().slice(0, 10) === d.toISOString().slice(0, 10);
+
+    function progressDoc(user) {
+      return {
+        email: user.email || '', settings: state.settings, stats: state.stats,
+        currentSurah: state.currentSurah, shortOrderIdx: state.shortOrderIdx,
+        chunkIdx: state.chunkIdx, juzCursor: state.juzCursor, updatedAt: serverNow()
+      };
     }
 
     async function pushToFirestore() {
-      if (!fbDb || !fbAuth || !fbAuth.currentUser) return;
-      const uid = fbAuth.currentUser.uid;
+      const user = fbAuth && fbAuth.currentUser;
+      if (!fbDb || !user || syncUid !== user.uid || ownerUid !== user.uid) return;
+      const rev = saveRev;
       try {
-        await fbDb.collection('users').doc(uid).set({
-          email: fbAuth.currentUser.email || '',
-          settings: state.settings,
-          stats: state.stats,
-          currentSurah: state.currentSurah,
-          shortOrderIdx: state.shortOrderIdx,
-          chunkIdx: state.chunkIdx,
-          juzCursor: state.juzCursor,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
-
-        await fbDb.collection('leaderboards').doc(monthKey()).collection('users').doc(uid).set({
-          username: (fbAuth.currentUser.displayName || (fbAuth.currentUser.email || 'حافظ').split('@')[0]),
-          monthlyPoints: (state.stats.ayahsMemorized || 0) + (state.stats.sharesCount || 0) * 10,
-          completedWirds: state.stats.linesCompleted ? Math.floor(state.stats.linesCompleted / 4) : 0,
-          verifiedReferrals: state.stats.sharesCount || 0,
-          refCode: state.stats.refCode,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
-      } catch (e) {}
+        await fbDb.collection('users').doc(user.uid).set(progressDoc(user), { merge: true });
+        if (rev === saveRev && ownerUid === user.uid) { dirty = false; writeLocal(); }
+      } catch (e) { console.warn('sanad: progress sync failed', e.code || e); }
     }
 
-    async function pullFromFirestore(user) {
-      if (!fbDb || !user) return;
+    // نقطة الفتح اليومي (وتنشئ سجل الشهر أول مرة)
+    async function recordDailyOpen(uid) {
+      const ref = boardRef(uid);
+      await fbDb.runTransaction(async tx => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) {
+          tx.set(ref, { username: publicName(), monthlyPoints: 1, completedWirds: 0, verifiedReferrals: 0, wirdsToday: 0, lastOpenAt: serverNow() });
+        } else if (!sameUtcDay(snap.data().lastOpenAt, new Date())) {
+          tx.update(ref, { username: publicName(), monthlyPoints: snap.data().monthlyPoints + 1, lastOpenAt: serverNow() });
+        }
+      });
+    }
+
+    async function recordWirdPoint() {
+      const uid = syncUid;
+      if (!uid || !fbDb) return;
+      try {
+        await recordDailyOpen(uid);
+        const ref = boardRef(uid);
+        await fbDb.runTransaction(async tx => {
+          const d = (await tx.get(ref)).data();
+          tx.update(ref, {
+            monthlyPoints: d.monthlyPoints + 1, completedWirds: d.completedWirds + 1,
+            wirdsToday: sameUtcDay(d.lastWirdAt, new Date()) ? d.wirdsToday + 1 : 1, lastWirdAt: serverNow()
+          });
+        });
+      } catch (e) { console.warn('sanad: wird point not counted', e.code || e); }
+    }
+
+    async function registerRefCode(uid) {
+      for (let i = 0; i < 3; i++) {
+        const ref = fbDb.collection('ref_codes').doc(state.stats.refCode);
+        const snap = await ref.get();
+        if (snap.exists && snap.data().uid === uid) return;
+        if (!snap.exists) { await ref.set({ uid }); return; }
+        state.stats.refCode = newRefCode(); saveState();
+      }
+    }
+
+    // صاحب الدعوة يحصّل دعواته بنفسه: كل دعوة تُصرف مرة واحدة فقط، ولا أحد يكتب في سجل غيره.
+    async function settleReferrals(uid) {
+      const q = await fbDb.collection('referral_claims').where('inviterUid', '==', uid).where('credited', '==', false).limit(10).get();
+      for (const claim of q.docs) {
+        await fbDb.runTransaction(async tx => {
+          const d = (await tx.get(boardRef(uid))).data();
+          tx.update(claim.ref, { credited: true });
+          tx.update(boardRef(uid), { monthlyPoints: d.monthlyPoints + 10, verifiedReferrals: d.verifiedReferrals + 1, lastClaim: claim.id });
+        });
+      }
+    }
+
+    // أول دخول لحساب جديد: ننشئ ملفه ومعه إثبات الدعوة في نفس العملية.
+    async function createCloudProfile(user) {
+      const userRef = fbDb.collection('users').doc(user.uid);
+      let code = null; try { code = localStorage.getItem('sanad_pending_ref'); } catch (e) {}
+      if (code && /^SANAD-[A-Z0-9]{4,12}$/.test(code)) {
+        try {
+          const owner = await fbDb.collection('ref_codes').doc(code).get();
+          if (owner.exists && owner.data().uid !== user.uid) {
+            const batch = fbDb.batch();
+            batch.set(userRef, progressDoc(user));
+            batch.set(fbDb.collection('referral_claims').doc(user.uid), { inviterUid: owner.data().uid, credited: false, claimedAt: serverNow() });
+            await batch.commit();
+            return;
+          }
+        } catch (e) { console.warn('sanad: referral not accepted', e.code || e); }
+      }
+      await userRef.set(progressDoc(user));
+    }
+
+    async function pullFromFirestore(user, seq) {
+      if (!fbDb) return;
       try {
         const doc = await fbDb.collection('users').doc(user.uid).get();
+        if (seq !== authSeq) return;
         if (doc.exists) {
-          const data = doc.data();
-          if (data.settings) state.settings = { ...state.settings, ...data.settings };
-          if (data.stats) state.stats = { ...state.stats, ...data.stats };
-          if (data.currentSurah) state.currentSurah = data.currentSurah;
-          if (typeof data.shortOrderIdx === 'number') state.shortOrderIdx = data.shortOrderIdx;
-          if (typeof data.chunkIdx === 'number') state.chunkIdx = data.chunkIdx;
-          if (data.juzCursor) state.juzCursor = data.juzCursor;
-          saveState();
-          await loadCurrentSource();
+          const cloud = doc.data();
+          const cloudAyahs = (cloud.stats && cloud.stats.ayahsMemorized) || 0;
+          const localAyahs = state.stats.ayahsMemorized;
+          const keepLocal = dirty && !provisional && localAyahs >= cloudAyahs;
+          // تقدم الزائر على الجهاز أكبر من المحفوظ في الحساب: القرار لصاحب الحساب، فقد يكون الجهاز مشتركاً.
+          const useGuest = provisional && localAyahs > cloudAyahs && confirm(
+            `على هذا الجهاز تقدم محفوظ (${toAr(localAyahs)} آية) أكبر من المحفوظ في حسابك (${toAr(cloudAyahs)} آية).\n\nموافق: احفظ تقدم الجهاز في حسابك.\nإلغاء: استخدم تقدم حسابك.`);
+          if (useGuest) {
+            const cs = cloud.stats || {};
+            state.stats.refCode = cs.refCode || state.stats.refCode;
+            state.stats.sharesCount = Math.max(state.stats.sharesCount, cs.sharesCount || 0);
+            dirty = true;
+            try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
+          } else if (!keepLocal) { applyProgress(cloud); dirty = false; }
         } else {
-          await pushToFirestore();
+          await createCloudProfile(user);
+          if (seq !== authSeq) return;
+          // تقدم الزائر أصبح ملك هذا الحساب، فلا يرثه أي حساب آخر بعده.
+          if (provisional) { try { localStorage.removeItem(GUEST_KEY); } catch (e) {} }
         }
-
-        // Credit inviter +10 once if user came via ?ref=CODE
-        const pendingRef = localStorage.getItem('sanad_pending_ref');
-        if (pendingRef && pendingRef !== state.stats.refCode) {
-          const claimRef = fbDb.collection('referral_claims').doc(user.uid);
-          const claimed = await claimRef.get();
-          if (!claimed.exists) {
-            const q = await fbDb.collection('leaderboards').doc(monthKey()).collection('users')
-              .where('refCode', '==', pendingRef).limit(1).get();
-            if (!q.empty) {
-              await claimRef.set({ inviterRefCode: pendingRef, claimedAt: firebase.firestore.FieldValue.serverTimestamp() });
-              await q.docs[0].ref.update({
-                monthlyPoints: firebase.firestore.FieldValue.increment(10),
-                verifiedReferrals: firebase.firestore.FieldValue.increment(1)
-              });
-            }
-          }
-          localStorage.removeItem('sanad_pending_ref');
-        }
-      } catch (e) {}
+        const legacy = readRecord(LEGACY_KEY);
+        if (legacy && legacy.account.email === user.email) { try { localStorage.removeItem(LEGACY_KEY); } catch (e) {} }
+        try { localStorage.removeItem('sanad_pending_ref'); } catch (e) {}
+        provisional = false; syncUid = user.uid;
+        writeLocal();
+        if (dirty) pushToFirestore();
+        await loadCurrentSource();
+      } catch (e) { console.warn('sanad: cloud load failed', e.code || e); return; }
+      for (const step of [registerRefCode, recordDailyOpen, settleReferrals]) {
+        if (seq !== authSeq) return;
+        try { await step(user.uid); } catch (e) { console.warn('sanad: ' + step.name, e.code || e); }
+      }
     }
 
     function updateAuthUI(user) {
@@ -1309,17 +1594,15 @@
 
     if (fbAuth) {
       fbAuth.onAuthStateChanged(async (user) => {
+        const seq = ++authSeq;
+        syncUid = null;
+        const changed = (user ? user.uid : '') !== ownerUid;
+        switchOwner(user ? user.uid : '', user && user.email);
         updateAuthUI(user);
-        if (user) await pullFromFirestore(user);
+        if (changed) await loadCurrentSource();
+        if (user && seq === authSeq) await pullFromFirestore(user, seq);
       });
     }
-
-    // Hook saveState to push live to Firestore whenever signed in
-    const _origSaveState = saveState;
-    saveState = function() {
-      _origSaveState();
-      pushToFirestore();
-    };
 
     document.getElementById('googleSignInBtn').addEventListener('click', async () => {
       if (!fbAuth) { showToast('تعذّر تحميل Firebase'); return; }
@@ -1386,13 +1669,18 @@
     document.getElementById('surpriseFreq').addEventListener('change', e => state.draftSettings.surpriseFreq = e.target.value);
     document.getElementById('surpriseToggleBtn').addEventListener('click', () => { state.draftSettings.surpriseEnabled = !state.draftSettings.surpriseEnabled; renderSettingsForm(); });
     document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
-      state.settings = { ...state.draftSettings }; state.chunkIdx = 0; state.revealedCount = 0; state.hintsLeft = 3;
-      state.shortOrderIdx = 0; state.currentSurah = state.settings.startSurah; state.juzCursor = state.settings.startJuz;
+      const old = state.settings, next = { ...state.draftSettings };
+      const restart = next.mode !== old.mode || (next.mode === 'juz' && next.startJuz !== old.startJuz) || (next.mode === 'surah' && next.startSurah !== old.startSurah);
+      state.settings = next;
+      if (restart) { // تغيير التذكير مثلاً لا يُرجع المستخدم للبداية
+        state.chunkIdx = 0; state.revealedCount = 0; state.hintsLeft = 3; state.selfRevealed = false;
+        state.shortOrderIdx = 0; state.currentSurah = next.startSurah; state.juzCursor = next.startJuz;
+      }
       saveState(); switchTab('home'); showToast('تم حفظ الإعدادات وتحميل الورد'); await loadCurrentSource();
     });
     document.getElementById('resetProgressBtn').addEventListener('click', async () => {
       state.chunkIdx = 0; state.revealedCount = 0; state.hintsLeft = 3; state.shortOrderIdx = 0;
-      state.stats = { ...state.stats, ayahsMemorized: 0, surahsCompleted: 0, linesCompleted: 0, streakDays: 0, weekWirds: [0, 0, 0, 0, 0, 0, 0], monthAyahs: 0 };
+      state.stats = { ...state.stats, ayahsMemorized: 0, surahsCompleted: 0, linesCompleted: 0, streakDays: 0, weekWirds: [0, 0, 0, 0, 0, 0, 0], monthAyahs: 0, lastWirdDate: '' };
       saveState(); switchTab('home'); showToast('تمت إعادة التقدم للبداية'); await loadCurrentSource();
     });
 

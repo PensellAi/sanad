@@ -43,11 +43,10 @@ jobs:
 
           receiver = '''        <receiver
               android:name="com.sanad.app.sanad.SanadWidgetProvider"
-              android:exported="true"
+              android:exported="false"
               android:label="سند — ٤ سطور يومياً">
               <intent-filter>
                   <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                  <action android:name="com.sanad.app.sanad.ACTION_TOGGLE_PLAY" />
               </intent-filter>
               <meta-data
                   android:name="android.appwidget.provider"
@@ -56,13 +55,43 @@ jobs:
           if "SanadWidgetProvider" not in txt:
               txt = txt.replace("</application>", receiver + "\n    </application>", 1)
 
+          # أندرويد 11+ يخفي خدمة التعرف على الصوت عن التطبيق بدون هذا التصريح
+          speech = """        <intent>
+                      <action android:name="android.speech.RecognitionService" />
+                  </intent>
+              """
+          if "android.speech.RecognitionService" not in txt:
+              if "</queries>" in txt:
+                  txt = txt.replace("</queries>", speech + "</queries>", 1)
+              else:
+                  txt = txt.replace("</manifest>", "    <queries>\n    " + speech + "</queries>\n</manifest>", 1)
+
           with open(path, "w", encoding="utf-8") as f:
               f.write(txt)
           PY
       - run: flutter pub get
-      - run: flutter build apk --debug
+      - run: flutter test
+      - run: flutter build apk --release
+      # بدون مفتاح توقيع ثابت، كل بناء يُوقَّع بمفتاح مؤقت مختلف ولا يقبل التثبيت فوق نسخة سابقة.
+      - name: Sign with the project key (when configured)
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk sanad.apk
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "name=sanad-test-apk" >> "$GITHUB_OUTPUT"
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: this APK uses a temporary key, for testing only."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sanad.jks"
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$SIGNER" sign --ks "$RUNNER_TEMP/sanad.jks" --ks-pass env:KS_PASS sanad.apk
+          rm "$RUNNER_TEMP/sanad.jks"
+          echo "name=sanad-release-apk" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: sanad-release-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: ${{ steps.sign.outputs.name }}
+          path: sanad.apk
           retention-days: 30

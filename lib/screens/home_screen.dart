@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import '../models/wird_plan.dart';
 import '../services/audio_service.dart';
+import '../services/sync_service.dart';
 
 class HomeScreen extends StatelessWidget {
   final WirdPlan plan;
@@ -173,7 +174,7 @@ class HomeScreen extends StatelessWidget {
                       const Icon(Icons.cloud_done_outlined, size: 17, color: Color(0xFF1B5E4A)),
                       const SizedBox(width: 4),
                       Text(
-                        plan.cloudSyncEnabled ? 'متزامن' : 'محلي',
+                        plan.cloudSyncEnabled && SyncService.instance.cloudUid != null ? 'متزامن' : 'محلي',
                         style: const TextStyle(fontSize: 11, color: Color(0xFF5F7069)),
                       ),
                     ],

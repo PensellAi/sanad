@@ -26,6 +26,10 @@ class WirdPlan {
   final int monthlyPoints;
   final int verifiedReferrals;
   final String lastDailyOpenDate;
+  final String statsMonth; // الشهر الذي تخصه monthlyPoints و monthAyahs (yyyy-MM)
+  final int monthAyahs;
+  final int streakDays;
+  final String lastWirdDate;
 
   const WirdPlan({
     this.mode = StartMode.shortSurahs,
@@ -44,6 +48,10 @@ class WirdPlan {
     this.monthlyPoints = 0,
     this.verifiedReferrals = 0,
     this.lastDailyOpenDate = '',
+    this.statsMonth = '',
+    this.monthAyahs = 0,
+    this.streakDays = 0,
+    this.lastWirdDate = '',
   });
 
   WirdPlan copyWith({
@@ -63,6 +71,10 @@ class WirdPlan {
     int? monthlyPoints,
     int? verifiedReferrals,
     String? lastDailyOpenDate,
+    String? statsMonth,
+    int? monthAyahs,
+    int? streakDays,
+    String? lastWirdDate,
   }) {
     return WirdPlan(
       mode: mode ?? this.mode,
@@ -81,8 +93,55 @@ class WirdPlan {
       monthlyPoints: monthlyPoints ?? this.monthlyPoints,
       verifiedReferrals: verifiedReferrals ?? this.verifiedReferrals,
       lastDailyOpenDate: lastDailyOpenDate ?? this.lastDailyOpenDate,
+      statsMonth: statsMonth ?? this.statsMonth,
+      monthAyahs: monthAyahs ?? this.monthAyahs,
+      streakDays: streakDays ?? this.streakDays,
+      lastWirdDate: lastWirdDate ?? this.lastWirdDate,
     );
   }
+
+  static String dayKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  static String _dayBefore(DateTime d) => dayKey(DateTime(d.year, d.month, d.day - 1));
+
+  /// يصفّر عدادات الشهر عند بداية شهر جديد.
+  WirdPlan _forMonth(DateTime now) {
+    final month = dayKey(now).substring(0, 7);
+    if (statsMonth == month) return this;
+    // نسخة أقدم بلا statsMonth: نستنتج الشهر من آخر فتح.
+    final sameMonth = statsMonth.isEmpty && lastDailyOpenDate.startsWith(month);
+    return copyWith(statsMonth: month, monthlyPoints: sameMonth ? monthlyPoints : 0, monthAyahs: sameMonth ? monthAyahs : 0);
+  }
+
+  /// نقطة الفتح اليومي: مرة واحدة كل يوم.
+  WirdPlan openedOn(DateTime now) {
+    final p = _forMonth(now), today = dayKey(now);
+    if (p.lastDailyOpenDate == today) return p;
+    return p.copyWith(lastDailyOpenDate: today, monthlyPoints: p.monthlyPoints + 1);
+  }
+
+  /// إضافة ورد تم تسميعه (بدون تحريك علامة الحفظ).
+  WirdPlan withRecited(List<int> ayahs, DateTime now) {
+    final p = _forMonth(now), today = dayKey(now);
+    final merged = {...p.memorizedGlobalAyahs, ...ayahs}.toList()..sort();
+    return p.copyWith(
+      memorizedGlobalAyahs: merged,
+      totalCompletedAyahs: merged.length,
+      monthAyahs: p.monthAyahs + merged.length - p.memorizedGlobalAyahs.length,
+      monthlyPoints: p.monthlyPoints + 1,
+      streakDays: p.lastWirdDate == today
+          ? p.streakDays
+          : p.lastWirdDate == _dayBefore(now)
+              ? p.streakDays + 1
+              : 1,
+      lastWirdDate: today,
+    );
+  }
+
+  /// السلسلة تنقطع لو مر يوم كامل بدون ورد.
+  int currentStreak(DateTime now) =>
+      lastWirdDate == dayKey(now) || lastWirdDate == _dayBefore(now) ? streakDays : 0;
 
   Map<String, dynamic> toMap() => {
         'mode': mode.name,
@@ -101,6 +160,10 @@ class WirdPlan {
         'monthlyPoints': monthlyPoints,
         'verifiedReferrals': verifiedReferrals,
         'lastDailyOpenDate': lastDailyOpenDate,
+        'statsMonth': statsMonth,
+        'monthAyahs': monthAyahs,
+        'streakDays': streakDays,
+        'lastWirdDate': lastWirdDate,
       };
 
   factory WirdPlan.fromMap(Map<String, dynamic> map) {
@@ -132,6 +195,10 @@ class WirdPlan {
       monthlyPoints: (map['monthlyPoints'] as num?)?.toInt() ?? 0,
       verifiedReferrals: (map['verifiedReferrals'] as num?)?.toInt() ?? 0,
       lastDailyOpenDate: (map['lastDailyOpenDate'] as String?) ?? '',
+      statsMonth: (map['statsMonth'] as String?) ?? '',
+      monthAyahs: (map['monthAyahs'] as num?)?.toInt() ?? 0,
+      streakDays: (map['streakDays'] as num?)?.toInt() ?? 0,
+      lastWirdDate: (map['lastWirdDate'] as String?) ?? '',
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../models/wird_plan.dart';
 import '../services/audio_service.dart';
+import '../services/recitation_matcher.dart';
 
 class RecitationScreen extends StatefulWidget {
   final DailyWird wird;
@@ -27,11 +28,19 @@ class _RecitationScreenState extends State<RecitationScreen> {
   bool _userWantsListening = false;
   String _lastHeard = '';
 
+  // المايك يعيد إرسال النص كاملاً مع كل تحديث، فنحسب دائماً من نقطة بداية ثابتة
+  // حتى لا تُحتسب الكلمة نفسها أكثر من مرة.
+  late RecitationMatcher _matcher = RecitationMatcher(widget.wird.allWords);
+  int _baseWord = 0;
+  int _baseToken = 0;
+  int _heardTokens = 0;
+
   @override
   void didUpdateWidget(covariant RecitationScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.wird.displayText != widget.wird.displayText) {
       _stopListening();
+      _matcher = RecitationMatcher(widget.wird.allWords);
       setState(() {
         _revealedCount = 0;
         _hintsLeft = 3;
@@ -41,39 +50,12 @@ class _RecitationScreenState extends State<RecitationScreen> {
     }
   }
 
-  String _normalize(String s) {
-    return s
-        .replaceAll('\u0670', 'ا')
-        .replaceAll(RegExp(r'[\u064B-\u065F\u06D6-\u06ED]'), '')
-        .replaceAll('ـ', '')
-        .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
-        .replaceAll('ة', 'ه')
-        .replaceAll('ى', 'ي')
-        .replaceAll(RegExp(r'[^\u0621-\u064A\s]'), '')
-        .trim();
-  }
-
-  bool _isFuzzyMatch(String spoken, String expected) {
-    if (spoken.isEmpty || expected.isEmpty) return false;
-    if (spoken == expected) return true;
-    final s = spoken.startsWith('ال') && spoken.length > 3 ? spoken.substring(2) : spoken;
-    final e = expected.startsWith('ال') && expected.length > 3 ? expected.substring(2) : expected;
-    if (s == e) return true;
-    if (e.length >= 2 && (s.contains(e) || e.contains(s))) return true;
-    final minLen = s.length < e.length ? s.length : e.length;
-    if (minLen >= 2) {
-      int same = 0;
-      for (int i = 0; i < minLen; i++) {
-        if (s[i] == e[i]) same++;
-      }
-      if (same / (e.isEmpty ? 1 : e.length) >= 0.55) return true;
-    }
-    return false;
-  }
-
   Future<void> _startSession() async {
-    final words = widget.wird.allWords.map(_normalize).toList();
-    if (_revealedCount >= words.length) return;
+    final total = widget.wird.allWords.length;
+    if (_revealedCount >= total) return;
+    _baseWord = _revealedCount;
+    _baseToken = 0;
+    _heardTokens = 0;
 
     await _speech.listen(
       localeId: 'ar-EG',
@@ -85,21 +67,16 @@ class _RecitationScreenState extends State<RecitationScreen> {
         if (!mounted) return;
         final text = result.recognizedWords;
         setState(() => _lastHeard = text);
-        final spoken = _normalize(text).split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-
-        int cur = _revealedCount;
-        for (final tok in spoken) {
-          if (cur >= words.length) break;
-          if (_isFuzzyMatch(tok, words[cur])) {
-            cur++;
-          }
-        }
-        if (cur != _revealedCount) {
+        var spoken = RecitationMatcher.tokenize(text);
+        if (widget.wird.showBasmalah) spoken = RecitationMatcher.skipBasmalah(spoken);
+        _heardTokens = spoken.length;
+        final cur = _matcher.advance(spoken.skip(_baseToken).toList(), _baseWord);
+        if (cur > _revealedCount) {
           setState(() {
             _revealedCount = cur;
             _peekIndex = null;
           });
-          if (_revealedCount >= words.length) {
+          if (_revealedCount >= total) {
             _stopListening();
           }
         }
@@ -172,6 +149,8 @@ class _RecitationScreenState extends State<RecitationScreen> {
       _revealedCount += 1; // تتحط الكلمة وتثبت حتى لو المستخدم ما نطقهاش
       _peekIndex = null;
     });
+    _baseWord = _revealedCount;
+    _baseToken = _heardTokens;
     if (_revealedCount >= total) {
       _stopListening();
     }

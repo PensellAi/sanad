@@ -22,6 +22,15 @@ jobs:
             flutter create --org com.sanad.app --project-name sanad --platforms=ios .
           fi
 
+      # بدون وصف الاستخدام يغلق iOS التطبيق فور طلب المايك
+      - name: Configure Info.plist (name, microphone, speech)
+        run: |
+          PLIST=ios/Runner/Info.plist
+          setkey() { plutil -replace "$1" -string "$2" "$PLIST"; }
+          setkey CFBundleDisplayName "سند"
+          setkey NSMicrophoneUsageDescription "يستخدم سند المايك للاستماع إلى تسميعك للقرآن."
+          setkey NSSpeechRecognitionUsageDescription "يستخدم سند التعرف على الصوت لمطابقة تسميعك مع الآيات."
+
       - name: Install dependencies
         run: flutter pub get
 
