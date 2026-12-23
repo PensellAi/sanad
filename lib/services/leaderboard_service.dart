@@ -30,8 +30,7 @@ class LeaderboardEntry {
 /// - إتمام تسميع كل ورد: +1 نقطة
 /// - دعوة صديق يسجّل بحساب موثّق عبر رابطك: +10 نقاط
 ///
-/// هذه الخدمة للقراءة فقط: كتابة النقاط محكومة بـ firestore.rules وتحتاج مستخدماً مسجلاً
-/// عبر Firebase Auth. راجع recordWirdPoint / settleReferrals في index.html.
+/// هذه الخدمة للقراءة فقط. كتابة النقاط في cloud_service.dart ومحكومة بـ firestore.rules.
 class LeaderboardService {
   LeaderboardService._();
   static final LeaderboardService instance = LeaderboardService._();
@@ -48,22 +47,20 @@ class LeaderboardService {
   static String buildInviteLink(String refCode) =>
       'https://pensellai.github.io/sanad/?ref=$refCode';
 
-  /// جلب أعلى 20 مستخدم خلال الشهر الحالي
-  Future<List<LeaderboardEntry>> fetchTop20() async {
-    try {
-      final month = currentMonthKey();
-      final snap = await FirebaseFirestore.instance
-          .collection('leaderboards_v2')
-          .doc(month)
-          .collection('users')
-          .orderBy('monthlyPoints', descending: true)
-          .limit(20)
-          .get();
-      return snap.docs
-          .map((d) => LeaderboardEntry.fromMap(d.id, d.data()))
-          .toList();
-    } catch (_) {
-      return const [];
-    }
+  static CollectionReference<Map<String, dynamic>> users() =>
+      FirebaseFirestore.instance.collection('leaderboards_v2').doc(currentMonthKey()).collection('users');
+
+  static const _fromServer = GetOptions(source: Source.server);
+
+  /// أعلى 20 مستخدم خلال الشهر الحالي، ومعهم ترتيب المستخدم نفسه لو كان خارجهم.
+  Future<({List<LeaderboardEntry> top, LeaderboardEntry? me, int? myRank})> load(String uid) async {
+    final top = (await users().orderBy('monthlyPoints', descending: true).limit(20).get(_fromServer))
+        .docs.map((d) => LeaderboardEntry.fromMap(d.id, d.data())).toList();
+    if (top.any((e) => e.uid == uid)) return (top: top, me: null, myRank: null);
+    final mine = await users().doc(uid).get(_fromServer);
+    if (!mine.exists) return (top: top, me: null, myRank: null);
+    final me = LeaderboardEntry.fromMap(uid, mine.data()!);
+    final ahead = await users().where('monthlyPoints', isGreaterThan: me.monthlyPoints).count().get();
+    return (top: top, me: me, myRank: (ahead.count ?? 0) + 1);
   }
 }

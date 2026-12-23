@@ -715,6 +715,7 @@
         points: {},      // نقاط الحساب لكل شهر كما أكدها السيرفر
         guestPoints: 0,  // نقاط الزائر على الجهاز (للثيمات فقط، لا تدخل الترتيب)
         guestOpenDate: '',
+        memorized: '',   // أرقام الآيات المحفوظة كنطاقات "1-7,6222-6225"، مشتركة مع التطبيق
         bonusTier: 0,    // ثيمات فُتحت بنظام المشاركات القديم
         themeTier: 0,    // آخر ثيم تم الاحتفال بفتحه
         username: '',
@@ -1296,6 +1297,19 @@
       if (st.lastWirdDate !== daysAgo(0, now) && st.lastWirdDate !== daysAgo(1, now)) st.streakDays = 0;
     }
 
+    function addAyahRanges(text, ayahs) {
+      const set = new Set(ayahs);
+      for (const m of String(text || '').matchAll(/(\d+)(?:-(\d+))?/g)) for (let i = +m[1]; i <= +(m[2] || m[1]) && i <= 6236; i++) set.add(i);
+      const s = [...set].sort((a, b) => a - b), out = [];
+      for (let i = 0; i < s.length;) {
+        let j = i;
+        while (s[j + 1] === s[j] + 1) j++;
+        out.push(i === j ? `${s[i]}` : `${s[i]}-${s[j]}`);
+        i = j + 1;
+      }
+      return out.join(',');
+    }
+
     async function advanceToNextWird() {
       if (state.loading || state.loadFailed) return;
       const chunk = getCurrentChunk();
@@ -1308,6 +1322,7 @@
       const ayahCount = Math.max(1, (chunk.globalAyahNumbers || []).length);
       state.stats.ayahsMemorized += ayahCount;
       state.stats.monthAyahs += ayahCount;
+      state.stats.memorized = addAyahRanges(state.stats.memorized, chunk.globalAyahNumbers || []);
       state.stats.linesCompleted += 4;
       const dayIdx = weekDayIndex(new Date());
       state.stats.weekWirds[dayIdx] = (state.stats.weekWirds[dayIdx] || 0) + 1;
@@ -1862,7 +1877,7 @@
     });
     document.getElementById('resetProgressBtn').addEventListener('click', async () => {
       state.chunkIdx = 0; state.revealedCount = 0; state.hintsLeft = 3; state.shortOrderIdx = 0;
-      state.stats = { ...state.stats, ayahsMemorized: 0, surahsCompleted: 0, linesCompleted: 0, streakDays: 0, weekWirds: [0, 0, 0, 0, 0, 0, 0], monthAyahs: 0, lastWirdDate: '' };
+      state.stats = { ...state.stats, ayahsMemorized: 0, memorized: '', surahsCompleted: 0, linesCompleted: 0, streakDays: 0, weekWirds: [0, 0, 0, 0, 0, 0, 0], monthAyahs: 0, lastWirdDate: '' };
       saveState(); switchTab('home'); showToast('تمت إعادة التقدم للبداية'); await loadCurrentSource();
     });
 

@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write # لنشر الإصدار
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -71,7 +74,8 @@ jobs:
           PY
       - run: flutter pub get
       - run: flutter test
-      - run: flutter build apk --release
+      # أجهزة arm فقط (كل الموبايلات الحديثة)، ورقم الإصدار يزيد مع كل بناء حتى يقبل أندرويد التحديث
+      - run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }}
       # بدون مفتاح توقيع ثابت، كل بناء يُوقَّع بمفتاح مؤقت مختلف ولا يقبل التثبيت فوق نسخة سابقة.
       - name: Sign with the project key (when configured)
         id: sign
@@ -89,9 +93,19 @@ jobs:
           SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
           "$SIGNER" sign --ks "$RUNNER_TEMP/sanad.jks" --ks-pass env:KS_PASS sanad.apk
           rm "$RUNNER_TEMP/sanad.jks"
+          # بصمة المفتاح (معلومة عامة) مطلوبة في Firebase لدخول جوجل
+          "$SIGNER" verify --print-certs sanad.apk 2>/dev/null | grep -E 'SHA-(1|256) digest' | tee -a "$GITHUB_STEP_SUMMARY"
           echo "name=sanad-release-apk" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.sign.outputs.name }}
           path: sanad.apk
           retention-days: 30
+      # رابط ثابت لصفحة المعاينة: releases/latest/download/sanad.apk
+      - name: Publish release for the landing page
+        if: steps.sign.outputs.name == 'sanad-release-apk' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v1.1.${{ github.run_number }}
+        run: gh release create "$TAG" sanad.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "سند $TAG" --notes "نسخة الأندرويد من تطبيق سند"
+

@@ -74,7 +74,7 @@
 
       <nav class="hidden md:flex items-center gap-6 text-sm font-bold text-muted">
         <a href="#features" class="hover:text-emerald-deep transition-colors">المزايا</a>
-        <a href="#video" class="hover:text-emerald-deep transition-colors">الفيديو التعريفي</a>
+        <a href="#video" id="videoLink" class="hidden hover:text-emerald-deep transition-colors">الفيديو التعريفي</a>
         <a href="#how" class="hover:text-emerald-deep transition-colors">كيف يعمل</a>
         <a href="#download" class="hover:text-emerald-deep transition-colors">التحميل</a>
       </nav>
@@ -107,13 +107,13 @@
         <!-- Download Buttons -->
         <div id="download" class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
           <!-- Android APK Button -->
-          <a id="androidBtn" href="https://github.com/PensellAi/sanad/actions" target="_blank" rel="noopener noreferrer"
+          <a id="androidBtn" href="https://github.com/PensellAi/sanad/releases/latest/download/sanad.apk"
             class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-emerald-deep hover:bg-emerald-dark text-white font-extrabold text-sm shadow-lg shadow-emerald-deep/25 transition-all active:scale-95 flex items-center justify-center gap-2.5">
             <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
               <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 0 0-.83.22l-1.88 3.24a11.43 11.43 0 0 0-8.94 0L5.65 5.67a.643.643 0 0 0-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.81 10.81 0 0 0 1 18h22a10.81 10.81 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/>
             </svg>
             <span class="text-right leading-tight">
-              <span class="block text-[10px] font-semibold text-white/75">تحميل مباشر (APK + الودجت)</span>
+              <span id="androidNote" class="block text-[10px] font-semibold text-white/75">تحميل مباشر (APK + الودجت)</span>
               <span>للأندرويد</span>
             </span>
           </a>
@@ -132,7 +132,10 @@
         </div>
 
         <p class="text-[11px] font-bold text-muted">
-          ملاحظة للآيفون: بعد فتح الرابط اضغط <span class="text-emerald-deep">Share ← Add to Home Screen</span> ليشتغل كأبليكشن كامل الشاشة. *(ودجت الشاشة الرئيسية متاح حالياً في نسخة الأندرويد APK).*
+          ملاحظة للآيفون: بعد فتح الرابط اضغط <span class="text-emerald-deep">Share ← Add to Home Screen</span> ليشتغل كأبليكشن كامل الشاشة. (ودجت الشاشة الرئيسية متاح حالياً في نسخة الأندرويد فقط).
+        </p>
+        <p class="text-[11px] font-bold text-muted">
+          ملاحظة للأندرويد: بعد التحميل افتح الملف، ولو طلب إذن «التثبيت من مصادر غير معروفة» وافق عليه.
         </p>
       </div>
 
@@ -223,26 +226,16 @@
   </section>
 
   <!-- INTRO VIDEO SECTION (READY FOR YOUTUBE EMBED!) -->
-  <section id="video" class="max-w-5xl mx-auto px-4 sm:px-6 py-14">
+  <section id="video" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-14">
     <div class="text-center max-w-2xl mx-auto mb-8">
       <div class="inline-block px-3 py-1 rounded-full bg-emerald-soft text-emerald-deep text-xs font-extrabold mb-3">
         جولة سريعة داخل التطبيق
       </div>
       <h2 class="text-2xl sm:text-4xl font-black text-emerald-deep">شوف «سند» وهو شغال</h2>
-      <p class="text-sm sm:text-base text-muted font-semibold mt-2">هنا هيظهر الفيديو التعريفي أول ما يترفع على قناة اليوتيوب.</p>
     </div>
 
     <!-- 16:9 YouTube Container -->
     <div id="videoContainer" class="relative w-full aspect-video rounded-[32px] overflow-hidden border-2 border-gold-muted/50 shadow-2xl shadow-emerald-deep/15 bg-gradient-to-br from-emerald-deep via-[#154A3A] to-[#0E3328] flex flex-col items-center justify-center text-center p-6">
-      <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gold-muted/25 border-2 border-gold-muted flex items-center justify-center mb-4">
-        <svg class="w-9 h-9 text-gold-light mr-1" viewBox="0 0 24 24" fill="currentColor">
-          <polygon points="5 3 19 12 5 21 5 3"/>
-        </svg>
-      </div>
-      <h3 class="text-xl sm:text-2xl font-black text-white">الفيديو التعريفي قريباً على YouTube</h3>
-      <p class="text-xs sm:text-sm text-white/75 font-semibold mt-2 max-w-md">
-        أول ما الفيديو يترفع، حط رابط التضمين في متغير <code class="bg-white/15 px-2 py-0.5 rounded text-gold-light">YOUTUBE_VIDEO_ID</code> في الكود وهيتشغّل هنا مباشرة.
-      </p>
     </div>
   </section>
 
@@ -281,10 +274,26 @@
   </footer>
 
   <script>
+    // رقم آخر إصدار أندرويد. لو لم يُنشر إصدار بعد نوضح ذلك بدل رابط لا يعمل.
+    fetch('https://api.github.com/repos/PensellAi/sanad/releases/latest').then(async res => {
+      const btn = document.getElementById('androidBtn'), note = document.getElementById('androidNote');
+      if (res.status === 404) {
+        btn.removeAttribute('href');
+        btn.style.opacity = '0.6';
+        note.textContent = 'نسخة الأندرويد قريباً — استخدم نسخة الويب دلوقتي';
+        return;
+      }
+      if (!res.ok) return;
+      const apk = (await res.json()).assets.find(a => a.name === 'sanad.apk');
+      if (apk) note.textContent = `تحميل مباشر · ${(apk.size / 1048576).toFixed(0)} ميجا · تحديث ${new Date(apk.updated_at).toLocaleDateString('ar-EG')}`;
+    }).catch(() => {});
+
     // أول ما ترفع الفيديو التعريفي على YouTube، اكتب الـ ID بتاعه فقط هنا (مثلاً "dQw4w9WgXcQ")
     const YOUTUBE_VIDEO_ID = "";
 
     if (YOUTUBE_VIDEO_ID.trim()) {
+      document.getElementById('video').classList.remove('hidden');
+      document.getElementById('videoLink').classList.remove('hidden');
       const box = document.getElementById('videoContainer');
       box.innerHTML = `<iframe
         class="w-full h-full"

@@ -1,7 +1,8 @@
 import 'dart:async';
+import 'dart:math' show max;
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:home_widget/home_widget.dart';
 import 'screens/home_screen.dart';
 import 'screens/recitation_screen.dart';
@@ -9,17 +10,18 @@ import 'screens/insights_screen.dart';
 import 'screens/leaderboard_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/load_error_view.dart';
+import 'services/cloud_service.dart';
+import 'services/leaderboard_service.dart';
 import 'services/sync_service.dart';
 import 'services/quran_api_service.dart';
 import 'models/widget_theme.dart';
 import 'models/wird_plan.dart';
+import 'models/cloud_progress.dart';
 import 'models/quran_meta.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await Firebase.initializeApp();
-  } catch (_) {}
+  await CloudService.instance.init();
   await SyncService.instance.init();
   runApp(const SanadApp());
 }
@@ -116,38 +118,199 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _plan = SyncService.instance.loadPlan();
-    _registerDailyOpen();
+    _plan = _sync.loadPlan();
+    _guestDailyOpen();
     _loadCurrentSource();
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetUri, onError: (_) {});
     _widgetClicks = HomeWidget.widgetClicked.listen(_onWidgetUri, onError: (_) {});
+    _userChanges = _cloud.userChanges.listen(_onUser);
   }
 
   @override
   void dispose() {
     _widgetClicks?.cancel();
+    _userChanges?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) setState(_registerDailyOpen);
+    if (state != AppLifecycleState.resumed) return;
+    setState(_guestDailyOpen);
+    // التقدم ممكن يكون اتغير من الموقع. لا نقاطع تسميعاً مفتوحاً.
+    final uid = _sync.ownerUid;
+    if (uid.isNotEmpty && _tab != 1 && DateTime.now().difference(_lastPull).inMinutes >= 5) _pull(uid, ++_authSeq);
   }
 
-  void _registerDailyOpen() {
+  // ===== الحساب والمزامنة (نفس ترتيب switchOwner / pullFromFirestore في index.html) =====
+  final _sync = SyncService.instance;
+  final _cloud = CloudService.instance;
+  StreamSubscription<User?>? _userChanges;
+  String _syncUid = ''; // لا كتابة في السحابة قبل اكتمال تحميل بيانات هذا الحساب بالذات
+  int _authSeq = 0;
+  int _saveRev = 0;
+  DateTime _lastPull = DateTime(2000);
+
+  bool get _isGuest => _sync.ownerUid.isEmpty;
+
+  String get _publicName {
+    if (_plan.username != WirdPlan.defaultUsername) return _plan.username;
+    // الاسم الأول فقط افتراضياً، لأن الترتيب ظاهر لكل المستخدمين
+    final first = (_cloud.user?.displayName ?? '').trim().split(RegExp(r'\s+')).first;
+    return first.isEmpty ? WirdPlan.defaultUsername : String.fromCharCodes(first.runes.take(40));
+  }
+
+  Future<void> _onUser(User? user) async {
+    final uid = user?.uid ?? '', seq = ++_authSeq;
+    _syncUid = '';
+    if (uid != _sync.ownerUid) {
+      final guest = _isGuest ? _plan : null;
+      await _sync.setOwner(uid);
+      var next = _sync.readPlan(uid);
+      if (next == null && uid.isNotEmpty && guest != null) {
+        next = guest.copyWith(cloudSyncEnabled: true);
+        await _sync.setProvisional(true);
+      }
+      if (!mounted || seq != _authSeq) return;
+      _plan = next ?? WirdPlan(refCode: WirdPlan.newRefCode());
+      await _sync.savePlan(_plan);
+      await _loadCurrentSource();
+      if (!mounted || seq != _authSeq) return;
+    }
+    if (uid.isEmpty) {
+      setState(_guestDailyOpen);
+    } else {
+      await _pull(uid, seq);
+    }
+  }
+
+  Future<void> _pull(String uid, int seq) async {
+    bool stale() => !mounted || seq != _authSeq;
+    final before = _plan;
+    try {
+      if (_plan.cloudSyncEnabled) {
+        final doc = await _cloud.fetchProfile(uid);
+        if (stale()) return;
+        if (doc == null) {
+          await _cloud.createProfile(uid, _plan);
+          if (stale()) return;
+          if (_sync.provisional) await _sync.clearGuest(); // أصبح ملك هذا الحساب، فلا يرثه حساب آخر
+        } else {
+          final cloud = planFromCloud(doc, _sync.provisional ? WirdPlan(audioMode: _plan.audioMode) : _plan);
+          final device = _plan.totalCompletedAyahs, saved = cloud.totalCompletedAyahs;
+          if (_sync.provisional && device > saved && await _askUseDevice(device, saved)) {
+            if (stale()) return;
+            _plan = keepDeviceProgress(_plan, cloud);
+            await _sync.setDirty(true);
+            await _sync.clearGuest();
+          } else if (stale()) {
+            return;
+          } else if (!(_sync.dirty && !_sync.provisional && device >= saved)) {
+            _plan = cloud;
+            await _sync.setDirty(false);
+          }
+        }
+        await _sync.setProvisional(false);
+      }
+      if (stale()) return;
+      _syncUid = uid;
+      _lastPull = DateTime.now();
+      await _sync.savePlan(_plan);
+      if (_sync.dirty) unawaited(_push());
+      setState(() {});
+      if (_plan.mode != before.mode || _plan.currentSurah != before.currentSurah || _plan.juzCursor != before.juzCursor ||
+          _plan.shortOrderIdx != before.shortOrderIdx || _plan.chunkIdx != before.chunkIdx || _plan.widgetTheme != before.widgetTheme) {
+        await _loadCurrentSource();
+      }
+    } catch (e) {
+      debugPrint('sanad: cloud load failed: $e');
+      return;
+    }
+    await _cloudStep(uid, seq, () async {
+      final code = await _cloud.registerRefCode(uid, _plan.refCode);
+      if (seq == _authSeq && code != _plan.refCode) {
+        _plan = _plan.copyWith(refCode: code);
+        await _persist();
+      }
+    });
+    await _cloudStep(uid, seq, () => _countPoints(uid, () => _cloud.recordDailyOpen(uid, _publicName)));
+    await _cloudStep(uid, seq, () => _countPoints(uid, () => _cloud.settleReferrals(uid)));
+  }
+
+  Future<void> _cloudStep(String uid, int seq, Future<void> Function() step) async {
+    if (!mounted || seq != _authSeq) return;
+    try {
+      await step();
+    } catch (e) {
+      debugPrint('sanad: cloud step failed: $e');
+    }
+  }
+
+  Future<void> _countPoints(String uid, Future<int?> Function() operation) async {
+    final month = LeaderboardService.currentMonthKey();
+    final points = await operation();
+    if (points == null || !mounted || uid != _sync.ownerUid) return;
+    final previous = _plan;
+    _plan = _plan.withServerPoints(month, points);
+    if (identical(previous, _plan)) return;
+    setState(() {});
+    _announceNewTheme(previous);
+    if (previous.widgetTheme != _plan.widgetTheme && _chunks.isNotEmpty) {
+      unawaited(_sync.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme));
+    }
+    await _persist();
+  }
+
+  Future<bool> _askUseDevice(int device, int saved) async =>
+      await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const Text('أنهي تقدم نستخدمه؟'),
+          content: Text('على الجهاز $device آية محفوظة، وفي حسابك $saved آية.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('تقدم حسابي')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('تقدم الجهاز')),
+          ],
+        ),
+      ) ??
+      false;
+
+  /// كل تغيير يعمله المستخدم: يُحفظ على الجهاز فوراً، ثم في حسابه لو مسجّل.
+  Future<void> _persist() async {
+    _saveRev++;
+    await _sync.savePlan(_plan);
+    if (_isGuest) return;
+    await _sync.setDirty(true);
+    unawaited(_push());
+  }
+
+  Future<void> _push() async {
+    final uid = _sync.ownerUid, rev = _saveRev;
+    if (uid.isEmpty || uid != _syncUid || !_plan.cloudSyncEnabled) return;
+    try {
+      await _cloud.pushProfile(uid, _plan);
+      if (rev == _saveRev && uid == _sync.ownerUid) await _sync.setDirty(false);
+    } catch (e) {
+      debugPrint('sanad: progress sync failed: $e');
+    }
+  }
+
+  void _guestDailyOpen() {
+    if (!_isGuest) return;
     final opened = _plan.openedOn(DateTime.now());
     if (identical(opened, _plan)) return;
     final previous = _plan;
     _plan = opened;
-    SyncService.instance.savePlan(_plan);
+    _sync.savePlan(_plan);
     _announceNewTheme(previous);
-    if (_chunks.isNotEmpty) SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
+    if (_chunks.isNotEmpty) _sync.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
   }
 
   void _announceNewTheme(WirdPlan previous) {
+    if (_plan.themeTier <= previous.themeTier) return;
     final theme = _plan.unlockedTheme;
-    if (theme.index <= previous.unlockedTheme.index) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -158,8 +321,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
 
   Future<void> _onPickTheme(WidgetTheme theme) async {
     setState(() => _plan = _plan.copyWith(widgetTheme: theme));
-    await SyncService.instance.savePlan(_plan);
-    if (_chunks.isNotEmpty) await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird, theme);
+    await _persist();
+    if (_chunks.isNotEmpty) await _sync.pushWirdToHomeWidget(_bookmarkedWird, theme);
   }
 
   void _onWidgetUri(Uri? uri) {
@@ -208,13 +371,13 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       _viewChunkIdx = _plan.chunkIdx;
     });
     if (chunks.isEmpty) return;
-    await SyncService.instance.savePlan(_plan);
-    await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
+    await _sync.savePlan(_plan);
+    await _sync.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
   }
 
   Future<void> _onPlanChanged(WirdPlan updated) async {
     setState(() => _plan = updated);
-    await SyncService.instance.savePlan(_plan);
+    await _persist();
     await _loadCurrentSource();
   }
 
@@ -225,8 +388,14 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     try {
       final wasBookmark = _viewChunkIdx == _plan.chunkIdx;
       final previous = _plan;
-      _plan = _plan.withRecited(_currentWird.globalAyahNumbers, DateTime.now());
+      final lastOfSurah =
+          _viewChunkIdx + 1 >= _chunks.length || _chunks[_viewChunkIdx + 1].surahNumber != _currentWird.surahNumber;
+      _plan = _plan.withRecited(_currentWird.globalAyahNumbers, DateTime.now(), guest: _isGuest, surahFinished: lastOfSurah);
       _announceNewTheme(previous);
+      final uid = _syncUid;
+      if (uid.isNotEmpty) {
+        unawaited(_cloudStep(uid, _authSeq, () => _countPoints(uid, () => _cloud.recordWird(uid, _publicName))));
+      }
 
       // مراجعة ورد قديم أو معاينة ورد قادم لا تحرّك علامة الحفظ.
       if (!wasBookmark || _plan.chunkIdx + 1 < _chunks.length) {
@@ -235,8 +404,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
           _viewChunkIdx = _plan.chunkIdx;
           _tab = 0;
         });
-        await SyncService.instance.savePlan(_plan);
-        await SyncService.instance.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
+        await _persist();
+        await _sync.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
         return;
       }
 
@@ -251,7 +420,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         _chunks = const [];
         _tab = 0;
       });
-      await SyncService.instance.savePlan(_plan);
+      await _persist();
       await _loadCurrentSource();
     } finally {
       _completing = false;
@@ -281,26 +450,28 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         onCompleted: _onRecitationCompleted,
       ),
       LeaderboardScreen(
-        username: _plan.username,
+        uid: _syncUid,
+        username: _publicName,
         refCode: _plan.refCode,
-        myMonthlyPoints: _plan.monthlyPoints,
-        myCompletedWirds: _plan.memorizedGlobalAyahs.length,
-        myVerifiedReferrals: _plan.verifiedReferrals,
+        myMonthlyPoints: _isGuest ? _plan.monthlyPoints : _plan.points[LeaderboardService.currentMonthKey()] ?? 0,
         onUpdateUsername: (name) async {
-          setState(() => _plan = _plan.copyWith(username: name));
-          await SyncService.instance.savePlan(_plan);
+          await _cloud.rename(_syncUid, name);
+          if (mounted) setState(() => _plan = _plan.copyWith(username: name));
+          await _persist();
         },
+        onSignIn: () => setState(() => _tab = 4),
       ),
       InsightsScreen(
-        ayahsMemorized: _plan.memorizedGlobalAyahs.length,
-        surahsCompleted: countCompletedSurahs(_plan.memorizedGlobalAyahs),
-        linesCompleted: _plan.memorizedGlobalAyahs.length * 2,
+        ayahsMemorized: _plan.totalCompletedAyahs,
+        surahsCompleted: max(countCompletedSurahs(_plan.memorizedGlobalAyahs), (_plan.sharedStats['surahsCompleted'] as num?)?.toInt() ?? 0),
+        linesCompleted: _plan.totalCompletedAyahs * 2,
         streakDays: _plan.currentStreak(DateTime.now()),
         monthAyahs: _plan.monthAyahs,
         sharesCount: _plan.verifiedReferrals,
       ),
       SettingsScreen(
         plan: _plan,
+        signedIn: !_isGuest,
         onSavePlan: _onPlanChanged,
       ),
     ];

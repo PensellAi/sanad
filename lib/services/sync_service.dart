@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/widget_theme.dart';
@@ -29,36 +28,38 @@ class SyncService {
     }
   }
 
-  WirdPlan loadPlan() {
-    final raw = _prefs.getString(_planKey);
-    if (raw == null) return const WirdPlan();
+  static const _ownerKey = 'sanad_owner_uid';
+
+  // تقدم كل حساب في مفتاح مستقل، والزائر في مفتاحه، حتى لا يختلط حسابان على نفس الجهاز.
+  String _keyFor(String uid) => uid.isEmpty ? _planKey : '$_planKey:$uid';
+
+  /// صاحب التقدم المعروض ('' = زائر). محفوظ حتى يفتح التطبيق على نفس الحساب بدون إنترنت.
+  String get ownerUid => _prefs.getString(_ownerKey) ?? '';
+  Future<void> setOwner(String uid) => _prefs.setString(_ownerKey, uid);
+
+  WirdPlan? readPlan(String uid) {
+    final raw = _prefs.getString(_keyFor(uid));
+    if (raw == null) return null;
     try {
       return WirdPlan.fromMap(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
-      return const WirdPlan();
+      return null;
     }
   }
 
-  /// uid المستخدم من Firebase Auth. يبقى null حتى يُضاف تسجيل دخول حقيقي،
-  /// وبدونه لا يُرسل شيء للسحابة (كان الجميع يكتب فوق مستند واحد مشترك).
-  String? cloudUid;
+  WirdPlan loadPlan() => readPlan(ownerUid) ?? WirdPlan(refCode: WirdPlan.newRefCode());
 
-  Future<void> savePlan(WirdPlan plan) async {
-    await _prefs.setString(_planKey, jsonEncode(plan.toMap()));
+  Future<void> savePlan(WirdPlan plan) => _prefs.setString(_keyFor(ownerUid), jsonEncode(plan.toMap()));
 
-    final userId = cloudUid;
-    if (plan.cloudSyncEnabled && userId != null) {
-      try {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(userId)
-            .set({
-          'plan': plan.toMap(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-      } catch (_) {}
-    }
-  }
+  Future<void> clearGuest() => _prefs.remove(_planKey);
+
+  /// تغييرات لم يؤكد السيرفر استلامها بعد.
+  bool get dirty => _prefs.getBool('sanad_dirty:$ownerUid') ?? false;
+  Future<void> setDirty(bool v) => _prefs.setBool('sanad_dirty:$ownerUid', v);
+
+  /// تقدم زائر معروض داخل حساب لم نتأكد بعد من وجود نسخة سحابية له.
+  bool get provisional => _prefs.getBool('sanad_provisional:$ownerUid') ?? false;
+  Future<void> setProvisional(bool v) => _prefs.setBool('sanad_provisional:$ownerUid', v);
 
   /// فشل تحديث الودجت لا يجب أن يؤثر على عرض الورد داخل التطبيق.
   Future<void> pushWirdToHomeWidget(DailyWird wird, WidgetTheme theme) async {
@@ -90,7 +91,7 @@ class SyncService {
         .map((id) => 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$id.mp3')
         .join(',');
     await HomeWidget.saveWidgetData<String>('wird_audio_urls', urls);
-    await HomeWidget.saveWidgetData<String>('sync_status', cloudUid == null ? 'محلي' : 'متزامن');
+    await HomeWidget.saveWidgetData<String>('sync_status', ownerUid.isEmpty ? 'محلي' : 'متزامن');
     await HomeWidget.updateWidget(qualifiedAndroidName: _qualifiedWidgetName, iOSName: _iOSWidgetName);
   }
 }

@@ -3,21 +3,21 @@ import 'package:flutter/services.dart';
 import '../services/leaderboard_service.dart';
 
 class LeaderboardScreen extends StatefulWidget {
+  final String uid; // '' = زائر
   final String username;
   final String refCode;
   final int myMonthlyPoints;
-  final int myCompletedWirds;
-  final int myVerifiedReferrals;
-  final ValueChanged<String> onUpdateUsername;
+  final Future<void> Function(String) onUpdateUsername;
+  final VoidCallback onSignIn;
 
   const LeaderboardScreen({
     super.key,
+    required this.uid,
     required this.username,
     required this.refCode,
     required this.myMonthlyPoints,
-    required this.myCompletedWirds,
-    required this.myVerifiedReferrals,
     required this.onUpdateUsername,
+    required this.onSignIn,
   });
 
   @override
@@ -26,8 +26,12 @@ class LeaderboardScreen extends StatefulWidget {
 
 class _LeaderboardScreenState extends State<LeaderboardScreen> {
   List<LeaderboardEntry> _top20 = const [];
-  bool _loading = true;
-  late TextEditingController _nameCtrl;
+  LeaderboardEntry? _me;
+  int? _myRank;
+  bool _loading = false;
+  bool _failed = false;
+  int _seq = 0;
+  late final TextEditingController _nameCtrl;
 
   @override
   void initState() {
@@ -36,13 +40,47 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(LeaderboardScreen old) {
+    super.didUpdateWidget(old);
+    if (old.username != widget.username) _nameCtrl.text = widget.username;
+    if (old.uid != widget.uid || old.myMonthlyPoints != widget.myMonthlyPoints || old.username != widget.username) _load();
+  }
+
   Future<void> _load() async {
-    final list = await LeaderboardService.instance.fetchTop20();
-    if (mounted) {
+    final seq = ++_seq;
+    if (widget.uid.isEmpty) return;
+    _loading = true;
+    _failed = false;
+    try {
+      final r = await LeaderboardService.instance.load(widget.uid);
+      if (!mounted || seq != _seq) return;
       setState(() {
-        _top20 = list;
         _loading = false;
+        _top20 = r.top;
+        _me = r.me;
+        _myRank = r.myRank;
       });
+    } catch (e) {
+      debugPrint('sanad: leaderboard failed: $e');
+      if (mounted && seq == _seq) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _saveName() async {
+    final name = _nameCtrl.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (name.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.onUpdateUsername(name);
+      messenger.showSnackBar(const SnackBar(content: Text('تم حفظ اسمك في الترتيب')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('تعذّر حفظ الاسم، اتأكد من الإنترنت')));
     }
   }
 
@@ -55,7 +93,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   @override
   Widget build(BuildContext context) {
     final inviteLink = LeaderboardService.buildInviteLink(widget.refCode);
-    final entries = _top20;
+    final signedIn = widget.uid.isNotEmpty;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -86,7 +124,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 children: [
                   _RuleChip(text: 'فتح يومي: +١ نقطة'),
                   _RuleChip(text: 'حفظ ورد: +١ نقطة'),
-                  _RuleChip(text: 'دعوة صديق يدخل عبر رابطك: +١٠ نقاط'),
+                  _RuleChip(text: 'صديق يسجّل من رابطك: +١٠'),
                 ],
               ),
               const SizedBox(height: 14),
@@ -101,7 +139,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: inviteLink));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('تم نسخ رابط الدعوة الخاص بك')),
+                        SnackBar(content: Text(signedIn ? 'تم نسخ رابط الدعوة الخاص بك' : 'تم النسخ. سجّل دخولك الأول عشان النقط تتحسب لك')),
                       );
                     },
                     icon: const Icon(Icons.share, size: 16),
@@ -113,8 +151,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        // اختيار / تعديل اسم المستخدم (اليوزر نيم)
-        Container(
+        if (signedIn) Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -126,8 +163,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               Expanded(
                 child: TextField(
                   controller: _nameCtrl,
+                  maxLength: 40,
                   decoration: const InputDecoration(
-                    labelText: 'اسم المستخدم في الترتيب',
+                    labelText: 'اسمك في الترتيب (يظهر لكل المستخدمين)',
+                    counterText: '',
                     isDense: true,
                     border: InputBorder.none,
                   ),
@@ -135,10 +174,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               ),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1B5E4A)),
-                onPressed: () {
-                  final v = _nameCtrl.text.trim();
-                  if (v.isNotEmpty) widget.onUpdateUsername(v);
-                },
+                onPressed: _saveName,
                 child: const Text('حفظ'),
               ),
             ],
@@ -150,21 +186,26 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A)),
         ),
         const SizedBox(height: 8),
-        if (_loading)
-          const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
-        else if (entries.isEmpty)
-          // بدون تسجيل دخول داخل التطبيق لا يمكن قراءة الترتيب، ولا نعرض مركزاً وهمياً.
+        if (!signedIn) ...[
           const Text(
-            'الترتيب العام متاح حالياً في نسخة الويب بعد تسجيل الدخول. نقاطك هنا محفوظة على جهازك وبتفتحلك أشكال الودجت.',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF5F7069)),
-          )
-        else
-          for (int i = 0; i < entries.length; i++)
+            'سجّل دخولك عشان تدخل الترتيب وتشوف مكانك.',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF5F7069)),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: widget.onSignIn, child: const Text('تسجيل الدخول')),
+        ] else if (_failed) ...[
+          const Text('تعذّر تحميل الترتيب. اتأكد من الإنترنت.'),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: () => setState(() { _load(); }), child: const Text('إعادة المحاولة')),
+        ] else if (_loading && _top20.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+        else ...[
+          for (final (i, e) in _top20.indexed)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: i == 0 ? const Color(0xFFF7F1E3) : Colors.white,
+                color: e.uid == widget.uid ? const Color(0xFFE8F2EE) : i == 0 ? const Color(0xFFF7F1E3) : Colors.white,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: i < 3 ? const Color(0xFFC5A059) : const Color(0x22C5A059),
@@ -176,7 +217,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     radius: 16,
                     backgroundColor: i == 0 ? const Color(0xFFC5A059) : const Color(0xFFE8F2EE),
                     child: Text(
-                      '${i + 1}',
+                      // المتساوون في النقاط لهم نفس الترتيب
+                      '${_top20.indexWhere((x) => x.monthlyPoints == e.monthlyPoints) + 1}',
                       style: TextStyle(
                         color: i == 0 ? Colors.white : const Color(0xFF1B5E4A),
                         fontWeight: FontWeight.w800,
@@ -186,17 +228,33 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      entries[i].username,
+                      e.uid == widget.uid ? '${e.username} (أنت)' : e.username,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                   ),
                   Text(
-                    '${entries[i].monthlyPoints} نقطة',
+                    '${e.monthlyPoints} نقطة',
                     style: const TextStyle(color: Color(0xFF1B5E4A), fontWeight: FontWeight.w800, fontSize: 13),
                   ),
                 ],
               ),
             ),
+          if (_myRank != null)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F1E3),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFC5A059)),
+              ),
+              child: Text(
+                'ترتيبك: $_myRank · ${_me!.monthlyPoints} نقطة',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A)),
+              ),
+            ),
+        ],
       ],
     );
   }

@@ -1,0 +1,172 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../firebase_options.dart';
+import '../models/cloud_progress.dart';
+import '../models/wird_plan.dart';
+import 'leaderboard_service.dart';
+
+/// تسجيل الدخول والمزامنة. كل كتابة هنا مقابلها دالة بنفس المعنى في index.html،
+/// و firestore.rules تقبل العمليات دي فقط.
+class CloudService {
+  CloudService._();
+  static final CloudService instance = CloudService._();
+
+  bool available = false;
+
+  /// كود دعوة كتبه المستخدم قبل الدخول، يُستخدم مرة واحدة عند إنشاء الحساب.
+  String inviteCode = '';
+
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+  static const _fromServer = GetOptions(source: Source.server);
+
+  Future<void> init([FirebaseOptions? override]) async {
+    final options = override ?? SanadFirebase.options;
+    if (options == null) return;
+    try {
+      await Firebase.initializeApp(options: options);
+      available = true;
+    } catch (e) {
+      debugPrint('sanad: firebase unavailable: $e');
+    }
+  }
+
+  User? get user => available ? _auth.currentUser : null;
+  Stream<User?> get userChanges => available ? _auth.authStateChanges() : const Stream.empty();
+
+  bool _googleReady = false;
+  Future<void> signInWithGoogle() async {
+    if (!_googleReady) {
+      await GoogleSignIn.instance.initialize(serverClientId: SanadFirebase.googleServerClientId);
+      _googleReady = true;
+    }
+    final account = await GoogleSignIn.instance.authenticate();
+    await _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: account.authentication.idToken));
+  }
+
+  Future<void> signInWithEmail(String email, String password) =>
+      _auth.signInWithEmailAndPassword(email: email, password: password);
+
+  Future<void> signUpWithEmail(String email, String password) =>
+      _auth.createUserWithEmailAndPassword(email: email, password: password);
+
+  Future<void> signOut() async {
+    await _auth.signOut();
+    if (_googleReady) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
+  }
+
+  DocumentReference<Map<String, dynamic>> _userDoc(String uid) => _db.collection('users').doc(uid);
+  DocumentReference<Map<String, dynamic>> _board(String uid) => LeaderboardService.users().doc(uid);
+
+  Future<Map<String, dynamic>?> fetchProfile(String uid) async => (await _userDoc(uid).get(_fromServer)).data();
+
+  Map<String, dynamic> _progress(WirdPlan plan) =>
+      {...planToCloud(plan), 'email': user?.email ?? '', 'updatedAt': FieldValue.serverTimestamp()};
+
+  Future<void> pushProfile(String uid, WirdPlan plan) => _userDoc(uid).set(_progress(plan), SetOptions(merge: true));
+
+  /// أول دخول لحساب جديد: الملف ومعه إثبات الدعوة في نفس العملية. يعيد false لو كود الدعوة لم يُقبل.
+  Future<bool> createProfile(String uid, WirdPlan plan) async {
+    final inviteCode = this.inviteCode;
+    this.inviteCode = '';
+    if (RegExp(r'^SANAD-[A-Z0-9]{4,12}$').hasMatch(inviteCode)) {
+      try {
+        final inviter = (await _db.collection('ref_codes').doc(inviteCode).get(_fromServer)).data()?['uid'];
+        if (inviter != null && inviter != uid) {
+          final batch = _db.batch()
+            ..set(_userDoc(uid), _progress(plan))
+            ..set(_db.collection('referral_claims').doc(uid),
+                {'inviterUid': inviter, 'credited': false, 'claimedAt': FieldValue.serverTimestamp()});
+          await batch.commit();
+          return true;
+        }
+      } on FirebaseException catch (e) {
+        debugPrint('sanad: referral not accepted: ${e.code}');
+      }
+    }
+    await _userDoc(uid).set(_progress(plan));
+    return inviteCode.isEmpty;
+  }
+
+  /// يسجّل كود الدعوة باسم صاحبه، ويعيد الكود المستخدم فعلاً (يتغير لو كان محجوزاً لغيره).
+  Future<String> registerRefCode(String uid, String code) async {
+    for (var i = 0; i < 3; i++) {
+      final ref = _db.collection('ref_codes').doc(code);
+      final snap = await ref.get(_fromServer);
+      if (snap.exists && snap.data()!['uid'] == uid) return code;
+      if (!snap.exists) {
+        await ref.set({'uid': uid});
+        return code;
+      }
+      code = WirdPlan.newRefCode();
+    }
+    return code;
+  }
+
+  bool _sameUtcDay(Object? ts, DateTime now) {
+    if (ts is! Timestamp) return false;
+    final d = ts.toDate().toUtc(), n = now.toUtc();
+    return d.year == n.year && d.month == n.month && d.day == n.day;
+  }
+
+  /// نقطة الفتح اليومي. يعيد نقاط الشهر كما هي على السيرفر.
+  Future<int> recordDailyOpen(String uid, String name) => _db.runTransaction((tx) async {
+        final ref = _board(uid), d = (await tx.get(ref)).data();
+        if (d == null) {
+          tx.set(ref, {
+            'username': name, 'monthlyPoints': 1, 'completedWirds': 0, 'verifiedReferrals': 0,
+            'wirdsToday': 0, 'lastOpenAt': FieldValue.serverTimestamp(),
+          });
+          return 1;
+        }
+        final points = (d['monthlyPoints'] as num).toInt();
+        if (_sameUtcDay(d['lastOpenAt'], DateTime.now())) return points;
+        tx.update(ref, {'username': name, 'monthlyPoints': points + 1, 'lastOpenAt': FieldValue.serverTimestamp()});
+        return points + 1;
+      });
+
+  Future<int> recordWird(String uid, String name) async {
+    await recordDailyOpen(uid, name);
+    return _db.runTransaction((tx) async {
+      final ref = _board(uid), d = (await tx.get(ref)).data()!;
+      final points = (d['monthlyPoints'] as num).toInt() + 1;
+      tx.update(ref, {
+        'monthlyPoints': points,
+        'completedWirds': (d['completedWirds'] as num).toInt() + 1,
+        'wirdsToday': _sameUtcDay(d['lastWirdAt'], DateTime.now()) ? (d['wirdsToday'] as num).toInt() + 1 : 1,
+        'lastWirdAt': FieldValue.serverTimestamp(),
+      });
+      return points;
+    });
+  }
+
+  /// يصرف دعوات المستخدم: +10 لكل صديق سجّل، مرة واحدة. يعيد نقاط الشهر أو null لو مفيش جديد.
+  Future<int?> settleReferrals(String uid) async {
+    final claims = await _db.collection('referral_claims')
+        .where('inviterUid', isEqualTo: uid).where('credited', isEqualTo: false).limit(10).get(_fromServer);
+    int? points;
+    for (final claim in claims.docs) {
+      points = await _db.runTransaction((tx) async {
+        final ref = _board(uid), d = (await tx.get(ref)).data()!;
+        final next = (d['monthlyPoints'] as num).toInt() + 10;
+        tx.update(claim.reference, {'credited': true});
+        tx.update(ref, {
+          'monthlyPoints': next,
+          'verifiedReferrals': (d['verifiedReferrals'] as num).toInt() + 1,
+          'lastClaim': claim.id,
+        });
+        return next;
+      });
+    }
+    return points;
+  }
+
+  Future<void> rename(String uid, String name) => _board(uid).update({'username': name});
+}

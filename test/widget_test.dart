@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sanad/main.dart';
+import 'package:sanad/models/cloud_progress.dart';
 import 'package:sanad/models/quran_meta.dart';
 import 'package:sanad/models/widget_theme.dart';
 import 'package:sanad/models/wird_plan.dart';
@@ -139,7 +140,7 @@ void main() {
 
   testWidgets('كل ١٠٠ نقطة تغيّر شكل الودجت، واختيار المستخدم يبقى', (t) async {
     final today = WirdPlan.dayKey(DateTime.now());
-    await _boot(t, surah80.copyWith(totalPoints: 99, lastDailyOpenDate: today, statsMonth: today.substring(0, 7)), [80]);
+    await _boot(t, surah80.copyWith(guestPoints: 99, lastDailyOpenDate: today, statsMonth: today.substring(0, 7)), [80]);
     expect(_saved['widget_theme'], 'classic');
     await _recite(t);
     expect((_home(t).plan.totalPoints, _saved['widget_theme']), (100, 'emerald'));
@@ -154,16 +155,39 @@ void main() {
 
   test('الأشكال تعتمد على الإجمالي لا على نقاط الشهر', () {
     expect([0, 99, 100, 399, 400, 5000].map((n) => WidgetTheme.forPoints(n).index), [0, 0, 1, 3, 4, 4]);
-    final p = const WirdPlan(totalPoints: 150, monthlyPoints: 150, statsMonth: '2026-01').openedOn(DateTime(2026, 2, 1));
+    final p = const WirdPlan(guestPoints: 150, monthlyPoints: 150, statsMonth: '2026-01').openedOn(DateTime(2026, 2, 1));
     expect((p.monthlyPoints, p.totalPoints, p.unlockedTheme), (1, 151, WidgetTheme.emerald));
     expect(WirdPlan.fromMap({'monthlyPoints': 120}).totalPoints, 120);
+    expect(WirdPlan.fromMap({'monthlyPoints': 5, 'totalPoints': 130, 'widgetTheme': 'classic'}).themeTier, 1);
+  });
+
+  test('تقدم الحساب يروح للسحابة ويرجع كما هو', () {
+    var p = const WirdPlan(refCode: 'SANAD-ABCD2345', mode: StartMode.surah, startSurah: 67, username: 'أحمد')
+        .withRecited([3, 1, 2, 9], DateTime(2026, 1, 31), guest: false, surahFinished: true)
+        .withServerPoints('2026-01', 140);
+    expect((p.widgetTheme, p.themeTier, p.guestPoints), (WidgetTheme.emerald, 1, 0));
+    final cloud = planToCloud(p);
+    expect((cloud['stats'] as Map)['memorized'], '1-3,9');
+    expect((cloud['stats'] as Map)['weekWirds'], [1, 0, 0, 0, 0, 0, 0]); // 31 يناير 2026 سبت
+    expect(planFromCloud(cloud, const WirdPlan()).toMap(), p.toMap());
+    // اختيار شكل أقدم لا يُلغى مع كل نقطة
+    p = p.copyWith(widgetTheme: WidgetTheme.classic).withServerPoints('2026-01', 141);
+    expect(p.widgetTheme, WidgetTheme.classic);
+    // حساب ويب قديم: عدد آيات بدون قائمة، وثيم مفتوح بالمشاركات
+    final old = planFromCloud({'stats': {'ayahsMemorized': 77, 'sharesCount': 3}, 'settings': {'widgetTheme': 'gold'}}, const WirdPlan());
+    expect((old.totalCompletedAyahs, old.unlockedTheme, old.widgetTheme), (77, WidgetTheme.gold, WidgetTheme.gold));
+    expect(old.withRecited([1, 2], DateTime(2026), guest: false).totalCompletedAyahs, 79);
+  });
+
+  test('كود الدعوة القديم المشترك يُستبدل بكود خاص', () {
+    expect(WirdPlan.fromMap({'refCode': 'SANAD'}).refCode, matches(r'^SANAD-[A-Z0-9]{8}$'));
   });
 
   test('السلسلة والشهر', () {
     final d = DateTime(2026, 1, 30, 23);
     var p = const WirdPlan().openedOn(d).withRecited([1], d).withRecited([1, 2], d);
     expect((p.streakDays, p.monthAyahs, p.monthlyPoints), (1, 2, 3));
-    p = p.withRecited([3], DateTime(2026, 1, 31, 1));
+    p = p.copyWith(refCode: 'SANAD-ABCD2345').withRecited([3], DateTime(2026, 1, 31, 1));
     expect(p.streakDays, 2);
     p = p.openedOn(DateTime(2026, 2, 1));
     expect((p.monthlyPoints, p.monthAyahs, p.currentStreak(DateTime(2026, 2, 1))), (1, 0, 2));

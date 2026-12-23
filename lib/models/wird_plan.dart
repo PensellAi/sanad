@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'widget_theme.dart';
 
 enum StartMode {
@@ -32,7 +33,11 @@ class WirdPlan {
   final int monthAyahs;
   final int streakDays;
   final String lastWirdDate;
-  final int totalPoints; // إجمالي النقاط عبر كل الشهور: يفتح أشكال الودجت ولا يُصفَّر
+  final Map<String, int> points; // نقاط الحساب لكل شهر كما أكدها السيرفر
+  final int guestPoints; // نقاط الجهاز قبل تسجيل الدخول
+  final int bonusTier; // أشكال فُتحت بنظام المشاركات القديم
+  final int themeTier; // آخر شكل تم تطبيقه تلقائياً
+  final Map<String, dynamic> sharedStats;
   final WidgetTheme widgetTheme;
 
   const WirdPlan({
@@ -47,7 +52,7 @@ class WirdPlan {
     this.memorizedGlobalAyahs = const [],
     this.audioMode = AudioMode.repeatWird,
     this.cloudSyncEnabled = true,
-    this.username = 'حافظ للقرآن',
+    this.username = defaultUsername,
     this.refCode = 'SANAD',
     this.monthlyPoints = 0,
     this.verifiedReferrals = 0,
@@ -56,7 +61,11 @@ class WirdPlan {
     this.monthAyahs = 0,
     this.streakDays = 0,
     this.lastWirdDate = '',
-    this.totalPoints = 0,
+    this.points = const {},
+    this.guestPoints = 0,
+    this.bonusTier = 0,
+    this.themeTier = 0,
+    this.sharedStats = const {},
     this.widgetTheme = WidgetTheme.classic,
   });
 
@@ -81,7 +90,11 @@ class WirdPlan {
     int? monthAyahs,
     int? streakDays,
     String? lastWirdDate,
-    int? totalPoints,
+    Map<String, int>? points,
+    int? guestPoints,
+    int? bonusTier,
+    int? themeTier,
+    Map<String, dynamic>? sharedStats,
     WidgetTheme? widgetTheme,
   }) {
     return WirdPlan(
@@ -105,7 +118,11 @@ class WirdPlan {
       monthAyahs: monthAyahs ?? this.monthAyahs,
       streakDays: streakDays ?? this.streakDays,
       lastWirdDate: lastWirdDate ?? this.lastWirdDate,
-      totalPoints: totalPoints ?? this.totalPoints,
+      points: points ?? this.points,
+      guestPoints: guestPoints ?? this.guestPoints,
+      bonusTier: bonusTier ?? this.bonusTier,
+      themeTier: themeTier ?? this.themeTier,
+      sharedStats: sharedStats ?? this.sharedStats,
       widgetTheme: widgetTheme ?? this.widgetTheme,
     );
   }
@@ -124,35 +141,74 @@ class WirdPlan {
     return copyWith(statsMonth: month, monthlyPoints: sameMonth ? monthlyPoints : 0, monthAyahs: sameMonth ? monthAyahs : 0);
   }
 
-  WidgetTheme get unlockedTheme => WidgetTheme.forPoints(totalPoints);
+  static const defaultUsername = 'حافظ للقرآن';
 
-  /// يضيف نقطة، ومع كل ١٠٠ نقطة يتحول الودجت للشكل الجديد تلقائياً.
-  WirdPlan _withPoint() {
-    final next = copyWith(monthlyPoints: monthlyPoints + 1, totalPoints: totalPoints + 1);
-    return next.unlockedTheme == unlockedTheme ? next : next.copyWith(widgetTheme: next.unlockedTheme);
+  /// إحصاءات تعرضها نسخة الويب ويحدّثها التطبيق معها.
+  static const sharedStatKeys = ['linesCompleted', 'surahsCompleted', 'weekKey', 'weekWirds'];
+
+  static String newRefCode() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final r = Random.secure();
+    return 'SANAD-${List.generate(8, (_) => abc[r.nextInt(abc.length)]).join()}';
   }
 
-  /// نقطة الفتح اليومي: مرة واحدة كل يوم.
-  WirdPlan openedOn(DateTime now) {
+  int get totalPoints => points.values.fold(guestPoints, (a, b) => a + b);
+
+  WidgetTheme get unlockedTheme {
+    final byPoints = WidgetTheme.forPoints(totalPoints);
+    return bonusTier > byPoints.index ? WidgetTheme.values[bonusTier.clamp(0, WidgetTheme.values.length - 1).toInt()] : byPoints;
+  }
+
+  /// مع كل ١٠٠ نقطة يتحول الودجت للشكل الجديد مرة واحدة، وبعدها اختيار المستخدم هو الذي يبقى.
+  WirdPlan _withNewTheme() => unlockedTheme.index > themeTier
+      ? copyWith(themeTier: unlockedTheme.index, widgetTheme: unlockedTheme)
+      : this;
+
+  /// نقطة على الجهاز لمن لم يسجّل دخوله (للأشكال فقط، لا تدخل الترتيب).
+  WirdPlan _withGuestPoint() =>
+      copyWith(monthlyPoints: monthlyPoints + 1, guestPoints: guestPoints + 1)._withNewTheme();
+
+  /// نقاط الشهر كما أكدها السيرفر لحساب مسجّل.
+  WirdPlan withServerPoints(String month, int value) =>
+      points[month] == value ? this : copyWith(points: {...points, month: value})._withNewTheme();
+
+  /// أول فتح في اليوم. نقاط المسجّلين يحسبها السيرفر.
+  WirdPlan openedOn(DateTime now, {bool guest = true}) {
     final p = _forMonth(now), today = dayKey(now);
-    if (p.lastDailyOpenDate == today) return p;
-    return p._withPoint().copyWith(lastDailyOpenDate: today);
+    if (!guest || p.lastDailyOpenDate == today) return p;
+    return p._withGuestPoint().copyWith(lastDailyOpenDate: today);
   }
 
   /// إضافة ورد تم تسميعه (بدون تحريك علامة الحفظ).
-  WirdPlan withRecited(List<int> ayahs, DateTime now) {
+  WirdPlan withRecited(List<int> ayahs, DateTime now, {bool guest = true, bool surahFinished = false}) {
     final p = _forMonth(now), today = dayKey(now);
     final merged = {...p.memorizedGlobalAyahs, ...ayahs}.toList()..sort();
-    return p._withPoint().copyWith(
+    final added = merged.length - p.memorizedGlobalAyahs.length;
+    // أسبوع الويب يبدأ السبت
+    final dayIndex = (now.weekday + 1) % 7;
+    final week = dayKey(DateTime(now.year, now.month, now.day - dayIndex));
+    final raw = p.sharedStats['weekWirds'];
+    final days = p.sharedStats['weekKey'] == week && raw is List && raw.length == 7
+        ? [for (final v in raw) (v as num).toInt()]
+        : List.filled(7, 0);
+    days[dayIndex]++;
+    int stat(String k) => (p.sharedStats[k] as num?)?.toInt() ?? 0;
+    return (guest ? p._withGuestPoint() : p).copyWith(
       memorizedGlobalAyahs: merged,
-      totalCompletedAyahs: merged.length,
-      monthAyahs: p.monthAyahs + merged.length - p.memorizedGlobalAyahs.length,
+      totalCompletedAyahs: p.totalCompletedAyahs + added,
+      monthAyahs: p.monthAyahs + added,
       streakDays: p.lastWirdDate == today
           ? p.streakDays
           : p.lastWirdDate == _dayBefore(now)
               ? p.streakDays + 1
               : 1,
       lastWirdDate: today,
+      sharedStats: {
+        'linesCompleted': stat('linesCompleted') + 4,
+        'surahsCompleted': stat('surahsCompleted') + (surahFinished ? 1 : 0),
+        'weekKey': week,
+        'weekWirds': days,
+      },
     );
   }
 
@@ -181,7 +237,11 @@ class WirdPlan {
         'monthAyahs': monthAyahs,
         'streakDays': streakDays,
         'lastWirdDate': lastWirdDate,
-        'totalPoints': totalPoints,
+        'points': points,
+        'guestPoints': guestPoints,
+        'bonusTier': bonusTier,
+        'themeTier': themeTier,
+        'sharedStats': sharedStats,
         'widgetTheme': widgetTheme.name,
       };
 
@@ -196,6 +256,9 @@ class WirdPlan {
       (e) => e.name == audioName,
       orElse: () => AudioMode.repeatWird,
     );
+    // نسخ أقدم: كل النقاط كانت على الجهاز (totalPoints ثم قبلها monthlyPoints)
+    final guestPoints = ((map['guestPoints'] ?? map['totalPoints'] ?? map['monthlyPoints']) as num?)?.toInt() ?? 0;
+    final refCode = map['refCode'] as String? ?? '';
     final rawMem = map['memorizedGlobalAyahs'] as List<dynamic>? ?? const [];
     return WirdPlan(
       mode: mode,
@@ -209,8 +272,8 @@ class WirdPlan {
       memorizedGlobalAyahs: rawMem.map((e) => (e as num).toInt()).toList(),
       audioMode: audioMode,
       cloudSyncEnabled: map['cloudSyncEnabled'] as bool? ?? true,
-      username: (map['username'] as String?) ?? 'حافظ للقرآن',
-      refCode: (map['refCode'] as String?) ?? 'SANAD',
+      username: (map['username'] as String?) ?? defaultUsername,
+      refCode: refCode.startsWith('SANAD-') ? refCode : newRefCode(), // كان نفس الكود لكل الناس
       monthlyPoints: (map['monthlyPoints'] as num?)?.toInt() ?? 0,
       verifiedReferrals: (map['verifiedReferrals'] as num?)?.toInt() ?? 0,
       lastDailyOpenDate: (map['lastDailyOpenDate'] as String?) ?? '',
@@ -218,8 +281,11 @@ class WirdPlan {
       monthAyahs: (map['monthAyahs'] as num?)?.toInt() ?? 0,
       streakDays: (map['streakDays'] as num?)?.toInt() ?? 0,
       lastWirdDate: (map['lastWirdDate'] as String?) ?? '',
-      // نسخة أقدم بلا إجمالي: نبدأ من نقاط الشهر
-      totalPoints: ((map['totalPoints'] ?? map['monthlyPoints']) as num?)?.toInt() ?? 0,
+      points: (map['points'] as Map?)?.map((k, v) => MapEntry(k as String, (v as num).toInt())) ?? const {},
+      guestPoints: guestPoints,
+      bonusTier: (map['bonusTier'] as num?)?.toInt() ?? 0,
+      themeTier: (map['themeTier'] as num?)?.toInt() ?? WidgetTheme.forPoints(guestPoints).index,
+      sharedStats: Map<String, dynamic>.from(map['sharedStats'] as Map? ?? const {}),
       widgetTheme: WidgetTheme.values.asNameMap()[map['widgetTheme']] ?? WidgetTheme.classic,
     );
   }

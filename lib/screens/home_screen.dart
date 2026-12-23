@@ -180,7 +180,7 @@ class HomeScreen extends StatelessWidget {
                       Icon(Icons.cloud_done_outlined, size: 17, color: theme.accent),
                       const SizedBox(width: 4),
                       Text(
-                        plan.cloudSyncEnabled && SyncService.instance.cloudUid != null ? 'متزامن' : 'محلي',
+                        plan.cloudSyncEnabled && SyncService.instance.ownerUid.isNotEmpty ? 'متزامن' : 'محلي',
                         style: TextStyle(fontSize: 11, color: theme.accent),
                       ),
                     ],

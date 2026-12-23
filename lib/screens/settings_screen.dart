@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import '../models/wird_plan.dart';
 import '../services/quran_api_service.dart';
+import 'account_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   final WirdPlan plan;
+  final bool signedIn;
   final Future<void> Function(WirdPlan) onSavePlan;
 
   const SettingsScreen({
     super.key,
     required this.plan,
     required this.onSavePlan,
+    this.signedIn = false,
   });
 
   @override
@@ -27,12 +30,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    _readPlan();
+    _loadSurahs();
+  }
+
+  @override
+  void didUpdateWidget(SettingsScreen old) {
+    super.didUpdateWidget(old);
+    // تسجيل الدخول أثناء فتح الشاشة يستبدل الخطة: لا نحفظ فوقها قيماً قديمة.
+    final a = old.plan, b = widget.plan;
+    if (a.mode != b.mode || a.startJuz != b.startJuz || a.startSurah != b.startSurah ||
+        a.audioMode != b.audioMode || a.cloudSyncEnabled != b.cloudSyncEnabled) {
+      _readPlan();
+    }
+  }
+
+  void _readPlan() {
     _mode = widget.plan.mode;
     _startJuz = widget.plan.startJuz;
     _startSurah = widget.plan.startSurah;
     _audioMode = widget.plan.audioMode;
     _cloudSync = widget.plan.cloudSyncEnabled;
-    _loadSurahs();
   }
 
   Future<void> _loadSurahs() async {
@@ -68,6 +86,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        AccountCard(signedIn: widget.signedIn),
         const Text('نقطة بداية الحفظ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A))),
         const SizedBox(height: 8),
         RadioListTile<StartMode>(
@@ -131,7 +150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SwitchListTile(
           value: _cloudSync,
           onChanged: (v) => setState(() => _cloudSync = v),
-          title: const Text('مزامنة سحابية (Cloud Firestore)'),
+          title: const Text('مزامنة التقدم مع حسابك'),
         ),
         const SizedBox(height: 16),
         FilledButton(
