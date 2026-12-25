@@ -40,6 +40,9 @@ jobs:
           for p in [
               '<uses-permission android:name="android.permission.INTERNET" />',
               '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
           ]:
               if p not in txt:
                   txt = txt.replace("<application", p + "\n    <application", 1)
@@ -57,6 +60,17 @@ jobs:
           </receiver>'''
           if "SanadWidgetProvider" not in txt:
               txt = txt.replace("</application>", receiver + "\n    </application>", 1)
+
+          # صوت الودجت يكمل بعد الآية الأولى والتطبيق مغلق
+          service = '''        <service
+              android:name="com.sanad.app.sanad.WidgetAudioService"
+              android:exported="false"
+              android:foregroundServiceType="mediaPlayback" />'''
+          if "WidgetAudioService" not in txt:
+              txt = txt.replace("</application>", service + "\n    </application>", 1)
+
+          # نسخة واحدة فقط من التطبيق، حتى لا يعمل صوتان أو مايكان معاً
+          txt = txt.replace('android:launchMode="singleTop"', 'android:launchMode="singleTask"')
 
           # أندرويد 11+ يخفي خدمة التعرف على الصوت عن التطبيق بدون هذا التصريح
           speech = """        <intent>
@@ -76,6 +90,8 @@ jobs:
       - run: flutter test
       # أجهزة arm فقط (كل الموبايلات الحديثة)، ورقم الإصدار يزيد مع كل بناء حتى يقبل أندرويد التحديث
       - run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }}
+      # ملف Google Play
+      - run: flutter build appbundle --release --build-number ${{ github.run_number }}
       # بدون مفتاح توقيع ثابت، كل بناء يُوقَّع بمفتاح مؤقت مختلف ولا يقبل التثبيت فوق نسخة سابقة.
       - name: Sign with the project key (when configured)
         id: sign
@@ -92,6 +108,12 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sanad.jks"
           SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
           "$SIGNER" sign --ks "$RUNNER_TEMP/sanad.jks" --ks-pass env:KS_PASS sanad.apk
+          # ملف المتجر: Flutter يوقّعه بمفتاح مؤقت، فنزيل توقيعه أولاً لأن Google Play يرفض توقيعين
+          cp build/app/outputs/bundle/release/app-release.aab sanad.aab
+          zip -qd sanad.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF'
+          KS_ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/sanad.jks" -storepass:env KS_PASS 2>/dev/null | awk -F, '/PrivateKeyEntry/{print $1; exit}')
+          jarsigner -keystore "$RUNNER_TEMP/sanad.jks" -storepass:env KS_PASS sanad.aab "$KS_ALIAS" > /dev/null
+          jarsigner -verify sanad.aab | grep 'jar verified'
           rm "$RUNNER_TEMP/sanad.jks"
           # بصمة المفتاح (معلومة عامة) مطلوبة في Firebase لدخول جوجل
           "$SIGNER" verify --print-certs sanad.apk 2>/dev/null | grep -E 'SHA-(1|256) digest' | tee -a "$GITHUB_STEP_SUMMARY"
@@ -106,6 +128,6 @@ jobs:
         if: steps.sign.outputs.name == 'sanad-release-apk' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v1.1.${{ github.run_number }}
-        run: gh release create "$TAG" sanad.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "سند $TAG" --notes "نسخة الأندرويد من تطبيق سند"
+          TAG: v1.2.${{ github.run_number }}
+        run: gh release create "$TAG" sanad.apk sanad.aab --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "سند $TAG" --notes "نسخة الأندرويد من تطبيق سند"
 

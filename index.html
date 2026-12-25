@@ -143,6 +143,7 @@
     .recite-word.hidden-slot { opacity: 0; transform: translateY(5px); color: transparent; user-select: none; pointer-events: none; }
     .recite-word.peek-slot { opacity: 0.45; color: #9C7B37; background-color: rgba(197, 160, 89, 0.16); user-select: none; }
     .recite-word.revealed { opacity: 1; color: #1F2D27; }
+    .recite-word.revealed.unsure { color: #9C7B37; }
     .recite-word.just-revealed { color: #1B5E4A; animation: wordGlow 0.9s ease forwards; }
     @keyframes wordGlow { 0% { opacity: 0; transform: translateY(6px) scale(1.06); background-color: rgba(197, 160, 89, 0.24); } 55% { opacity: 1; transform: translateY(0) scale(1.02); background-color: rgba(27, 94, 74, 0.12); } 100% { opacity: 1; transform: translateY(0) scale(1); background-color: transparent; } }
 
@@ -383,6 +384,7 @@
             </div>
             <span id="micStatus" class="text-xs font-bold text-muted">اضغط على المايك وابدأ التسميع</span>
           </div>
+          <div id="unsureNote" class="hidden text-xs font-semibold text-gold-dark" style="color:#9C7B37">الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك</div>
           <div id="transcriptBox" class="hidden text-xs font-semibold text-emerald-deep bg-emerald-soft px-3.5 py-1.5 rounded-full border border-emerald-deep/15 max-w-full truncate"></div>
         </div>
       </div>
@@ -552,8 +554,19 @@
           <div id="signedInPanel" class="hidden flex flex-wrap items-center justify-between gap-2 bg-emerald-soft border border-emerald-deep/20 rounded-2xl p-3">
             <span id="accountBadge" class="text-xs font-bold text-emerald-deep">متصل</span>
             <button id="signOutBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-gold-muted/40 text-xs font-bold text-ink">تسجيل الخروج</button>
+            <button id="deleteAccountBtn" type="button" class="text-xs font-bold underline" style="color:#B3261E">حذف الحساب وكل بياناته</button>
+          </div>
+          <div id="deletePanel" class="hidden space-y-2.5 rounded-2xl p-3 border" style="border-color:#B3261E">
+            <p class="text-xs font-bold text-ink leading-relaxed">هيتمسح حسابك، وتقدمك في الحفظ، ونقاطك، واسمك من الترتيب. مش هنقدر نرجّعهم بعد كده.</p>
+            <input id="deletePassword" type="password" autocomplete="current-password" placeholder="اكتب كلمة المرور للتأكيد" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2 text-xs font-bold text-ink">
+            <p id="deleteGoogleNote" class="text-xs text-muted">هنطلب منك تختار حساب جوجل تاني للتأكيد إنه إنت.</p>
+            <div class="flex gap-2">
+              <button id="deleteCancelBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-cream text-ink text-xs font-bold">إلغاء</button>
+              <button id="deleteConfirmBtn" type="button" class="flex-1 py-2 px-3 rounded-xl text-white text-xs font-bold" style="background:#B3261E">احذف حسابي نهائياً</button>
+            </div>
           </div>
           <p id="authStatusMsg" class="text-[11px] font-bold text-muted">وضع الزائر — بياناتك محفوظة على الجهاز حالياً</p>
+          <a href="privacy.html" class="inline-block text-xs font-bold text-emerald-deep underline">سياسة الخصوصية</a>
         </div>
       </div>
 
@@ -725,7 +738,7 @@
       currentChunks: [FALLBACK_CHUNK], surahList: [],
       revealedCount: 0, peekIndex: null, hintsLeft: 3,
       isListening: false, isPlayingAudio: false, demoTimer: null, peekTimer: null,
-      audioObj: null, audioCursor: 0, recognition: null, quoteIdx: 0
+      audioCursor: 0, recognition: null, quoteIdx: 0
     };
 
     // تقدم كل حساب محفوظ في مفتاح مستقل، والزائر في مفتاح خاص به، حتى لا يختلط حسابان على نفس الجهاز.
@@ -1104,6 +1117,8 @@
       const total = getChunkWords(chunk).length;
       const rev = Math.min(state.revealedCount, total);
       const pct = total ? Math.round((rev / total) * 100) : 0;
+      for (const w of hearing.unsure) if (w >= rev) hearing.unsure.delete(w);
+      document.getElementById('unsureNote').classList.toggle('hidden', !hearing.unsure.size);
 
       document.getElementById('reciteTitle').textContent = `${cleanDisplayText(chunk.surahTitle)} · ورد ${toAr(state.chunkIdx + 1)}/${toAr(chunk.totalChunks)}`;
       document.getElementById('surahBanner').textContent = cleanDisplayText(chunk.surahTitle);
@@ -1121,7 +1136,7 @@
           if (tok.ayah) { const b = document.createElement('span'); b.className = 'ayah-badge'; b.textContent = tok.ayah; row.appendChild(b); }
           else {
             const idx = cursor++; const sp = document.createElement('span'); sp.textContent = tok.text;
-            sp.className = idx < rev ? (idx === animateIdx ? 'recite-word revealed just-revealed' : 'recite-word revealed') : (state.peekIndex === idx ? 'recite-word peek-slot' : 'recite-word hidden-slot');
+            sp.className = idx < rev ? `recite-word revealed${hearing.unsure.has(idx) ? ' unsure' : idx === animateIdx ? ' just-revealed' : ''}` : (state.peekIndex === idx ? 'recite-word peek-slot' : 'recite-word hidden-slot');
             row.appendChild(sp);
           }
         });
@@ -1367,25 +1382,28 @@
       revealNextWord(); state.demoTimer = setInterval(() => { if (!revealNextWord()) stopDemo(); }, 650);
     }
 
+    // عنصر صوت واحد فقط، فلا يمكن أن يعمل تشغيلان معاً
+    const player = new Audio();
+    let playRun = 0;
+    player.onended = () => { if (state.isPlayingAudio) { state.audioCursor++; playNextAyahAudio(); } };
+    player.onerror = () => { if (state.isPlayingAudio) { stopAudio(); showToast('تعذّر تشغيل الصوت حالياً'); } };
     function stopAudio() {
-      state.isPlayingAudio = false;
-      if (state.audioObj) { try { state.audioObj.pause(); } catch (e) {} state.audioObj = null; }
+      state.isPlayingAudio = false; playRun++;
+      try { player.pause(); } catch (e) {}
       document.getElementById('audioPlayIcon').classList.remove('hidden');
       document.getElementById('audioStopIcon').classList.add('hidden');
       document.getElementById('playAudioLabel').textContent = 'تشغيل الصوت';
     }
     function playNextAyahAudio() {
-      const nums = getCurrentChunk().globalAyahNumbers || [];
-      if (!state.isPlayingAudio || state.audioCursor >= nums.length) { stopAudio(); return; }
-      const audio = new Audio(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${nums[state.audioCursor]}.mp3`);
-      state.audioObj = audio;
-      audio.onended = () => { state.audioCursor++; playNextAyahAudio(); };
-      audio.onerror = () => { stopAudio(); showToast('تعذّر تحميل الصوت حالياً'); };
-      audio.play().catch(() => { stopAudio(); showToast('تعذّر تشغيل الصوت'); });
+      if (!state.isPlayingAudio || state.audioCursor >= state.audioQueue.length) { stopAudio(); return; }
+      const run = ++playRun;
+      player.src = `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${state.audioQueue[state.audioCursor]}.mp3`;
+      Promise.resolve(player.play()).catch(() => { if (run === playRun) { stopAudio(); showToast('تعذّر تشغيل الصوت حالياً'); } });
     }
     function toggleAudio() {
       if (state.isPlayingAudio) { stopAudio(); return; }
       stopDemo(); stopListening(); state.isPlayingAudio = true; state.audioCursor = 0;
+      state.audioQueue = [...(getCurrentChunk().globalAyahNumbers || [])];
       document.getElementById('audioPlayIcon').classList.add('hidden');
       document.getElementById('audioStopIcon').classList.remove('hidden');
       document.getElementById('playAudioLabel').textContent = 'إيقاف الصوت';
@@ -1394,8 +1412,11 @@
 
     function stopListening() {
       state.isListening = false;
-      if (state.recognition) { try { state.recognition.stop(); } catch (e) {} state.recognition = null; }
+      clearTimeout(mic.reopen); clearInterval(mic.watchdog);
+      closeRecognition();
       document.getElementById('micContainer').classList.remove('mic-listening');
+      document.getElementById('transcriptBox').classList.add('hidden');
+      document.getElementById('micStatus').textContent = 'اضغط على المايك وابدأ التسميع';
       if (!state.demoTimer) { document.getElementById('waveBars').classList.remove('listening-active'); document.getElementById('waveBars').classList.add('opacity-30'); }
     }
     // مطابقة ما سمعه المايك (إملاء عادي) مع كلمات المصحف (رسم عثماني): «الكافرون» ← ٱلْكَٰفِرُونَ ، «يا أيها» ← يَٰٓأَيُّهَا
@@ -1440,55 +1461,141 @@
       if (spelled && (word.includes('\u0653') || bare === 'طه')) p = `(?:${p}|${spelled})`;
       const special = SPECIAL_SPELLING[bare];
       if (special) p = `(?:${p}|${special})`;
-      return { pattern: p, regex: new RegExp(`^(?:${p})$`), forms: [full, bare] };
+      return { pattern: p, regex: new RegExp(`^(?:${p})$`), forms: [full, bare], length: bare.length };
     }
+    const soundOf = s => s.replace(/[ءؤئ]/g, '').replace(/[ثص]/g, 'س').replace(/[ذظض]/g, 'ز').replace(/ط/g, 'ت');
     function withinOneEdit(a, b) {
       if (Math.abs(a.length - b.length) > 1) return false;
       let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
       let x = a.length, y = b.length; while (x > i && y > i && a[x - 1] === b[y - 1]) { x--; y--; }
       return x - i <= 1 && y - i <= 1;
     }
-    function advanceRecitation(words, spoken, from) {
-      let cur = from, i = 0;
-      while (i < spoken.length && cur < words.length) {
-        const w = words[cur]; let used = 0, gained = 1, joined = '';
-        for (let n = 1; n <= 5 && i + n <= spoken.length; n++) {
-          joined += spoken[i + n - 1];
-          if (w.regex.test(joined)) { used = n; break; }
-        }
-        if (!used && words[cur + 1] && new RegExp(`^(?:${w.pattern})(?:${words[cur + 1].pattern})$`).test(spoken[i])) { used = 1; gained = 2; }
-        if (!used && spoken[i].length >= 5 && w.forms.some(f => f.length >= 5 && withinOneEdit(spoken[i], f))) used = 1;
-        if (used) { i += used; cur += gained; } else i++;
+    // [كلمات مسموعة، كلمات مصحف، غير مؤكدة؟] أو null
+    function matchWord(words, spoken, i, cur) {
+      const w = words[cur]; let joined = '';
+      for (let n = 1; n <= 5 && i + n <= spoken.length; n++) {
+        joined += spoken[i + n - 1];
+        if (w.regex.test(joined)) return [n, 1, false];
       }
-      return cur;
+      if (words[cur + 1] && new RegExp(`^(?:${w.pattern})(?:${words[cur + 1].pattern})$`).test(spoken[i])) return [1, 2, false];
+      const t = spoken[i];
+      const close = (t.length >= 5 && w.forms.some(f => f.length >= 5 && withinOneEdit(t, f))) ||
+        (t.length >= 3 && w.forms.some(f => soundOf(f) === soundOf(t)));
+      return close ? [1, 1, true] : null;
     }
-    // البسملة قبل السورة ليست من كلمات الورد: نتجاهلها سواء قالها المستخدم أو لا.
-    function skipBasmalah(tokens, chunk) {
-      if (!chunk.showBasmalah || tokens[0] !== 'بسم') return tokens;
-      const b = [/^بسم$/, /^الله$/, /^الرحما?ن$/, /^الرحيم$/];
-      let n = 0; while (n < 4 && n < tokens.length && b[n].test(tokens[n])) n++;
-      return tokens.slice(n);
+    // هل count كلمات متتالية بعد الموضع سُمعت صحيحة؟
+    function follows(words, spoken, i, cur, count) {
+      for (let k = 0; k < count; k++) {
+        if (cur >= words.length) return k > 0 && words[cur - 1].length >= 4;
+        if (i >= spoken.length) return false;
+        const step = matchWord(words, spoken, i, cur);
+        if (!step || step[2]) return false;
+        i += step[0]; cur += step[1];
+      }
+      return true;
+    }
+    // المايك أخطأ في كلمة واحدة أو أسقطها وما بعدها صحيح: نكمل بدل أن يتوقف التسميع كله عندها.
+    function recoverWord(words, spoken, i, cur, gap) {
+      for (let n = 1; n <= 2; n++) if (follows(words, spoken, i + n, cur + 1, 2)) return [n, 1];
+      if (words[cur].length <= 3 && follows(words, spoken, i, cur + 1, 2)) return [0, 1];
+      for (let n = 2; n <= 3; n++) if (follows(words, spoken, i + n, cur + 2, 3)) return [n, 2]; // كلمتان: نطلب دليلاً أقوى
+      if (gap) for (let n = 1; n <= 2; n++) if (follows(words, spoken, i, cur + n, 3)) return [0, n];
+      return null;
+    }
+    function advanceRecitation(words, spoken, from, resumed = false) {
+      let cur = from, i = 0, used = 0; const unsure = [];
+      while (i < spoken.length && cur < words.length) {
+        const step = matchWord(words, spoken, i, cur);
+        if (step) { if (step[2]) unsure.push(cur); i += step[0]; cur += step[1]; used = i; continue; }
+        const skip = recoverWord(words, spoken, i, cur, resumed && cur === from && i <= 1);
+        if (!skip) { i++; continue; }
+        for (let k = 0; k < skip[1]; k++) unsure.push(cur + k);
+        i += skip[0]; cur += skip[1];
+      }
+      return { words: cur, used, unsure };
+    }
+    // الاستعاذة والبسملة قبل السورة ليست من كلمات الورد: نتجاهلها سواء قالها المستخدم أو لا.
+    function prefaceLength(tokens, basmalah) {
+      let n = tokens[0] === 'اعوذ' ? tokens.slice(0, 6).indexOf('الرجيم') + 1 : 0;
+      if (!basmalah) return n;
+      for (const r of [/^بسم$/, /^الله$/, /^الرحما?ن$/, /^الرحيم$/]) { if (n < tokens.length && r.test(tokens[n])) n++; else break; }
+      return n;
     }
     // المايك يعيد إرسال نفس النص مع كل تحديث: نحسب من نقطة بداية ثابتة حتى لا تُحتسب الكلمة مرتين.
-    const hearing = { baseWord: 0, baseToken: 0, tokens: 0 };
-    function matchTranscript(text) {
-      const target = getChunkWords(getCurrentChunk()).map(compileWord);
-      const spoken = skipBasmalah(normalizeSpoken(text).split(/\s+/).filter(Boolean), getCurrentChunk());
-      hearing.tokens = spoken.length;
-      const cur = advanceRecitation(target, spoken.slice(hearing.baseToken), hearing.baseWord);
-      if (cur > state.revealedCount) {
-        state.revealedCount = cur; renderAll(cur - 1);
-        if (cur >= target.length) { stopListening(); showToast('ما شاء الله! أتممت تسميع الورد بالكامل'); }
-      }
+    const hearing = { baseWord: 0, baseToken: 0, tokens: 0, resumed: false, unsure: new Set() };
+    function matchTranscript(texts) {
+      const chunk = getCurrentChunk(), target = getChunkWords(chunk).map(compileWord);
+      let best = null, pending = '';
+      texts.forEach((text, n) => {
+        const raw = text.split(/\s+/).filter(w => normalizeSpoken(w)), spoken = raw.map(normalizeSpoken);
+        const preface = prefaceLength(spoken, chunk.showBasmalah), skip = preface + hearing.baseToken;
+        if (n === 0) hearing.tokens = spoken.length - preface;
+        const heard = advanceRecitation(target, spoken.slice(skip), hearing.baseWord, hearing.resumed && !hearing.baseToken);
+        if (best && heard.words <= best.words) return;
+        best = heard; pending = raw.slice(skip + heard.used).slice(-10).join(' ');
+      });
+      // ما نزل مكانه في الآيات يختفي من هنا، ويظهر الكلام الجديد فقط
+      document.getElementById('transcriptBox').textContent = pending ? `سمعتُ: ${pending}` : 'سامعك… كمّل';
+      hearing.resumed = true;
+      if (!best || best.words < state.revealedCount) return;
+      const grew = best.words > state.revealedCount;
+      for (const w of hearing.unsure) if (w >= hearing.baseWord) hearing.unsure.delete(w);
+      best.unsure.forEach(w => hearing.unsure.add(w));
+      if (!grew) return;
+      state.revealedCount = best.words; renderAll(best.words - 1);
+      if (best.words >= target.length) { stopListening(); showToast('ما شاء الله! أتممت تسميع الورد بالكامل'); }
     }
-    function fullTranscript(results) {
-      const parts = [];
-      for (const r of results) {
-        const t = r[0].transcript.trim();
+    function fullTranscript(results, alternative = 0) {
+      const parts = [], all = [...results];
+      all.forEach((r, i) => {
+        const t = ((i === all.length - 1 && r[alternative]) || r[0]).transcript.trim();
         // كروم أندرويد يرسل كل نتيجة متضمنة ما قبلها
         if (parts.length && t.startsWith(parts[parts.length - 1])) parts[parts.length - 1] = t; else parts.push(t);
-      }
+      });
       return parts.join(' ');
+    }
+    // المتصفح يقفل المايك بعد كل جملة أو سكوت، وأحياناً بدون إشعار: نفتحه تلقائياً حتى يوقفه المستخدم.
+    const mic = { reopen: 0, watchdog: 0, lastEvent: 0, openedAt: 0, failures: 0 };
+    function closeRecognition() {
+      const rec = state.recognition; state.recognition = null;
+      if (rec) try { rec.abort ? rec.abort() : rec.stop(); } catch (e) {}
+    }
+    function reopenMic(delay) {
+      clearTimeout(mic.reopen);
+      if (state.isListening) mic.reopen = setTimeout(openRecognition, delay);
+    }
+    function openRecognition() {
+      clearTimeout(mic.reopen);
+      if (!state.isListening) return;
+      closeRecognition();
+      hearing.baseWord = state.revealedCount; hearing.baseToken = 0; hearing.tokens = 0;
+      mic.lastEvent = mic.openedAt = Date.now();
+      let failed = '';
+      const rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+      const current = () => state.recognition === rec && state.isListening;
+      rec.lang = 'ar-EG'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+      rec.onstart = () => { if (current()) mic.lastEvent = Date.now(); };
+      rec.onresult = e => {
+        if (!current()) return;
+        mic.lastEvent = Date.now(); mic.failures = 0;
+        const last = e.results[e.results.length - 1];
+        matchTranscript([0, 1, 2].filter(n => last[n]).map(n => fullTranscript(e.results, n)));
+      };
+      rec.onerror = e => {
+        if (!current()) return;
+        if (e.error === 'not-allowed') { stopListening(); showToast('اسمح للموقع باستخدام المايك من إعدادات المتصفح'); }
+        else if (e.error === 'service-not-allowed') { stopListening(); state.speechBlocked = true; showToast('التعرف الصوتي غير متاح هنا — اضغط المايك لكشف كلمة كلمة'); }
+        else if (e.error !== 'no-speech') failed = e.error;
+      };
+      rec.onend = () => {
+        if (!current()) return;
+        // جلسة عاشت فترة ثم انتهت ليست عطلاً متكرراً
+        if (Date.now() - mic.openedAt > 3000) mic.failures = 0; else mic.failures++;
+        if (mic.failures >= 8) { stopListening(); showToast(failed === 'network' ? 'التسميع محتاج إنترنت. اتأكد من الاتصال وجرّب تاني' : 'المايك وقف. اضغط عليه وجرّب تاني'); return; }
+        reopenMic(failed ? 400 * mic.failures + 100 : 100);
+      };
+      state.recognition = rec;
+      try { rec.start(); } catch (e) { mic.failures++; if (mic.failures >= 8) stopListening(); else reopenMic(400); }
     }
     function toggleListening() {
       if (state.isListening) { stopListening(); return; }
@@ -1498,20 +1605,17 @@
         if (revealNextWord()) document.getElementById('micStatus').textContent = 'متصفحك لا يدعم التعرف الصوتي — سمّع بنفسك واضغط لكشف كل كلمة';
         return;
       }
+      if (state.revealedCount >= getChunkWords(getCurrentChunk()).length) return;
       stopDemo(); stopAudio();
-      hearing.baseWord = state.revealedCount; hearing.baseToken = 0; hearing.tokens = 0;
-      try {
-        const rec = new SR(); rec.lang = 'ar-EG'; rec.continuous = true; rec.interimResults = true;
-        rec.onstart = () => { state.isListening = true; document.getElementById('micContainer').classList.add('mic-listening'); document.getElementById('waveBars').classList.add('listening-active'); document.getElementById('waveBars').classList.remove('opacity-30'); document.getElementById('micStatus').textContent = 'جاري الاستماع...'; };
-        rec.onresult = e => { const t = fullTranscript(e.results); const b = document.getElementById('transcriptBox'); b.textContent = `سمعتُ: ${t.trim()}`; b.classList.remove('hidden'); matchTranscript(t); };
-        rec.onerror = e => {
-          stopListening();
-          if (e.error === 'not-allowed') showToast('اسمح للموقع باستخدام المايك من إعدادات المتصفح');
-          else if (e.error === 'service-not-allowed') { state.speechBlocked = true; showToast('التعرف الصوتي غير متاح هنا — اضغط المايك لكشف كلمة كلمة'); }
-        }; rec.onend = () => { if (state.isListening) stopListening(); };
-        state.recognition = rec; rec.start();
-      } catch (e) { stopListening(); }
+      state.isListening = true; hearing.resumed = false; mic.failures = 0;
+      document.getElementById('micContainer').classList.add('mic-listening');
+      document.getElementById('waveBars').classList.add('listening-active'); document.getElementById('waveBars').classList.remove('opacity-30');
+      document.getElementById('micStatus').textContent = 'جاري الاستماع...';
+      const box = document.getElementById('transcriptBox'); box.textContent = 'سامعك… كمّل'; box.classList.remove('hidden');
+      openRecognition();
+      mic.watchdog = setInterval(() => { if (Date.now() - mic.lastEvent > 15000) openRecognition(); }, 3000);
     }
+    document.addEventListener('visibilitychange', () => { if (document.hidden && state.isListening) stopListening(); });
 
     // Event wiring
     document.getElementById('tabHomeBtn').addEventListener('click', () => switchTab('home'));
@@ -1623,9 +1727,10 @@
       };
     }
 
+    let deletingAccount = false;
     async function pushToFirestore() {
       const user = fbAuth && fbAuth.currentUser;
-      if (!fbDb || !user || syncUid !== user.uid || ownerUid !== user.uid) return;
+      if (!fbDb || !user || deletingAccount || syncUid !== user.uid || ownerUid !== user.uid) return;
       const rev = saveRev;
       try {
         await fbDb.collection('users').doc(user.uid).set(progressDoc(user), { merge: true });
@@ -1695,6 +1800,7 @@
 
     // أول دخول لحساب جديد: ننشئ ملفه ومعه إثبات الدعوة في نفس العملية.
     async function createCloudProfile(user) {
+      await user.reload(); // حساب حُذف من جهاز آخر: يفشل هنا بدل أن نعيد إنشاء ملفه
       const userRef = fbDb.collection('users').doc(user.uid);
       let code = null; try { code = localStorage.getItem('sanad_pending_ref'); } catch (e) {}
       if (code && /^SANAD-[A-Z0-9]{4,12}$/.test(code)) {
@@ -1760,6 +1866,7 @@
       const outP = document.getElementById('signedOutPanel');
       const inP = document.getElementById('signedInPanel');
       const msg = document.getElementById('authStatusMsg');
+      document.getElementById('deletePanel').classList.add('hidden');
       if (user) {
         state.account.signedIn = true;
         state.account.email = user.email || user.displayName || 'مستخدم Google';
@@ -1828,6 +1935,52 @@
     document.getElementById('signOutBtn').addEventListener('click', async () => {
       if (fbAuth) await fbAuth.signOut();
       showToast('تم تسجيل الخروج');
+    });
+
+    // ===== حذف الحساب (نفس deleteAccount في lib/services/cloud_service.dart) =====
+    const usesPassword = user => user.providerData.some(p => p.providerId === 'password');
+    async function deleteCloudData(uid) {
+      const codes = await fbDb.collection('ref_codes').where('uid', '==', uid).get({ source: 'server' });
+      const batch = fbDb.batch();
+      batch.delete(fbDb.collection('users').doc(uid));
+      codes.docs.forEach(d => batch.delete(d.ref));
+      for (let m = new Date(Date.UTC(2026, 0, 1)); m <= new Date(); m.setUTCMonth(m.getUTCMonth() + 1)) {
+        for (const board of [BOARD, 'leaderboards']) batch.delete(fbDb.collection(board).doc(m.toISOString().slice(0, 7)).collection('users').doc(uid));
+      }
+      await batch.commit();
+    }
+    document.getElementById('deleteAccountBtn').addEventListener('click', () => {
+      const byPassword = usesPassword(fbAuth.currentUser);
+      document.getElementById('deletePassword').value = '';
+      document.getElementById('deletePassword').classList.toggle('hidden', !byPassword);
+      document.getElementById('deleteGoogleNote').classList.toggle('hidden', byPassword);
+      document.getElementById('deletePanel').classList.remove('hidden');
+    });
+    document.getElementById('deleteCancelBtn').addEventListener('click', () => document.getElementById('deletePanel').classList.add('hidden'));
+    document.getElementById('deleteConfirmBtn').addEventListener('click', async () => {
+      const user = fbAuth.currentUser, btn = document.getElementById('deleteConfirmBtn');
+      const { uid, email } = user, pass = document.getElementById('deletePassword').value;
+      if (usesPassword(user) && !pass) { showToast('اكتب كلمة المرور عشان نتأكد إنه إنت'); return; }
+      btn.disabled = true;
+      try {
+        // تأكيد الهوية أولاً: لو فشل، لا يُحذف أي شيء
+        if (usesPassword(user)) await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(email, pass));
+        else await user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+        deletingAccount = true;
+        await deleteCloudData(uid);
+        await user.delete();
+        try {
+          localStorage.removeItem(storageKey(uid));
+          const legacy = readRecord(LEGACY_KEY);
+          if (legacy && legacy.account.email === email) localStorage.removeItem(LEGACY_KEY);
+        } catch (e) {}
+        showToast('تم حذف حسابك وبياناته');
+      } catch (e) {
+        console.warn('sanad: account deletion failed', e.code || e);
+        showToast(/wrong-password|invalid-credential|invalid-login/.test(e.code) ? 'كلمة المرور غير صحيحة'
+          : e.code === 'auth/user-mismatch' ? 'اختار نفس حساب جوجل اللي داخل بيه' : 'الحذف ما اكتملش، جرّب تاني');
+      }
+      deletingAccount = false; btn.disabled = false;
     });
 
     // Theme picker

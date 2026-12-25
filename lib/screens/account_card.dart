@@ -1,7 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/cloud_service.dart';
+import '../services/sync_service.dart';
 
 /// بطاقة الحساب في الإعدادات: نفس حساب نسخة الويب.
 class AccountCard extends StatefulWidget {
@@ -61,6 +63,60 @@ class _AccountCardState extends State<AccountCard> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _deleteAccount() async {
+    final cloud = CloudService.instance, uid = cloud.user!.uid;
+    final messenger = ScaffoldMessenger.of(context);
+    var password = '';
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف الحساب نهائياً؟'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('هيتمسح حسابك، وتقدمك في الحفظ، ونقاطك، واسمك من الترتيب. مش هنقدر نرجّعهم بعد كده.'),
+            const SizedBox(height: 10),
+            if (cloud.usesPassword)
+              TextField(
+                obscureText: true,
+                textDirection: TextDirection.ltr,
+                onChanged: (v) => password = v,
+                decoration: const InputDecoration(labelText: 'اكتب كلمة المرور للتأكيد'),
+              )
+            else
+              const Text('هنطلب منك تختار حساب جوجل تاني للتأكيد إنه إنت.'),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB3261E)),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('احذف حسابي'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    if (cloud.usesPassword && password.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('اكتب كلمة المرور عشان نتأكد إنه إنت')));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await cloud.deleteAccount(password: password);
+      await SyncService.instance.forget(uid);
+      messenger.showSnackBar(const SnackBar(content: Text('تم حذف حسابك وبياناته')));
+    } catch (e) {
+      debugPrint('sanad: account deletion failed: $e');
+      messenger.showSnackBar(SnackBar(
+        content: Text(e is FirebaseAuthException && e.code == 'user-mismatch'
+            ? 'اختار نفس حساب جوجل اللي داخل بيه.'
+            : 'الحذف ما اكتملش. ${_message(e)}'),
+      ));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   Future<void> _withEmail(Future<void> Function(String, String) action) async {
     final email = _email.text.trim(), password = _password.text;
     if (email.isEmpty || password.isEmpty) {
@@ -94,6 +150,11 @@ class _AccountCardState extends State<AccountCard> {
                 style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             OutlinedButton(onPressed: _busy ? null : () => _run(cloud.signOut), child: const Text('تسجيل الخروج')),
+            TextButton(
+              onPressed: _busy ? null : _deleteAccount,
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFFB3261E)),
+              child: const Text('حذف الحساب وكل بياناته'),
+            ),
           ] else ...[
             const Text('سجّل دخولك بنفس حساب الموقع عشان تقدمك ونقاطك يفضلوا معاك، وتدخل الترتيب.',
                 style: TextStyle(fontSize: 12.5, color: Color(0xFF5F7069))),
@@ -132,6 +193,10 @@ class _AccountCardState extends State<AccountCard> {
               ),
             ),
           ],
+          TextButton(
+            onPressed: () => launchUrl(Uri.parse('https://pensellai.github.io/sanad/privacy.html'), mode: LaunchMode.externalApplication),
+            child: const Text('سياسة الخصوصية', style: TextStyle(fontSize: 12)),
+          ),
           if (_busy) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
         ],
       ),

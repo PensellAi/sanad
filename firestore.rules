@@ -20,16 +20,18 @@ service cloud.firestore {
         && next().email == request.auth.token.get('email', '');
     }
 
-    // كود الدعوة -> صاحبه. لا يُعدّل ولا يمكن سرد كل الأكواد
+    // كود الدعوة -> صاحبه. لا يُعدّل، ولا يسرد أو يحذف المستخدم إلا أكواده
     match /ref_codes/{code} {
       allow get: if signedIn();
+      allow list, delete: if signedIn() && prev().uid == request.auth.uid;
       allow create: if signedIn()
         && code.matches('^SANAD-[A-Z0-9]{4,12}$')
         && next().keys().hasOnly(['uid'])
         && next().uid == request.auth.uid;
     }
 
-    // إثبات دعوة: ينشئه المستخدم الجديد مرة واحدة مع أول إنشاء لملفه، ويصرفه صاحب الدعوة مرة واحدة
+    // إثبات دعوة: ينشئه المستخدم الجديد مرة واحدة مع أول إنشاء لملفه، ويصرفه صاحب الدعوة مرة واحدة.
+    // لا يُحذف مع الحساب (أرقام عشوائية بدون بيانات شخصية)، وإلا أمكن تكرار نفس الدعوة.
     match /referral_claims/{newUid} {
       allow read: if signedIn() && prev().inviterUid == request.auth.uid;
       allow create: if isMe(newUid)
@@ -93,7 +95,12 @@ service cloud.firestore {
       allow create: if isMe(uid) && month == currentMonth() && validName() && firstOpen();
       allow update: if isMe(uid) && month == currentMonth() && validName()
         && (rename() || dailyOpen() || wird() || referral());
+      allow delete: if isMe(uid);
     }
-    // أي مسار آخر (ومنه leaderboards القديم) مرفوض تلقائياً
+    // الترتيب القديم: مغلق، ويُسمح فقط بحذف السجل مع حذف الحساب
+    match /leaderboards/{month}/users/{uid} {
+      allow delete: if isMe(uid);
+    }
+    // أي مسار آخر مرفوض تلقائياً
   }
 }

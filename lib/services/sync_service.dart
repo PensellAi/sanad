@@ -51,6 +51,13 @@ class SyncService {
 
   Future<void> savePlan(WirdPlan plan) => _prefs.setString(_keyFor(ownerUid), jsonEncode(plan.toMap()));
 
+  /// بعد حذف الحساب: لا يبقى منه شيء على الجهاز.
+  Future<void> forget(String uid) async {
+    for (final key in [_keyFor(uid), 'sanad_dirty:$uid', 'sanad_provisional:$uid']) {
+      await _prefs.remove(key);
+    }
+  }
+
   Future<void> clearGuest() => _prefs.remove(_planKey);
 
   /// تغييرات لم يؤكد السيرفر استلامها بعد.

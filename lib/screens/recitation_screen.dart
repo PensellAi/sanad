@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 import '../models/wird_plan.dart';
 import '../services/audio_service.dart';
+import '../services/recitation_listener.dart';
 import '../services/recitation_matcher.dart';
 
 class RecitationScreen extends StatefulWidget {
@@ -18,15 +18,23 @@ class RecitationScreen extends StatefulWidget {
   State<RecitationScreen> createState() => _RecitationScreenState();
 }
 
-class _RecitationScreenState extends State<RecitationScreen> {
-  final SpeechToText _speech = SpeechToText();
+class _RecitationScreenState extends State<RecitationScreen> with WidgetsBindingObserver {
+  late final RecitationListener _mic = RecitationListener(
+    onSession: _onSession,
+    onHeard: _onHeard,
+    onStopped: (message) {
+      if (!mounted) return;
+      setState(() => _listening = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    },
+  );
 
   int _revealedCount = 0;
   int _hintsLeft = 3;
   int? _peekIndex;
   bool _listening = false;
-  bool _userWantsListening = false;
-  String _lastHeard = '';
+  String _pendingWords = ''; // ما سُمع ولم ينزل مكانه بعد
+  Set<int> _unsure = {};
 
   // المايك يعيد إرسال النص كاملاً مع كل تحديث، فنحسب دائماً من نقطة بداية ثابتة
   // حتى لا تُحتسب الكلمة نفسها أكثر من مرة.
@@ -34,6 +42,18 @@ class _RecitationScreenState extends State<RecitationScreen> {
   int _baseWord = 0;
   int _baseToken = 0;
   int _heardTokens = 0;
+  bool _resumed = false; // جلسة مايك تالية في نفس التسميع
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _stopListening();
+  }
 
   @override
   void didUpdateWidget(covariant RecitationScreen oldWidget) {
@@ -45,87 +65,69 @@ class _RecitationScreenState extends State<RecitationScreen> {
         _revealedCount = 0;
         _hintsLeft = 3;
         _peekIndex = null;
-        _lastHeard = '';
+        _pendingWords = '';
+        _unsure = {};
       });
     }
   }
 
-  Future<void> _startSession() async {
-    final total = widget.wird.allWords.length;
-    if (_revealedCount >= total) return;
+  void _onSession() {
     _baseWord = _revealedCount;
     _baseToken = 0;
     _heardTokens = 0;
+    if (mounted) setState(() => _pendingWords = '');
+  }
 
-    await _speech.listen(
-      localeId: 'ar-EG',
-      partialResults: true,
-      cancelOnError: false,
-      listenFor: const Duration(seconds: 55),
-      pauseFor: const Duration(seconds: 6),
-      onResult: (result) {
-        if (!mounted) return;
-        final text = result.recognizedWords;
-        setState(() => _lastHeard = text);
-        var spoken = RecitationMatcher.tokenize(text);
-        if (widget.wird.showBasmalah) spoken = RecitationMatcher.skipBasmalah(spoken);
-        _heardTokens = spoken.length;
-        final cur = _matcher.advance(spoken.skip(_baseToken).toList(), _baseWord);
-        if (cur > _revealedCount) {
-          setState(() {
-            _revealedCount = cur;
-            _peekIndex = null;
-          });
-          if (_revealedCount >= total) {
-            _stopListening();
-          }
-        }
-      },
-    );
+  void _onHeard(List<String> alternates) {
+    if (!mounted) return;
+    Heard? best;
+    var pending = '';
+    for (final text in alternates.take(5)) {
+      final raw = RecitationMatcher.rawWords(text);
+      final tokens = RecitationMatcher.tokenize(text);
+      final skip = RecitationMatcher.prefaceLength(tokens, basmalah: widget.wird.showBasmalah) + _baseToken;
+      final heard = _matcher.advance(tokens.skip(skip).toList(), _baseWord, resumed: _resumed && _baseToken == 0);
+      if (best == null) _heardTokens = tokens.length - (skip - _baseToken);
+      if (best != null && heard.words <= best.words) continue;
+      best = heard;
+      final rest = raw.skip(skip + heard.used).toList();
+      pending = rest.skip(rest.length > 10 ? rest.length - 10 : 0).join(' ');
+    }
+    if (best == null) return;
+    final total = widget.wird.allWords.length;
+    setState(() {
+      _pendingWords = pending;
+      if (best!.words < _revealedCount) return;
+      if (best.words > _revealedCount) _peekIndex = null;
+      _revealedCount = best.words;
+      _unsure = {..._unsure.where((w) => w < _baseWord), ...best.unsure};
+    });
+    if (_revealedCount >= total) _stopListening();
+    _resumed = true;
   }
 
   Future<void> _toggleListen() async {
-    if (_listening) {
-      await _stopListening();
-      return;
-    }
-    await SanadAudioService.instance.stop();
-    final ok = await _speech.initialize(
-      onStatus: (status) {
-        if (!mounted) return;
-        if ((status == 'done' || status == 'notListening') && _userWantsListening) {
-          Future.delayed(const Duration(milliseconds: 250), () {
-            if (mounted && _userWantsListening) _startSession();
-          });
-        }
-      },
-      onError: (_) {
-        if (mounted && _userWantsListening) {
-          Future.delayed(const Duration(milliseconds: 450), () {
-            if (mounted && _userWantsListening) _startSession();
-          });
-        }
-      },
+    if (_listening) return _stopListening();
+    if (_revealedCount >= widget.wird.allWords.length) return;
+    setState(() => _listening = true);
+    _resumed = false;
+    await SanadAudioService.instance.silenceAll();
+    if (!mounted || !_listening) return;
+    if (await _mic.start() || !mounted) return;
+    setState(() => _listening = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تعذّر تشغيل المايك — تأكد من إعطاء صلاحية المايك للتطبيق')),
     );
-    if (!ok) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذّر تشغيل المايك — تأكد من إعطاء صلاحية المايك للتطبيق')),
-        );
-      }
-      return;
-    }
-    setState(() {
-      _listening = true;
-      _userWantsListening = true;
-    });
-    await _startSession();
   }
 
   Future<void> _stopListening() async {
-    _userWantsListening = false;
-    await _speech.stop();
-    if (mounted) setState(() => _listening = false);
+    if (_listening && mounted) {
+      setState(() {
+        _listening = false;
+        _pendingWords = '';
+      });
+    }
+    await _mic.stop();
   }
 
   void _useHint() {
@@ -137,7 +139,8 @@ class _RecitationScreenState extends State<RecitationScreen> {
         _revealedCount = 0;
         _peekIndex = null;
         _hintsLeft = 3;
-        _lastHeard = '';
+        _pendingWords = '';
+        _unsure = {};
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('استنفدت التلميحات — نعيد الورد من البداية لتثبيت الحفظ')),
@@ -151,6 +154,7 @@ class _RecitationScreenState extends State<RecitationScreen> {
     });
     _baseWord = _revealedCount;
     _baseToken = _heardTokens;
+    setState(() => _pendingWords = '');
     if (_revealedCount >= total) {
       _stopListening();
     }
@@ -158,8 +162,8 @@ class _RecitationScreenState extends State<RecitationScreen> {
 
   @override
   void dispose() {
-    _userWantsListening = false;
-    _speech.stop();
+    WidgetsBinding.instance.removeObserver(this);
+    _mic.stop();
     super.dispose();
   }
 
@@ -232,7 +236,7 @@ class _RecitationScreenState extends State<RecitationScreen> {
                               fontFamily: 'Amiri',
                               fontSize: 22,
                               fontWeight: FontWeight.w700,
-                              color: isPeek ? const Color(0xFF9C7B37) : const Color(0xFF1F2D27),
+                              color: isPeek || _unsure.contains(idx) ? const Color(0xFF9C7B37) : const Color(0xFF1F2D27),
                             ),
                           ),
                         );
@@ -242,7 +246,15 @@ class _RecitationScreenState extends State<RecitationScreen> {
             ],
           ),
         ),
-        if (_lastHeard.isNotEmpty) ...[
+        if (_unsure.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          const Text(
+            'الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF9C7B37), fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ],
+        if (_listening) ...[
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -251,7 +263,7 @@ class _RecitationScreenState extends State<RecitationScreen> {
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
-              'سمعتُ: $_lastHeard',
+              _pendingWords.isEmpty ? 'سامعك… كمّل' : 'سمعتُ: $_pendingWords',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xFF1B5E4A), fontSize: 12, fontWeight: FontWeight.w600),
             ),
@@ -265,9 +277,9 @@ class _RecitationScreenState extends State<RecitationScreen> {
               valueListenable: SanadAudioService.instance.isPlaying,
               builder: (_, playing, __) {
                 return IconButton.filledTonal(
-                  onPressed: () {
-                    _stopListening();
-                    SanadAudioService.instance.togglePlayAyahs(widget.wird.globalAyahNumbers, loop: true);
+                  onPressed: () async {
+                    await _stopListening();
+                    await SanadAudioService.instance.togglePlayAyahs(widget.wird.globalAyahNumbers, loop: true);
                   },
                   icon: Icon(playing ? Icons.stop : Icons.play_arrow),
                   tooltip: 'تشغيل الورد',

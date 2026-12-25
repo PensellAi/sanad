@@ -1,0 +1,159 @@
+import 'dart:async';
+import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+/// يبقي المايك شغالاً طول التسميع.
+///
+/// التعرف الصوتي في أندرويد جلسات قصيرة: كل جلسة تنتهي بعد جملة أو سكوت أو خطأ، وأحياناً بدون
+/// أي إشعار. هنا كل نهاية تفتح جلسة جديدة، وجلسة واحدة فقط تعمل في أي وقت.
+class RecitationListener {
+  RecitationListener({
+    required this.onSession,
+    required this.onHeard,
+    required this.onStopped,
+    SpeechToText? speech,
+  }) : _speech = speech ?? SpeechToText();
+
+  /// بدأت جلسة جديدة: النص يبدأ من الصفر.
+  final VoidCallback onSession;
+
+  /// كل الصيغ المحتملة لما قيل في الجلسة الحالية، الأرجح أولاً.
+  final ValueChanged<List<String>> onHeard;
+
+  /// توقف نهائي لسبب لا يصلحه إعادة المحاولة.
+  final ValueChanged<String> onStopped;
+
+  static const _silence = Duration(seconds: 8);
+  static const _stuckAfter = Duration(seconds: 12);
+  static const _maxFailures = 8;
+
+  final SpeechToText _speech;
+  bool _want = false;
+  bool _opening = false;
+  int _session = 0;
+  int _failures = 0;
+  DateTime _openedAt = DateTime(2000);
+  DateTime _lastEvent = DateTime(2000);
+  Timer? _reopen;
+  Timer? _watchdog;
+
+  bool get isActive => _want;
+
+  /// يرجع false لو المايك غير متاح أو بدون صلاحية.
+  Future<bool> start() async {
+    if (_want) return true;
+    _want = true;
+    final ok = await _speech.initialize();
+    if (!ok) _want = false;
+    if (!_want) return ok;
+    // إضافة المايك تتجاهل المستمعين في كل initialize بعد الأول، فتظل مربوطة بشاشة مغلقة.
+    _speech.statusListener = _onStatus;
+    _speech.errorListener = (e) => _onError(e.errorMsg);
+    _failures = 0;
+    _watchdog?.cancel();
+    _watchdog = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!_opening && _reopen?.isActive != true && clock.now().difference(_lastEvent) > _stuckAfter) _open();
+    });
+    await _open();
+    return true;
+  }
+
+  Future<void> stop() async {
+    _want = false;
+    _session++;
+    _reopen?.cancel();
+    _watchdog?.cancel();
+    try {
+      await _speech.cancel();
+    } catch (_) {}
+  }
+
+  void _schedule(Duration delay) {
+    if (!_want) return;
+    _reopen?.cancel();
+    _reopen = Timer(delay, _open);
+  }
+
+  Future<void> _open() async {
+    if (!_want || _opening) return;
+    _opening = true;
+    _reopen?.cancel();
+    final session = ++_session;
+    try {
+      await _speech.cancel();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      if (!_want || session != _session) return;
+      _openedAt = _lastEvent = clock.now();
+      onSession();
+      await _speech.listen(
+        onResult: (result) => _onResult(session, result),
+        listenOptions: SpeechListenOptions(
+          localeId: 'ar-EG',
+          listenMode: ListenMode.dictation,
+          pauseFor: _silence,
+        ),
+      );
+    } catch (e) {
+      debugPrint('sanad: listen failed: $e');
+      _opening = false;
+      _fail(const Duration(milliseconds: 400));
+    } finally {
+      _opening = false;
+    }
+    // أوقف المستخدم المايك أثناء الفتح
+    if (!_want) {
+      try {
+        await _speech.cancel();
+      } catch (_) {}
+    }
+  }
+
+  void _onResult(int session, SpeechRecognitionResult result) {
+    if (!_want || session != _session) return;
+    _lastEvent = clock.now();
+    _failures = 0;
+    onHeard([for (final a in result.alternates) a.recognizedWords]);
+    // لا ننتظر إشعار الانتهاء: قد يتأخر عدة ثوانٍ يكون المايك فيها مغلقاً
+    if (result.finalResult && _want) _schedule(Duration.zero);
+  }
+
+  void _onStatus(String status) {
+    if (!_want || _opening) return;
+    _lastEvent = clock.now();
+    if (status != SpeechToText.listeningStatus && _reopen?.isActive != true) {
+      _schedule(const Duration(milliseconds: 50));
+    }
+  }
+
+  void _onError(String error) {
+    if (!_want || _opening) return;
+    switch (error) {
+      case 'error_permission':
+        _giveUp('اسمح للتطبيق باستخدام المايك من إعدادات الموبايل');
+      case 'error_language_not_supported' || 'error_language_unavailable':
+        _giveUp('التعرف على اللغة العربية غير متاح على الجهاز. حدّث تطبيق Google وجرّب تاني');
+      case 'error_no_match' || 'error_speech_timeout':
+        _schedule(const Duration(milliseconds: 50)); // سكوت عادي
+      default:
+        _fail(Duration(milliseconds: 400 * (_failures + 1)), network: error.startsWith('error_network'));
+    }
+  }
+
+  void _fail(Duration delay, {bool network = false}) {
+    if (!_want) return;
+    // جلسة عاشت فترة ثم انقطعت ليست عطلاً متكرراً
+    if (clock.now().difference(_openedAt) > const Duration(seconds: 3)) _failures = 0;
+    if (++_failures >= _maxFailures) {
+      _giveUp(network ? 'التسميع محتاج إنترنت. اتأكد من الاتصال وجرّب تاني' : 'المايك مشغول. اقفل أي تطبيق بيستخدمه وجرّب تاني');
+    } else {
+      _schedule(delay);
+    }
+  }
+
+  void _giveUp(String message) {
+    stop();
+    onStopped(message);
+  }
+}

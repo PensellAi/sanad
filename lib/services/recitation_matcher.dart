@@ -16,52 +16,110 @@ class RecitationMatcher {
       .replaceAll('ة', 'ه')
       .trim();
 
-  static List<String> tokenize(String transcript) =>
-      normalize(transcript).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  /// كلمات النص كما كُتبت، بدون الرموز. كل كلمة تقابل [tokenize] بنفس الترتيب.
+  static List<String> rawWords(String transcript) =>
+      transcript.split(RegExp(r'\s+')).where((w) => normalize(w).isNotEmpty).toList();
+
+  static List<String> tokenize(String transcript) => rawWords(transcript).map(normalize).toList();
 
   static final _basmalah = [RegExp(r'^بسم$'), RegExp(r'^الله$'), RegExp(r'^الرحما?ن$'), RegExp(r'^الرحيم$')];
 
-  /// البسملة قبل السورة ليست من كلمات الورد: نتجاهلها سواء قالها المستخدم أو لا.
-  static List<String> skipBasmalah(List<String> tokens) {
+  /// عدد كلمات الاستعاذة والبسملة في أول الكلام: ليست من كلمات الورد، سواء قالها المستخدم أو لا.
+  static int prefaceLength(List<String> tokens, {required bool basmalah}) {
     var n = 0;
-    while (n < 4 && n < tokens.length && _basmalah[n].hasMatch(tokens[n])) {
+    if (tokens.isNotEmpty && tokens.first == 'اعوذ') {
+      n = tokens.take(6).toList().indexOf('الرجيم') + 1;
+    }
+    if (!basmalah) return n;
+    for (var b = 0; b < 4 && n < tokens.length && _basmalah[b].hasMatch(tokens[n]); b++) {
       n++;
     }
-    return tokens.sublist(n);
+    return n;
   }
 
-  /// يبدأ من الكلمة رقم [from] ويرجع عدد الكلمات المكشوفة بعد سماع [spoken].
-  int advance(List<String> spoken, int from) {
-    var cur = from;
-    var i = 0;
+  /// يبدأ من الكلمة رقم [from] ويحسب ما انكشف بعد سماع [spoken].
+  ///
+  /// [resumed]: المايك فتح جلسة جديدة في نص التلاوة، فربما ضاعت كلمة أو اثنتان في الفاصل.
+  Heard advance(List<String> spoken, int from, {bool resumed = false}) {
+    var cur = from, i = 0, used = 0;
+    final unsure = <int>{};
     while (i < spoken.length && cur < _words.length) {
       final step = _match(spoken, i, cur);
-      if (step == null) {
-        i++; // كلمة زائدة أو خاطئة: لا تكشف شيئاً
-      } else {
+      if (step != null) {
+        if (step.$3) unsure.add(cur);
         i += step.$1;
         cur += step.$2;
+        used = i;
+        continue;
       }
+      final skip = _recover(spoken, i, cur, gap: resumed && cur == from && i <= 1);
+      if (skip == null) {
+        i++; // كلمة زائدة أو خاطئة: لا تكشف شيئاً
+        continue;
+      }
+      for (var k = 0; k < skip.$2; k++) {
+        unsure.add(cur + k);
+      }
+      i += skip.$1;
+      cur += skip.$2;
     }
-    return cur;
+    return (words: cur, used: used, unsure: unsure);
   }
 
-  /// يرجع (عدد الكلمات المسموعة، عدد كلمات المصحف) أو null.
-  (int, int)? _match(List<String> spoken, int i, int cur) {
+  /// المايك أخطأ في كلمة واحدة أو أسقطها، وما بعدها صحيح: نكمل بدل أن يتوقف التسميع كله عندها.
+  /// يرجع (كلمات مسموعة نتخطاها، كلمات مصحف نكشفها كغير مؤكدة) أو null.
+  (int, int)? _recover(List<String> spoken, int i, int cur, {required bool gap}) {
+    // سُمعت كلمة أخرى مكانها
+    for (var n = 1; n <= 2; n++) {
+      if (_follows(spoken, i + n, cur + 1, 2)) return (n, 1);
+    }
+    // كلمة قصيرة لم تُسمع: «من» ، «في» ، «ما»
+    if (_words[cur].length <= 3 && _follows(spoken, i, cur + 1, 2)) return (0, 1);
+    // كلمتان متتاليتان: نطلب دليلاً أقوى
+    for (var n = 2; n <= 3; n++) {
+      if (_follows(spoken, i + n, cur + 2, 3)) return (n, 2);
+    }
+    if (gap) {
+      for (var n = 1; n <= 2; n++) {
+        if (_follows(spoken, i, cur + n, 3)) return (0, n);
+      }
+    }
+    return null;
+  }
+
+  /// هل [count] كلمات متتالية بعد الموضع سُمعت صحيحة؟
+  bool _follows(List<String> spoken, int i, int cur, int count) {
+    for (var k = 0; k < count; k++) {
+      // قرب نهاية الورد تكفي كلمة أخيرة طويلة
+      if (cur >= _words.length) return k > 0 && _words[cur - 1].length >= 4;
+      if (i >= spoken.length) return false;
+      final step = _match(spoken, i, cur);
+      if (step == null || step.$3) return false;
+      i += step.$1;
+      cur += step.$2;
+    }
+    return true;
+  }
+
+  /// يرجع (عدد الكلمات المسموعة، عدد كلمات المصحف، غير مؤكدة؟) أو null.
+  (int, int, bool)? _match(List<String> spoken, int i, int cur) {
     // كلمة مصحف واحدة قد تُسمع عدة كلمات: «يا أيها» ← يَٰٓأَيُّهَا ، «ألف لام ميم» ← الٓمٓ
     var joined = '';
     for (var n = 1; n <= 5 && i + n <= spoken.length; n++) {
       joined += spoken[i + n - 1];
-      if (_words[cur].exact(joined)) return (n, 1);
+      if (_words[cur].exact(joined)) return (n, 1, false);
     }
     // والعكس: كلمة مسموعة واحدة تقابل كلمتين في المصحف
     if (cur + 1 < _words.length &&
         RegExp('^(?:${_words[cur].pattern})(?:${_words[cur + 1].pattern})\$').hasMatch(spoken[i])) {
-      return (1, 2);
+      return (1, 2, false);
     }
-    return _words[cur].close(spoken[i]) ? (1, 1) : null;
+    return _words[cur].close(spoken[i]) ? (1, 1, true) : null;
   }
 }
+
+/// [words] كلمات مكشوفة، [used] كلمات مسموعة نزلت مكانها، [unsure] كلمات لم يسمعها المايك بوضوح.
+typedef Heard = ({int words, int used, Set<int> unsure});
 
 class _Word {
   _Word(String quranWord) {
@@ -119,6 +177,7 @@ class _Word {
       if (marks.contains('\u06E8')) p.write('ن?');
     }
     _forms = {full.toString(), bare.toString()};
+    length = bare.length;
     final spelled = _spelledLetters[bare.toString()];
     final base = spelled != null && (quranWord.contains('\u0653') || bare.toString() == 'طه')
         ? '(?:$p|$spelled)'
@@ -131,12 +190,20 @@ class _Word {
   late final String pattern;
   late final RegExp _regex;
   late final Set<String> _forms;
+  late final int length;
 
   bool exact(String spoken) => _regex.hasMatch(spoken);
 
-  /// سماحية لخطأ حرف واحد من المايك، في الكلمات الطويلة فقط.
+  /// سماحية لأخطاء المايك: حروف متقاربة الصوت، أو خطأ حرف واحد في الكلمات الطويلة.
   bool close(String spoken) =>
-      spoken.length >= 5 && _forms.any((f) => f.length >= 5 && _withinOneEdit(spoken, f));
+      (spoken.length >= 5 && _forms.any((f) => f.length >= 5 && _withinOneEdit(spoken, f))) ||
+      (spoken.length >= 3 && _forms.any((f) => _sound(f) == _sound(spoken)));
+
+  static String _sound(String s) => s
+      .replaceAll(RegExp('[ءؤئ]'), '')
+      .replaceAll(RegExp('[ثص]'), 'س')
+      .replaceAll(RegExp('[ذظض]'), 'ز')
+      .replaceAll('ط', 'ت');
 
   static bool _withinOneEdit(String a, String b) {
     if ((a.length - b.length).abs() > 1) return false;

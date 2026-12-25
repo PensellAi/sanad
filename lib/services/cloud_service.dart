@@ -38,14 +38,16 @@ class CloudService {
   Stream<User?> get userChanges => available ? _auth.authStateChanges() : const Stream.empty();
 
   bool _googleReady = false;
-  Future<void> signInWithGoogle() async {
+  Future<OAuthCredential> _googleCredential() async {
     if (!_googleReady) {
       await GoogleSignIn.instance.initialize(serverClientId: SanadFirebase.googleServerClientId);
       _googleReady = true;
     }
     final account = await GoogleSignIn.instance.authenticate();
-    await _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: account.authentication.idToken));
+    return GoogleAuthProvider.credential(idToken: account.authentication.idToken);
   }
+
+  Future<void> signInWithGoogle() async => _auth.signInWithCredential(await _googleCredential());
 
   Future<void> signInWithEmail(String email, String password) =>
       _auth.signInWithEmailAndPassword(email: email, password: password);
@@ -62,6 +64,50 @@ class CloudService {
     }
   }
 
+  /// هل الحساب بإيميل وكلمة مرور (وليس جوجل)؟
+  bool get usesPassword => user?.providerData.any((p) => p.providerId == 'password') ?? false;
+
+  bool _deleting = false;
+
+  /// يحذف الحساب وبياناته نهائياً. تأكيد الهوية أولاً: لو فشل، لا يُحذف أي شيء.
+  Future<void> deleteAccount({String password = ''}) async {
+    final user = this.user!;
+    if (usesPassword) {
+      await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email!, password: password));
+    } else {
+      await user.reauthenticateWithCredential(await _googleCredential());
+    }
+    _deleting = true;
+    try {
+      await deleteData(user.uid);
+      await user.delete();
+    } finally {
+      _deleting = false;
+    }
+    if (_googleReady) {
+      try {
+        await GoogleSignIn.instance.disconnect();
+      } catch (_) {}
+    }
+  }
+
+  @visibleForTesting
+  Future<void> deleteData(String uid) async {
+    final codes = await _db.collection('ref_codes').where('uid', isEqualTo: uid).get(_fromServer);
+    final batch = _db.batch()..delete(_userDoc(uid));
+    for (final code in codes.docs) {
+      batch.delete(code.reference);
+    }
+    final now = DateTime.now().toUtc();
+    for (var m = DateTime.utc(2026); !m.isAfter(now); m = DateTime.utc(m.year, m.month + 1)) {
+      final month = m.toIso8601String().substring(0, 7);
+      for (final board in ['leaderboards_v2', 'leaderboards']) {
+        batch.delete(_db.collection(board).doc(month).collection('users').doc(uid));
+      }
+    }
+    await batch.commit();
+  }
+
   DocumentReference<Map<String, dynamic>> _userDoc(String uid) => _db.collection('users').doc(uid);
   DocumentReference<Map<String, dynamic>> _board(String uid) => LeaderboardService.users().doc(uid);
 
@@ -70,10 +116,14 @@ class CloudService {
   Map<String, dynamic> _progress(WirdPlan plan) =>
       {...planToCloud(plan), 'email': user?.email ?? '', 'updatedAt': FieldValue.serverTimestamp()};
 
-  Future<void> pushProfile(String uid, WirdPlan plan) => _userDoc(uid).set(_progress(plan), SetOptions(merge: true));
+  Future<void> pushProfile(String uid, WirdPlan plan) async {
+    if (_deleting) return;
+    await _userDoc(uid).set(_progress(plan), SetOptions(merge: true));
+  }
 
   /// أول دخول لحساب جديد: الملف ومعه إثبات الدعوة في نفس العملية. يعيد false لو كود الدعوة لم يُقبل.
   Future<bool> createProfile(String uid, WirdPlan plan) async {
+    await user?.reload(); // حساب حُذف من جهاز آخر: يفشل هنا بدل أن نعيد إنشاء ملفه
     final inviteCode = this.inviteCode;
     this.inviteCode = '';
     if (RegExp(r'^SANAD-[A-Z0-9]{4,12}$').hasMatch(inviteCode)) {

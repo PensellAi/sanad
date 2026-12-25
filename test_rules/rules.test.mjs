@@ -1,7 +1,7 @@
 // تشغيل: npm i && npm test   (يحتاج Java 25 أو أحدث)
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment as init, assertFails as no, assertSucceeds as yes } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, updateDoc, writeBatch, serverTimestamp as now, Timestamp, collection, getDocs, query, where } from 'firebase/firestore';
+import { doc, setDoc, getDoc, deleteDoc, updateDoc, writeBatch, serverTimestamp as now, Timestamp, collection, getDocs, query, where } from 'firebase/firestore';
 const env = await init({ projectId: 'demo-sanad', firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8080 } });
 const db = (uid, verified = true) => env.authenticatedContext(uid, { email: uid + '@t.test', email_verified: verified }).firestore();
 const anon = env.unauthenticatedContext().firestore();
@@ -27,4 +27,14 @@ const credit = (d, u, id, p, r) => { const x = writeBatch(d); x.update(doc(d, 'r
 await t('referral pays once', async () => { await setDoc(B(a, 'a'), first); await yes(claim(b, 'b', 'a')); await yes(getDocs(query(collection(a, 'referral_claims'), where('inviterUid', '==', 'a'), where('credited', '==', false)))); await no(updateDoc(doc(a, 'referral_claims/b'), { credited: true })); await no(updateDoc(B(a, 'a'), { monthlyPoints: 11, verifiedReferrals: 1, lastClaim: 'b' })); await yes(credit(a, 'a', 'b', 11, 1)); await no(credit(a, 'a', 'b', 21, 2)); });
 await t('referral abuse', async () => { await no(claim(a, 'a', 'a')); await no(claim(db('c', false), 'c', 'a')); await no(claim(b, 'b', 'a', { credited: true })); await setDoc(doc(b, 'users/b'), prof('b')); await no(claim(b, 'b', 'a')); await setDoc(B(b, 'b'), first); await claim(db('d'), 'd', 'a'); await no(credit(b, 'b', 'd', 11, 1)); });
 await t('two claims cannot share one credit', async () => { await setDoc(B(a, 'a'), first); await claim(b, 'b', 'a'); await claim(db('d'), 'd', 'a'); const x = writeBatch(a); x.update(doc(a, 'referral_claims/b'), { credited: true }); x.update(doc(a, 'referral_claims/d'), { credited: true }); x.update(B(a, 'a'), { monthlyPoints: 21, verifiedReferrals: 2, lastClaim: 'd' }); await no(x.commit()); });
+await t('account deletion: own data only', async () => {
+  await admin(async d => { await setDoc(doc(d, 'leaderboards', month, 'users', 'a'), { username: 'x' }); await setDoc(B(d, 'a', '2020-01'), first); });
+  await setDoc(B(a, 'a'), first); await setDoc(doc(a, 'users/a'), prof('a')); await setDoc(doc(a, 'ref_codes/SANAD-AAAA'), { uid: 'a' }); await setDoc(doc(b, 'ref_codes/SANAD-BBBB'), { uid: 'b' });
+  const old = d => doc(d, 'leaderboards', month, 'users', 'a'), all = d => [B(d, 'a'), B(d, 'a', '2020-01'), old(d), doc(d, 'users/a'), doc(d, 'ref_codes/SANAD-AAAA')];
+  for (const r of [...all(b), ...all(anon)]) await no(deleteDoc(r));
+  await no(getDocs(collection(a, 'ref_codes'))); await no(getDocs(query(collection(b, 'ref_codes'), where('uid', '==', 'a'))));
+  const mine = await yes(getDocs(query(collection(a, 'ref_codes'), where('uid', '==', 'a')))); if (mine.size !== 1) throw Error('codes ' + mine.size);
+  const x = writeBatch(a); all(a).forEach(r => x.delete(r)); x.delete(B(a, 'a', '2026-02')); await yes(x.commit());
+});
+await t('invite proof survives deletion', async () => { await claim(b, 'b', 'a'); await no(deleteDoc(doc(b, 'referral_claims/b'))); await deleteDoc(doc(b, 'users/b')); await no(claim(b, 'b', 'a')); });
 console.log(`rules: ${pass} passed, ${fail} failed`); await env.cleanup(); process.exit(fail ? 1 : 0);
