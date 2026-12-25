@@ -11,11 +11,13 @@ import 'screens/insights_screen.dart';
 import 'screens/leaderboard_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/load_error_view.dart';
+import 'screens/update_banner.dart';
 import 'screens/wird_navigation.dart';
 import 'services/audio_service.dart';
 import 'services/cloud_service.dart';
 import 'services/leaderboard_service.dart';
 import 'services/sync_service.dart';
+import 'services/update_service.dart';
 import 'services/quran_api_service.dart';
 import 'models/widget_theme.dart';
 import 'models/wird_plan.dart';
@@ -130,6 +132,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetUri, onError: (_) {});
     _widgetClicks = HomeWidget.widgetClicked.listen(_onWidgetUri, onError: (_) {});
     _userChanges = _cloud.userChanges.listen(_onUser);
+    UpdateService.instance.check();
   }
 
   @override
@@ -144,6 +147,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     setState(_guestDailyOpen);
+    UpdateService.instance.check();
     // التقدم ممكن يكون اتغير من الموقع. لا نقاطع تسميعاً مفتوحاً.
     final uid = _sync.ownerUid;
     if (uid.isNotEmpty && _tab != 1 && DateTime.now().difference(_lastPull).inMinutes >= 5) _pull(uid, ++_authSeq);
@@ -626,7 +630,10 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
           ],
         ),
       ),
-      body: pages[_tab],
+      body: Column(children: [
+        if (_tab == 0) const UpdateBanner(),
+        Expanded(child: pages[_tab]),
+      ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         backgroundColor: Colors.white,

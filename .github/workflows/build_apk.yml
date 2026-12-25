@@ -43,6 +43,9 @@ jobs:
               '<uses-permission android:name="android.permission.WAKE_LOCK" />',
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
               '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
+              '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
           ]:
               if p not in txt:
                   txt = txt.replace("<application", p + "\n    <application", 1)
@@ -69,6 +72,23 @@ jobs:
           if "WidgetAudioService" not in txt:
               txt = txt.replace("</application>", service + "\n    </application>", 1)
 
+          # التحديث من داخل التطبيق
+          update = '''        <service
+              android:name="com.sanad.app.sanad.UpdateCheckJob"
+              android:exported="false"
+              android:permission="android.permission.BIND_JOB_SERVICE" />
+          <provider
+              android:name="com.sanad.app.sanad.UpdateFileProvider"
+              android:authorities="${applicationId}.updates"
+              android:exported="false"
+              android:grantUriPermissions="true">
+              <meta-data
+                  android:name="android.support.FILE_PROVIDER_PATHS"
+                  android:resource="@xml/update_paths" />
+          </provider>'''
+          if "UpdateCheckJob" not in txt:
+              txt = txt.replace("</application>", update + "\n    </application>", 1)
+
           # نسخة واحدة فقط من التطبيق، حتى لا يعمل صوتان أو مايكان معاً
           txt = txt.replace('android:launchMode="singleTop"', 'android:launchMode="singleTask"')
 
@@ -90,7 +110,8 @@ jobs:
       - run: flutter test
       # أجهزة arm فقط (كل الموبايلات الحديثة)، ورقم الإصدار يزيد مع كل بناء حتى يقبل أندرويد التحديث
       - run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }}
-      # ملف Google Play
+      # ملف Google Play: المتجر يحدّث نسخته بنفسه، ولا يقبل إذن تثبيت التطبيقات
+      - run: sed -i '/REQUEST_INSTALL_PACKAGES/d' android/app/src/main/AndroidManifest.xml
       - run: flutter build appbundle --release --build-number ${{ github.run_number }}
       # بدون مفتاح توقيع ثابت، كل بناء يُوقَّع بمفتاح مؤقت مختلف ولا يقبل التثبيت فوق نسخة سابقة.
       - name: Sign with the project key (when configured)

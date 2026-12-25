@@ -17,6 +17,7 @@ import 'package:sanad/screens/recitation_screen.dart';
 import 'package:sanad/screens/settings_screen.dart';
 import 'package:sanad/services/audio_service.dart';
 import 'package:sanad/services/sync_service.dart';
+import 'package:sanad/services/update_service.dart';
 import 'package:just_audio/just_audio.dart';
 
 // سور وهمية: كل سورة 6 آيات × 10 كلمات = 3 أوراد
@@ -247,6 +248,35 @@ void main() {
     _openFromWidget('sanad://recite?ayah=8101');
     await _settle(t);
     expect(t.widget<RecitationScreen>(find.byType(RecitationScreen)).wird.surahNumber, 81);
+  });
+
+  testWidgets('شريط التحديث: ضغطة واحدة تنزّل وتعرض النسبة', (t) async {
+    const channel = MethodChannel('sanad/update');
+    final messenger = t.binding.defaultBinaryMessenger;
+    final download = Completer<void>();
+    var installs = 0;
+    messenger.setMockMethodCallHandler(channel, (c) async {
+      if (c.method == 'install') installs++;
+      return c.method == 'install' ? download.future : null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await _boot(t, surah80, [80]);
+    expect(find.textContaining('تحديث جديد'), findsNothing);
+    UpdateService.instance.available.value = true;
+    addTearDown(() => UpdateService.instance.available.value = false);
+    await t.pump();
+    await t.tap(find.text('هناك تحديث جديد — اضغط هنا'));
+    await t.pump();
+    await messenger.handlePlatformMessage(channel.name, const StandardMethodCodec().encodeMethodCall(const MethodCall('progress', 42)), (_) {});
+    await t.pump();
+    await t.tap(find.textContaining('42٪'), warnIfMissed: false);
+    expect(installs, 1);
+    download.complete();
+    await _settle(t);
+    expect(find.text('هناك تحديث جديد — اضغط هنا'), findsOneWidget); // لو رجع بدون تثبيت
+    await t.tap(find.text('التسميع'));
+    await t.pump();
+    expect(find.textContaining('تحديث جديد'), findsNothing);
   });
 
   test('المحفوظ يُقسم لنطاقات متتالية داخل كل سورة', () {

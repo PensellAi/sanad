@@ -243,6 +243,7 @@
 
     <!-- ==================== VIEW 1: DAILY WIRD & WIDGET ==================== -->
     <main id="homeView" class="space-y-4">
+      <button id="updateBanner" type="button" class="hidden w-full rounded-2xl bg-emerald-deep text-white px-4 py-3 text-sm font-extrabold shadow-sm">هناك تحديث جديد — اضغط هنا</button>
       <!-- Daily Motivational Quote Banner -->
       <div class="bg-gradient-to-l from-emerald-soft via-white to-gold-light rounded-2xl border border-gold-muted/30 px-4 py-3 flex items-center gap-3">
         <div class="w-8 h-8 rounded-full bg-gold-muted/20 text-gold-dark flex items-center justify-center shrink-0 font-bold text-sm">✦</div>
@@ -2245,6 +2246,34 @@
     renderAll();
     loadSurahList().then(fillRangeNumbers);
     loadCurrentSource();
+
+    // ===== تحديث جديد =====
+    const APP_BUILD = 'dev'; // يستبدله النشر برقم النسخة (deploy_pwa.yml)
+    const updateBanner = document.getElementById('updateBanner');
+    let updateCheckedAt = 0;
+    async function checkForUpdate() {
+      if (APP_BUILD === 'dev' || document.hidden || Date.now() - updateCheckedAt < 5 * 60000) return;
+      updateCheckedAt = Date.now();
+      try {
+        const { build } = await (await fetch('./version.json', { cache: 'no-store' })).json();
+        updateBanner.classList.toggle('hidden', !build || build === APP_BUILD);
+      } catch (e) {}
+    }
+    updateBanner.addEventListener('click', async () => {
+      updateBanner.disabled = true; updateBanner.textContent = 'جاري التحديث…';
+      try { // نتخطى النسخة المحفوظة في المتصفح
+        const res = await fetch(location.pathname, { cache: 'reload' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        await res.text();
+        location.reload();
+      } catch (e) {
+        updateBanner.disabled = false; updateBanner.textContent = 'هناك تحديث جديد — اضغط هنا';
+        showToast('تعذّر التحديث. اتأكد من الإنترنت وجرّب تاني');
+      }
+    });
+    document.addEventListener('visibilitychange', checkForUpdate);
+    setInterval(checkForUpdate, 30 * 60000);
+    checkForUpdate();
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });

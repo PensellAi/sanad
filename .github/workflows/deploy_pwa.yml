@@ -27,6 +27,13 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      # الموقع يقارن رقمه بـ version.json ليعرف أن هناك تحديثاً
+      - name: Stamp the version
+        run: |
+          sed -i "s/const APP_BUILD = 'dev'/const APP_BUILD = '$GITHUB_SHA'/" index.html
+          grep -q "APP_BUILD = '$GITHUB_SHA'" index.html
+          echo "{\"build\":\"$GITHUB_SHA\"}" > version.json
+
       - name: Upload web_pwa artifact
         uses: actions/upload-pages-artifact@v3
         with:
