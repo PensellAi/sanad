@@ -689,7 +689,7 @@
 
   </div>
 
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-ink text-white text-xs font-bold shadow-xl whitespace-nowrap"></div>
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-3xl bg-ink text-white text-xs font-bold text-center leading-relaxed shadow-xl w-max max-w-[92vw]"></div>
 
   <script>
     const FALLBACK_CHUNK = {
@@ -907,7 +907,7 @@
       const el = document.getElementById('toast');
       el.textContent = msg; el.classList.remove('hidden', 'toast-enter'); void el.offsetWidth;
       el.classList.add('toast-enter'); clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), Math.max(2600, msg.length * 70));
     }
 
     function showInAppNotif(title, body) {
@@ -1018,12 +1018,15 @@
       quranFile ||= fetchRetry('./assets/quran/quran-v1.json').then(res => res.json()).then(q => {
         const ayahs = [];
         let juz = 0, page = 0;
-        q.surahs.forEach((surah, i) => surah.ayahs.forEach((text, k) => {
-          const number = ayahs.length + 1;
-          if (q.juz[juz] === number) juz++;
-          if (q.page[page] === number) page++;
-          ayahs.push({ number, numberInSurah: k + 1, text, juz, page, surah: { number: i + 1, name: surah.name } });
-        }));
+        q.surahs.forEach((surah, i) => {
+          const name = surah.name.replace(/\u06E1/g, '\u0652'); // سكون المصحف غير موجودة في خط الواجهة
+          surah.ayahs.forEach((text, k) => {
+            const number = ayahs.length + 1;
+            if (q.juz[juz] === number) juz++;
+            if (q.page[page] === number) page++;
+            ayahs.push({ number, numberInSurah: k + 1, text, juz, page, surah: { number: i + 1, name } });
+          });
+        });
         return ayahs;
       });
       quranFile.catch(() => { quranFile = null; }); // المحاولة التالية تبدأ من جديد
@@ -1604,6 +1607,8 @@
       if (savedAudio.has(first)) savedAudioUrl(first); // جاهز قبل الضغطة: الآيفون لا يسمح بالتشغيل بعد انتظار
       clearTimeout(keepTimer);
       keepTimer = setTimeout(async () => {
+        // زائر يتفرج على الموقع أول مرة: لا نستهلك باقته
+        if (!ownerUid && !state.stats.ayahsMemorized && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) return;
         if (!window.caches || audioDownload || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
         const chunk = state.currentChunks[state.chunkIdx];
         if (!chunk || state.loadFailed) return;

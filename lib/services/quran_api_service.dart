@@ -224,7 +224,7 @@ class QuranApiService {
     final surahs = (await _quran)['surahs'] as List<dynamic>;
     return [
       for (final (i, s) in surahs.indexed)
-        SurahMeta(number: i + 1, name: _clean(s['name'] as String), numberOfAyahs: (s['ayahs'] as List<dynamic>).length),
+        SurahMeta(number: i + 1, name: _clean(_surahName(s)), numberOfAyahs: (s['ayahs'] as List<dynamic>).length),
     ];
   }
 
@@ -233,6 +233,9 @@ class QuranApiService {
   late final Future<Map<String, dynamic>> _quran = rootBundle
       .load('assets/quran/quran-v1.json')
       .then((data) => jsonDecode(utf8.decode(Uint8List.sublistView(data))) as Map<String, dynamic>);
+
+  /// سكون المصحف غير موجودة في خط الواجهة، فتظهر مربعاً في اسم السورة.
+  static String _surahName(dynamic surah) => (surah['name'] as String).replaceAll('\u06E1', '\u0652');
 
   /// كل آيات المصحف بالترتيب، ومع كل آية سورتها وجزؤها وصفحتها.
   late final Future<List<Map<String, dynamic>>> _ayahs = _quran.then((q) {
@@ -246,7 +249,7 @@ class QuranApiService {
         if (page < pageStarts.length && pageStarts[page] == number) page++;
         out.add({
           'number': number, 'numberInSurah': k + 1, 'text': text, 'juz': juz, 'page': page,
-          'surah': {'number': i + 1, 'name': surah['name']},
+          'surah': {'number': i + 1, 'name': _surahName(surah)},
         });
       }
     }
