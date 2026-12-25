@@ -24,6 +24,8 @@ class LeaderboardEntry {
       );
 }
 
+typedef Leaderboard = ({List<LeaderboardEntry> top, LeaderboardEntry? me, int? myRank});
+
 /// نظام النقاط الشهري وترتيب أول 20 مستخدم في Cloud Firestore
 /// القواعد:
 /// - فتح التطبيق يومياً: +1 نقطة (مرة واحدة كل يوم)
@@ -53,7 +55,19 @@ class LeaderboardService {
   static const _fromServer = GetOptions(source: Source.server);
 
   /// أعلى 20 مستخدم خلال الشهر الحالي، ومعهم ترتيب المستخدم نفسه لو كان خارجهم.
-  Future<({List<LeaderboardEntry> top, LeaderboardEntry? me, int? myRank})> load(String uid) async {
+  /// كل فتحة تكلّف ٢٠ قراءة من الباقة: نحتفظ بها ٥ دقائق، إلا لو تغيّر [cacheKey] (نقاط المستخدم أو اسمه).
+  Future<Leaderboard> load(String uid, {required String cacheKey}) async {
+    final key = '$uid|${currentMonthKey()}|$cacheKey';
+    final cached = _cache;
+    if (cached != null && cached.key == key && DateTime.now().difference(cached.at) < const Duration(minutes: 5)) return cached.data;
+    final data = await _load(uid).timeout(const Duration(seconds: 15));
+    _cache = (key: key, at: DateTime.now(), data: data);
+    return data;
+  }
+
+  ({String key, DateTime at, Leaderboard data})? _cache;
+
+  Future<Leaderboard> _load(String uid) async {
     final top = (await users().orderBy('monthlyPoints', descending: true).limit(20).get(_fromServer))
         .docs.map((d) => LeaderboardEntry.fromMap(d.id, d.data())).toList();
     if (top.any((e) => e.uid == uid)) return (top: top, me: null, myRank: null);

@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/wird_plan.dart';
 import '../models/wird_source.dart';
@@ -220,61 +221,59 @@ class QuranApiService {
   }
 
   Future<List<SurahMeta>> fetchAllSurahs() async {
-    final prefs = await SharedPreferences.getInstance();
-    final cached = prefs.getString('sanad_surah_list_v3');
-    if (cached != null) {
-      try {
-        final list = jsonDecode(cached) as List<dynamic>;
-        return list
-            .map((e) => SurahMeta(
-                  number: e['number'] as int,
-                  name: _clean(e['name'] as String),
-                  numberOfAyahs: e['numberOfAyahs'] as int,
-                ))
-            .toList();
-      } catch (_) {}
-    }
-
-    try {
-      final res = await http
-          .get(Uri.parse('https://api.alquran.cloud/v1/surah'))
-          .timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        final json = jsonDecode(res.body) as Map<String, dynamic>;
-        final data = (json['data'] as List<dynamic>);
-        await prefs.setString('sanad_surah_list_v3', jsonEncode(data));
-        return data
-            .map((e) => SurahMeta(
-                  number: e['number'] as int,
-                  name: _clean(e['name'] as String),
-                  numberOfAyahs: e['numberOfAyahs'] as int,
-                ))
-            .toList();
-      }
-    } catch (_) {}
-
-    return const [
-      SurahMeta(number: 112, name: 'سورة الإخلاص', numberOfAyahs: 4),
-      SurahMeta(number: 1, name: 'سورة الفاتحة', numberOfAyahs: 7),
-      SurahMeta(number: 2, name: 'سورة البقرة', numberOfAyahs: 286),
-      SurahMeta(number: 67, name: 'سورة الملك', numberOfAyahs: 30),
+    final surahs = (await _quran)['surahs'] as List<dynamic>;
+    return [
+      for (final (i, s) in surahs.indexed)
+        SurahMeta(number: i + 1, name: _clean(_surahName(s)), numberOfAyahs: (s['ayahs'] as List<dynamic>).length),
     ];
   }
 
-  /// بيانات السورة أو الجزء كما في المصدر، من الجهاز لو سبق تحميلها.
-  Future<Map<String, dynamic>> _fetchRaw(String kind, int number) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'sanad_raw_${kind}_v3_$number';
-    String? rawBody = prefs.getString(key);
-    if (rawBody == null) {
-      final res = await http
-          .get(Uri.parse('https://api.alquran.cloud/v1/$kind/$number/quran-uthmani'))
-          .timeout(const Duration(seconds: 12));
-      if (res.statusCode != 200) throw Exception('API Error');
-      rawBody = res.body;
-      await prefs.setString(key, rawBody);
+  // نص المصحف كله داخل التطبيق: لا يعتمد على خدمة خارجية ويعمل بدون إنترنت.
+  // rootBundle.load وليس loadString: الأخيرة تفتح isolate للملفات الكبيرة.
+  late final Future<Map<String, dynamic>> _quran = rootBundle
+      .load('assets/quran/quran-v1.json')
+      .then((data) => jsonDecode(utf8.decode(Uint8List.sublistView(data))) as Map<String, dynamic>);
+
+  /// سكون المصحف غير موجودة في خط الواجهة، فتظهر مربعاً في اسم السورة.
+  static String _surahName(dynamic surah) => (surah['name'] as String).replaceAll('\u06E1', '\u0652');
+
+  /// كل آيات المصحف بالترتيب، ومع كل آية سورتها وجزؤها وصفحتها.
+  late final Future<List<Map<String, dynamic>>> _ayahs = _quran.then((q) {
+    final juzStarts = q['juz'] as List<dynamic>, pageStarts = q['page'] as List<dynamic>;
+    final out = <Map<String, dynamic>>[];
+    var juz = 0, page = 0;
+    for (final (i, surah) in (q['surahs'] as List<dynamic>).indexed) {
+      for (final (k, text) in (surah['ayahs'] as List<dynamic>).indexed) {
+        final number = out.length + 1;
+        if (juz < juzStarts.length && juzStarts[juz] == number) juz++;
+        if (page < pageStarts.length && pageStarts[page] == number) page++;
+        out.add({
+          'number': number, 'numberInSurah': k + 1, 'text': text, 'juz': juz, 'page': page,
+          'surah': {'number': i + 1, 'name': _surahName(surah)},
+        });
+      }
     }
-    return (jsonDecode(rawBody) as Map<String, dynamic>)['data'] as Map<String, dynamic>;
+    return out;
+  });
+
+  /// بيانات سورة ('surah') أو جزء ('juz').
+  Future<Map<String, dynamic>> _fetchRaw(String kind, int number) async {
+    final fake = testSource;
+    if (fake != null) return fake(kind, number);
+    final ayahs = await _ayahs;
+    if (kind == 'juz') return {'number': number, 'ayahs': [for (final a in ayahs) if (a['juz'] == number) a]};
+    final own = [for (final a in ayahs) if (a['surah']['number'] == number) a];
+    return {'number': number, 'name': own.first['surah']['name'], 'ayahs': own};
+  }
+
+  @visibleForTesting
+  static Future<Map<String, dynamic>> Function(String kind, int number)? testSource;
+
+  /// نسخ النص التي كانت تُحفظ على الجهاز مع كل سورة: لم تعد مستخدمة.
+  static Future<void> deleteOldCache(SharedPreferences prefs) async {
+    for (final key in prefs.getKeys().where((k) => k.startsWith('sanad_raw_') || k.startsWith('sanad_surah_list_')).toList()) {
+      await prefs.remove(key);
+    }
   }
 
   List<DailyWird> _surahWirds(Map<String, dynamic> data, List<dynamic> ayahs) =>

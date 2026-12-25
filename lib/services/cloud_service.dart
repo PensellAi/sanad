@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../firebase_options.dart';
 import '../models/cloud_progress.dart';
 import '../models/wird_plan.dart';
+import 'error_reporter.dart';
 import 'leaderboard_service.dart';
 
 /// تسجيل الدخول والمزامنة. كل كتابة هنا مقابلها دالة بنفس المعنى في index.html،
@@ -15,6 +16,9 @@ class CloudService {
   static final CloudService instance = CloudService._();
 
   bool available = false;
+
+  /// مهلة تجميع الكتابات المتتالية في كتابة واحدة.
+  static const pushDelay = Duration(milliseconds: 1500);
 
   /// كود دعوة كتبه المستخدم قبل الدخول، يُستخدم مرة واحدة عند إنشاء الحساب.
   String inviteCode = '';
@@ -30,7 +34,7 @@ class CloudService {
       await Firebase.initializeApp(options: options);
       available = true;
     } catch (e) {
-      debugPrint('sanad: firebase unavailable: $e');
+      reportError('firebase unavailable', e);
     }
   }
 
@@ -138,7 +142,7 @@ class CloudService {
           return true;
         }
       } on FirebaseException catch (e) {
-        debugPrint('sanad: referral not accepted: ${e.code}');
+        reportError('referral not accepted', e);
       }
     }
     await _userDoc(uid).set(_progress(plan));
@@ -167,7 +171,16 @@ class CloudService {
   }
 
   /// نقطة الفتح اليومي. يعيد نقاط الشهر كما هي على السيرفر.
-  Future<int> recordDailyOpen(String uid, String name) => _db.runTransaction((tx) async {
+  Future<int> recordDailyOpen(String uid, String name) async {
+    final key = _openKey(uid), points = await _dailyOpen(uid, name);
+    _openedOn = key;
+    return points;
+  }
+
+  String _openedOn = '';
+  String _openKey(String uid) => '$uid|${DateTime.now().toUtc().toIso8601String().substring(0, 10)}';
+
+  Future<int> _dailyOpen(String uid, String name) => _db.runTransaction((tx) async {
         final ref = _board(uid), d = (await tx.get(ref)).data();
         if (d == null) {
           tx.set(ref, {
@@ -183,7 +196,8 @@ class CloudService {
       });
 
   Future<int> recordWird(String uid, String name) async {
-    await recordDailyOpen(uid, name);
+    // الفتح اليومي مسجّل بالفعل في أغلب الأحوال: لا نقرأه مرة أخرى مع كل ورد
+    if (_openedOn != _openKey(uid)) await recordDailyOpen(uid, name);
     return _db.runTransaction((tx) async {
       final ref = _board(uid), d = (await tx.get(ref)).data()!;
       final points = (d['monthlyPoints'] as num).toInt() + 1;

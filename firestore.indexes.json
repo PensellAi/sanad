@@ -1,0 +1,12 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {"collectionGroup": "users", "fieldPath": "lastOpenAt", "indexes": []},
+    {"collectionGroup": "users", "fieldPath": "lastWirdAt", "indexes": []},
+    {"collectionGroup": "users", "fieldPath": "updatedAt", "indexes": []},
+    {"collectionGroup": "users", "fieldPath": "email", "indexes": []},
+    {"collectionGroup": "users", "fieldPath": "settings", "indexes": []},
+    {"collectionGroup": "users", "fieldPath": "stats", "indexes": []},
+    {"collectionGroup": "referral_claims", "fieldPath": "claimedAt", "indexes": []}
+  ]
+}

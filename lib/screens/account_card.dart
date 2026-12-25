@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/cloud_service.dart';
+import '../services/error_reporter.dart';
 import '../services/sync_service.dart';
 
 /// بطاقة الحساب في الإعدادات: نفس حساب نسخة الويب.
@@ -57,7 +58,7 @@ class _AccountCardState extends State<AccountCard> {
     try {
       await action();
     } catch (e) {
-      debugPrint('sanad: sign-in failed: $e');
+      debugPrint('sanad: sign-in failed: $e'); // كلمة مرور خطأ أو إلغاء: ليس عطلاً
       messenger.showSnackBar(SnackBar(content: Text(_message(e)!)));
     }
     if (mounted) setState(() => _busy = false);
@@ -107,7 +108,7 @@ class _AccountCardState extends State<AccountCard> {
       await SyncService.instance.forget(uid);
       messenger.showSnackBar(const SnackBar(content: Text('تم حذف حسابك وبياناته')));
     } catch (e) {
-      debugPrint('sanad: account deletion failed: $e');
+      reportError('account deletion failed', e);
       messenger.showSnackBar(SnackBar(
         content: Text(e is FirebaseAuthException && e.code == 'user-mismatch'
             ? 'اختار نفس حساب جوجل اللي داخل بيه.'

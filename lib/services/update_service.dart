@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'error_reporter.dart';
 
 /// تحديث نسخة الأندرويد المثبتة من الموقع (المقابل: AppUpdate.kt).
 class UpdateService {
@@ -25,7 +26,7 @@ class UpdateService {
     try {
       available.value = await _channel.invokeMethod<int>('check') != null;
     } catch (e) {
-      debugPrint('sanad: update check failed: $e');
+      reportError('update check failed', e);
     }
   }
 
@@ -36,7 +37,7 @@ class UpdateService {
     try {
       await _channel.invokeMethod<void>('install');
     } catch (e) {
-      debugPrint('sanad: update failed: $e');
+      reportError('update failed', e);
       await launchUrl(_apk, mode: LaunchMode.externalApplication);
     } finally {
       progress.value = null;

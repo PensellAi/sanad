@@ -4,6 +4,8 @@ import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/widget_theme.dart';
 import '../models/wird_plan.dart';
+import 'error_reporter.dart';
+import 'quran_api_service.dart';
 
 class SyncService {
   SyncService._();
@@ -19,11 +21,12 @@ class SyncService {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+    await QuranApiService.deleteOldCache(_prefs);
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       try {
         await HomeWidget.setAppGroupId(_appGroupId);
       } catch (e) {
-        debugPrint('sanad: app group unavailable: $e');
+        reportError('app group unavailable', e);
       }
     }
   }
@@ -53,7 +56,7 @@ class SyncService {
 
   /// بعد حذف الحساب: لا يبقى منه شيء على الجهاز.
   Future<void> forget(String uid) async {
-    for (final key in [_keyFor(uid), 'sanad_dirty:$uid', 'sanad_provisional:$uid']) {
+    for (final key in [_keyFor(uid), 'sanad_dirty:$uid', 'sanad_provisional:$uid', 'sanad_pending_points:$uid', 'sanad_next_point:$uid']) {
       await _prefs.remove(key);
     }
   }
@@ -67,11 +70,23 @@ class SyncService {
     } catch (_) {}
   }
 
+  /// كود الدعوة المسجّل فعلاً على السيرفر: لا نعيد التأكد منه مع كل فتح.
+  String? get registeredRefCode => _prefs.getString('sanad_ref_registered');
+  Future<void> setRegisteredRefCode(String v) => _prefs.setString('sanad_ref_registered', v);
+
   Future<void> clearGuest() => _prefs.remove(_planKey);
 
   /// تغييرات لم يؤكد السيرفر استلامها بعد.
   bool get dirty => _prefs.getBool('sanad_dirty:$ownerUid') ?? false;
   Future<void> setDirty(bool v) => _prefs.setBool('sanad_dirty:$ownerUid', v);
+
+  /// أوراد سُمّعت ولم تُحتسب نقطتها على السيرفر بعد (بدون إنترنت مثلاً). السيرفر يقبل ٢٠ في اليوم.
+  int pendingPoints(String uid) => _prefs.getInt('sanad_pending_points:$uid') ?? 0;
+  Future<void> setPendingPoints(String uid, int n) => _prefs.setInt('sanad_pending_points:$uid', n.clamp(0, 20));
+
+  /// السيرفر يقبل نقطة كل ٣٠ ثانية.
+  DateTime nextPointAt(String uid) => DateTime.fromMillisecondsSinceEpoch(_prefs.getInt('sanad_next_point:$uid') ?? 0);
+  Future<void> setNextPointAt(String uid, DateTime t) => _prefs.setInt('sanad_next_point:$uid', t.millisecondsSinceEpoch);
 
   /// تقدم زائر معروض داخل حساب لم نتأكد بعد من وجود نسخة سحابية له.
   bool get provisional => _prefs.getBool('sanad_provisional:$ownerUid') ?? false;
@@ -82,7 +97,7 @@ class SyncService {
     try {
       await _writeHomeWidget(wird, theme);
     } catch (e) {
-      debugPrint('sanad: home widget update failed: $e');
+      reportError('home widget update failed', e);
     }
   }
 
@@ -96,7 +111,7 @@ class SyncService {
       await HomeWidget.saveWidgetData<int>('wird_today_idx', today);
       await HomeWidget.updateWidget(qualifiedAndroidName: _qualifiedWidgetName, iOSName: _iOSWidgetName);
     } catch (e) {
-      debugPrint('sanad: home widget list failed: $e');
+      reportError('home widget list failed', e);
     }
   }
 

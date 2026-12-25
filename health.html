@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>سند — حالة الخدمة</title>
+  <style>
+    body { font-family: Cairo, Tahoma, Arial, sans-serif; background: #FAF7F0; color: #1F2D27; max-width: 520px; margin: 0 auto; padding: 24px 16px; }
+    h1 { color: #1B5E4A; font-size: 22px; }
+    li { display: flex; justify-content: space-between; gap: 12px; background: #fff; border: 1px solid #C5A05955; border-radius: 14px; padding: 12px 16px; margin-bottom: 8px; font-weight: 700; }
+    ul { list-style: none; padding: 0; }
+    .ok { color: #1B5E4A; } .bad { color: #B3261E; }
+  </style>
+</head>
+<body>
+  <h1>حالة خدمات سند</h1>
+  <p id="summary">جاري الفحص…</p>
+  <ul id="list"></ul>
+  <script type="module">
+    import { run } from './health.mjs';
+    const allOk = await run(r => {
+      const li = document.createElement('li'), state = document.createElement('span');
+      li.textContent = r.name;
+      state.textContent = r.ok ? `شغال (${r.ms}ms)` : `واقف: ${r.error}`;
+      state.className = r.ok ? 'ok' : 'bad';
+      li.appendChild(state);
+      document.getElementById('list').appendChild(li);
+    });
+    const summary = document.getElementById('summary');
+    summary.textContent = allOk ? 'كل الخدمات شغالة.' : 'فيه خدمة واقفة.';
+    summary.className = allOk ? 'ok' : 'bad';
+  </script>
+</body>
+</html>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/wird_plan.dart';
 import '../services/quran_api_service.dart';
 import 'account_card.dart';
+import 'offline_audio_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   final WirdPlan plan;
@@ -87,6 +88,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         AccountCard(signedIn: widget.signedIn),
+        const SizedBox(height: 12),
+        OfflineAudioCard(initialJuz: widget.plan.mode == StartMode.juz ? widget.plan.juzCursor : 30),
         const Text('نقطة بداية الحفظ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A))),
         const SizedBox(height: 8),
         RadioListTile<StartMode>(
