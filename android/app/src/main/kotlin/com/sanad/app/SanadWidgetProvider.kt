@@ -1,8 +1,10 @@
 package com.sanad.app.sanad
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.net.Uri
@@ -28,12 +30,36 @@ class SanadWidgetProvider : HomeWidgetProvider() {
             else -> WidgetLook(R.drawable.sanad_widget_bg, "#1F2D27", "#1B5E4A", false)
         }
 
+        private const val ACTION_PREV = "com.sanad.app.sanad.WIRD_PREV"
+        private const val ACTION_NEXT = "com.sanad.app.sanad.WIRD_NEXT"
+        private const val ACTION_TODAY = "com.sanad.app.sanad.WIRD_TODAY"
+
+        private fun moveIntent(context: Context, action: String) = PendingIntent.getBroadcast(
+            context, 1005,
+            Intent(context, SanadWidgetProvider::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         fun refreshAll(context: Context) {
             val mgr = AppWidgetManager.getInstance(context)
             val ids = mgr.getAppWidgetIds(ComponentName(context, SanadWidgetProvider::class.java))
-            val prefs = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
-            SanadWidgetProvider().onUpdate(context, mgr, ids, prefs)
+            SanadWidgetProvider().onUpdate(context, mgr, ids, WidgetWirds.prefs(context))
         }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val prefs = WidgetWirds.prefs(context)
+        val wirds = WidgetWirds.load(prefs)
+        val target = when (intent.action) {
+            ACTION_PREV -> wirds.index - 1
+            ACTION_NEXT -> wirds.index + 1
+            ACTION_TODAY -> wirds.today
+            else -> return super.onReceive(context, intent)
+        }
+        if (target !in wirds.list.indices) return
+        WidgetWirds.select(prefs, wirds, target)
+        WidgetAudioService.switchTo(wirds.list[target]) // لو الصوت شغال يكمل من الورد الجديد
+        refreshAll(context)
     }
 
     override fun onUpdate(
@@ -42,26 +68,29 @@ class SanadWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences
     ) {
+        val wirds = WidgetWirds.load(widgetData)
+        val wird = wirds.shown
         val reciteIntent = HomeWidgetLaunchIntent.getActivity(
             context,
             MainActivity::class.java,
-            Uri.parse("sanad://recite")
+            Uri.parse(if (wirds.isToday) "sanad://recite" else "sanad://recite?ayah=${wird.firstAyah}")
         )
         val playPendingIntent = WidgetAudioService.togglePendingIntent(context)
 
         val look = lookFor(widgetData.getString("widget_theme", null))
 
         appWidgetIds.forEach { widgetId ->
-            val basmalah = widgetData.getString("wird_basmalah", "") ?: ""
             val views = RemoteViews(context.packageName, R.layout.sanad_widget).apply {
-                setTextViewText(R.id.wird_header, widgetData.getString("wird_header", "سند · ورد اليوم"))
+                setTextViewText(R.id.wird_header, wird.header)
                 setTextViewText(R.id.sync_status, widgetData.getString("sync_status", "محلي"))
-                setTextViewText(R.id.wird_basmalah, basmalah)
-                setViewVisibility(R.id.wird_basmalah, if (basmalah.isNotEmpty()) View.VISIBLE else View.GONE)
-                setTextViewText(
-                    R.id.wird_text,
-                    widgetData.getString("wird_text", "قُلْ هُوَ اللَّهُ أَحَدٌ (١)")
-                )
+                setTextViewText(R.id.wird_basmalah, wird.basmalah)
+                setViewVisibility(R.id.wird_basmalah, if (wird.basmalah.isNotEmpty()) View.VISIBLE else View.GONE)
+                setTextViewText(R.id.wird_text, wird.text)
+                // مكان حالة المزامنة يظهر زر الرجوع لورد اليوم
+                setViewVisibility(R.id.sync_status, if (wirds.isToday) View.VISIBLE else View.GONE)
+                setViewVisibility(R.id.btn_today, if (wirds.isToday) View.GONE else View.VISIBLE)
+                setViewVisibility(R.id.btn_prev, if (wirds.index > 0) View.VISIBLE else View.INVISIBLE)
+                setViewVisibility(R.id.btn_next, if (wirds.index < wirds.list.lastIndex) View.VISIBLE else View.INVISIBLE)
                 setInt(R.id.widget_root, "setBackgroundResource", look.background)
                 setTextColor(R.id.wird_header, look.accentColor)
                 setTextColor(R.id.sync_status, look.accentColor)
@@ -78,6 +107,9 @@ class SanadWidgetProvider : HomeWidgetProvider() {
                 setTextViewText(R.id.btn_play, if (WidgetAudioService.isPlaying) "⏹ إيقاف" else "▶ تشغيل")
                 setOnClickPendingIntent(R.id.btn_memorized, reciteIntent)
                 setOnClickPendingIntent(R.id.btn_play, playPendingIntent)
+                setOnClickPendingIntent(R.id.btn_prev, moveIntent(context, ACTION_PREV))
+                setOnClickPendingIntent(R.id.btn_next, moveIntent(context, ACTION_NEXT))
+                setOnClickPendingIntent(R.id.btn_today, moveIntent(context, ACTION_TODAY))
             }
             appWidgetManager.updateAppWidget(widgetId, views)
         }

@@ -4,18 +4,17 @@ import '../models/widget_theme.dart';
 import '../models/wird_plan.dart';
 import '../services/audio_service.dart';
 import '../services/sync_service.dart';
+import 'wird_navigation.dart';
 
 class HomeScreen extends StatelessWidget {
   final WirdPlan plan;
   final DailyWird wird;
   final bool loading;
-  final bool isBookmarkedWird;
   final bool isMemorizedWird;
-  final bool canGoPrev;
-  final bool canGoNext;
-  final VoidCallback onPrev;
-  final VoidCallback onNext;
-  final VoidCallback onReturnToBookmark;
+  final WirdNavigation nav;
+  final VoidCallback onTogglePlay;
+  final bool repeatOne;
+  final ValueChanged<bool> onRepeatOne;
   final VoidCallback onOpenRecitation;
   final ValueChanged<WidgetTheme> onPickTheme;
 
@@ -25,14 +24,12 @@ class HomeScreen extends StatelessWidget {
     required this.wird,
     required this.onOpenRecitation,
     required this.onPickTheme,
-    required this.onPrev,
-    required this.onNext,
-    required this.onReturnToBookmark,
+    required this.nav,
+    required this.onTogglePlay,
+    required this.repeatOne,
+    required this.onRepeatOne,
     this.loading = false,
-    this.isBookmarkedWird = true,
     this.isMemorizedWird = false,
-    this.canGoPrev = false,
-    this.canGoNext = false,
   });
 
   Future<void> _pinWidget(BuildContext context) async {
@@ -56,27 +53,14 @@ class HomeScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _handleAudioTap() async {
-    final list = plan.audioMode == AudioMode.playMemorized && plan.memorizedGlobalAyahs.isNotEmpty
-        ? plan.memorizedGlobalAyahs
-        : wird.globalAyahNumbers;
-    await SanadAudioService.instance.togglePlayAyahs(list, loop: true);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = plan.widgetTheme;
     final nextTheme = WidgetTheme.values.elementAtOrNull(plan.unlockedTheme.index + 1);
 
-    final statusLabel = isBookmarkedWird
-        ? 'ورد اليوم'
-        : isMemorizedWird
-            ? 'تم حفظه'
-            : 'معاينة';
-
-    final audioLabel = plan.audioMode == AudioMode.playMemorized && plan.memorizedGlobalAyahs.isNotEmpty
-        ? 'تكرار المحفوظ'
-        : 'تشغيل وتكرار';
+    final audioLabel = nav.isToday && plan.audioMode == AudioMode.playMemorized && plan.memorizedGlobalAyahs.isNotEmpty
+        ? 'تشغيل المحفوظ'
+        : 'تشغيل';
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -100,57 +84,7 @@ class HomeScreen extends StatelessWidget {
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1B5E4A)),
           ),
         ),
-        // شريط التنقل (كاروسيل) بين الورد السابق والقادم
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            IconButton.filledTonal(
-              onPressed: canGoPrev ? onPrev : null,
-              icon: const Icon(Icons.chevron_right),
-              tooltip: 'السابق',
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: isBookmarkedWird
-                    ? const Color(0xFFE8F2EE)
-                    : isMemorizedWird
-                        ? const Color(0xFFF7F1E3)
-                        : Colors.white,
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(
-                  color: isBookmarkedWird ? const Color(0xFF1B5E4A) : const Color(0xFFC5A059),
-                  width: 1.1,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isBookmarkedWird
-                        ? Icons.bookmark
-                        : isMemorizedWird
-                            ? Icons.check_circle
-                            : Icons.visibility_outlined,
-                    size: 16,
-                    color: isBookmarkedWird ? const Color(0xFF1B5E4A) : const Color(0xFF9C7B37),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    statusLabel,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1B5E4A)),
-                  ),
-                ],
-              ),
-            ),
-            IconButton.filledTonal(
-              onPressed: canGoNext ? onNext : null,
-              icon: const Icon(Icons.chevron_left),
-              tooltip: 'التالي',
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
+        nav,
         // بطاقة الورد
         Container(
           padding: const EdgeInsets.all(18),
@@ -239,8 +173,8 @@ class HomeScreen extends StatelessWidget {
                           backgroundColor: playing ? const Color(0xFFE8F2EE) : const Color(0xFFF7F1E3),
                           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
                         ),
-                        onPressed: _handleAudioTap,
-                        icon: Icon(playing ? Icons.stop : Icons.repeat),
+                        onPressed: onTogglePlay,
+                        icon: Icon(playing ? Icons.stop : Icons.play_arrow),
                         label: Text(playing ? 'إيقاف' : audioLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
                       );
                     },
@@ -250,19 +184,7 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ),
-        if (!isBookmarkedWird) ...[
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFC5A059),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: onReturnToBookmark,
-            icon: const Icon(Icons.bookmark),
-            label: const Text('العودة إلى ورد اليوم المحفوظ', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-        const SizedBox(height: 10),
+        RepeatOneSwitch(value: repeatOne, onChanged: onRepeatOne),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(

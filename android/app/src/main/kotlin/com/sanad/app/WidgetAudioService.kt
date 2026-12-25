@@ -31,9 +31,16 @@ class WidgetAudioService : Service() {
         private const val CHANNEL = "sanad_audio"
         private const val NOTIFICATION_ID = 41
 
-        @Volatile
-        var isPlaying = false
-            private set
+        private var instance: WidgetAudioService? = null
+
+        /** أول آية في الورد الشغال، أو null لو متوقف. */
+        val playingAyah: String? get() = instance?.wird?.firstAyah
+        val isPlaying get() = playingAyah != null
+
+        /** ينقل الصوت لورد آخر لو كان شغالاً. */
+        fun switchTo(wird: WidgetWird) {
+            if (isPlaying) instance?.playWird(wird)
+        }
 
         /** يشغّل لو متوقف، ويوقف لو شغّال. */
         fun togglePendingIntent(context: Context): PendingIntent {
@@ -54,7 +61,8 @@ class WidgetAudioService : Service() {
     private lateinit var audioManager: AudioManager
     private var focusRequest: AudioFocusRequest? = null
     private var player: MediaPlayer? = null
-    private var playlist: List<String> = emptyList()
+    private var wird: WidgetWird? = null
+    private val playlist get() = wird?.urls ?: emptyList()
     private var index = 0
     private var failures = 0
 
@@ -85,30 +93,47 @@ class WidgetAudioService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val prefs = getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
-        playlist = (prefs.getString("wird_audio_urls", "") ?: "")
-            .split(",").map { it.trim() }.filter { it.startsWith("http") }
-            .ifEmpty { (6222..6225).map { "https://cdn.islamic.network/quran/audio/128/ar.alafasy/$it.mp3" } }
-        index = 0
         failures = 0
         if (!requestFocus()) {
             stopSelf()
             return START_NOT_STICKY
         }
-        isPlaying = true
+        instance = this
+        playWird(WidgetWirds.load(WidgetWirds.prefs(this)).shown)
         SanadWidgetProvider.refreshAll(this)
-        playCurrent()
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        isPlaying = false
+        if (instance === this) instance = null
+        wird = null
         player?.release()
         player = null
         abandonFocus()
         unregisterReceiver(headphonesUnplugged)
         SanadWidgetProvider.refreshAll(this)
         super.onDestroy()
+    }
+
+    private fun playWird(next: WidgetWird) {
+        wird = next
+        index = 0
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification())
+        playCurrent()
+    }
+
+    /** الورد خلص: ندخل على الذي بعده ونعرضه في الودجت، أو نكرره لو المستخدم اختار ذلك من التطبيق. */
+    private fun playNextWird() {
+        val prefs = WidgetWirds.prefs(this)
+        val wirds = WidgetWirds.load(prefs)
+        val target = when {
+            prefs.getBoolean("repeat_one", false) -> wirds.index
+            wirds.index < wirds.list.lastIndex -> wirds.index + 1
+            else -> wirds.today
+        }
+        WidgetWirds.select(prefs, wirds, target)
+        playWird(wirds.list[target])
+        SanadWidgetProvider.refreshAll(this)
     }
 
     private fun playCurrent() {
@@ -137,7 +162,8 @@ class WidgetAudioService : Service() {
     }
 
     private fun playNext() {
-        index = (index + 1) % playlist.size
+        if (index + 1 >= playlist.size) return playNextWird()
+        index++
         playCurrent()
     }
 
@@ -189,8 +215,8 @@ class WidgetAudioService : Service() {
         val open = HomeWidgetLaunchIntent.getActivity(this, MainActivity::class.java, Uri.parse("sanad://home"))
         return builder
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("سند — ورد اليوم")
-            .setContentText("بيشتغل ويتكرر")
+            .setContentTitle("بيشغّل القرآن")
+            .setContentText(wird?.header ?: "")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "إيقاف", stop).build())

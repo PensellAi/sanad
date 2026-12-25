@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' show max;
 import 'package:firebase_auth/firebase_auth.dart' show User;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:home_widget/home_widget.dart';
@@ -10,12 +11,15 @@ import 'screens/insights_screen.dart';
 import 'screens/leaderboard_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/load_error_view.dart';
+import 'screens/wird_navigation.dart';
+import 'services/audio_service.dart';
 import 'services/cloud_service.dart';
 import 'services/leaderboard_service.dart';
 import 'services/sync_service.dart';
 import 'services/quran_api_service.dart';
 import 'models/widget_theme.dart';
 import 'models/wird_plan.dart';
+import 'models/wird_source.dart';
 import 'models/cloud_progress.dart';
 import 'models/quran_meta.dart';
 
@@ -111,7 +115,9 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   int _loadSeq = 0;
   late WirdPlan _plan;
   List<DailyWird> _chunks = const []; // فارغة = لم يُحمَّل الورد بعد أو فشل تحميله
-  int _viewChunkIdx = 0;
+  WirdView? _view; // ورد آخر غير ورد اليوم: سابق، تالٍ، أو اختيار المستخدم
+  bool _moving = false;
+  int _pendingAyah = 0; // ورد طلبه الودجت قبل اكتمال التحميل
   StreamSubscription<Uri?>? _widgetClicks;
 
   @override
@@ -257,7 +263,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     setState(() {});
     _announceNewTheme(previous);
     if (previous.widgetTheme != _plan.widgetTheme && _chunks.isNotEmpty) {
-      unawaited(_sync.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme));
+      unawaited(_pushWidget());
     }
     await _persist();
   }
@@ -305,7 +311,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     _plan = opened;
     _sync.savePlan(_plan);
     _announceNewTheme(previous);
-    if (_chunks.isNotEmpty) _sync.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
+    unawaited(_pushWidget());
   }
 
   void _announceNewTheme(WirdPlan previous) {
@@ -322,21 +328,113 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   Future<void> _onPickTheme(WidgetTheme theme) async {
     setState(() => _plan = _plan.copyWith(widgetTheme: theme));
     await _persist();
-    if (_chunks.isNotEmpty) await _sync.pushWirdToHomeWidget(_bookmarkedWird, theme);
+    await _pushWidget();
   }
 
   void _onWidgetUri(Uri? uri) {
-    if (mounted && uri?.host == 'recite') setState(() => _tab = 1);
+    if (!mounted || uri?.host != 'recite') return;
+    setState(() => _tab = 1);
+    _pendingAyah = int.tryParse(uri!.queryParameters['ayah'] ?? '') ?? 0;
+    if (!_loading && _chunks.isNotEmpty) _openPendingAyah();
   }
 
-  DailyWird get _currentWird {
-    if (_chunks.isEmpty) return WirdRepository.fallbackIkhlas;
-    return _chunks[_viewChunkIdx.clamp(0, _chunks.length - 1)];
+  /// الورد المعروض في الودجت لو كان غير ورد اليوم.
+  Future<void> _openPendingAyah() async {
+    final ayah = _pendingAyah;
+    _pendingAyah = 0;
+    if (ayah == 0) return;
+    for (final view in (await _around(_today)).$1) {
+      if (mounted && view.wird.globalAyahNumbers.first == ayah) return _show(view);
+    }
   }
 
-  DailyWird get _bookmarkedWird {
-    if (_chunks.isEmpty) return WirdRepository.fallbackIkhlas;
-    return _chunks[_plan.chunkIdx.clamp(0, _chunks.length - 1)];
+  WirdView get _today => WirdView(PlanSource(_plan.mode), PlanSource.positionOf(_plan), _chunks,
+      _plan.chunkIdx.clamp(0, _chunks.length - 1));
+  WirdView get _shown => _view ?? _today;
+  void _show(WirdView view) => setState(() => _view = view.samePlace(_today) ? null : view);
+
+  void _toast(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  /// يعرض ما يرجعه [load]، ولو الصوت شغال يكمل من الورد الجديد.
+  Future<bool> _open(Future<WirdView?> Function() load) async {
+    if (_moving || _chunks.isEmpty) return false;
+    setState(() => _moving = true);
+    WirdView? next;
+    try {
+      next = await load();
+    } catch (e) {
+      debugPrint('sanad: wird not loaded: $e');
+      if (mounted) _toast('تعذّر تحميل الورد. اتأكد من الإنترنت وجرّب تاني');
+    }
+    if (!mounted) return false;
+    setState(() => _moving = false);
+    if (next == null) return false;
+    _show(next);
+    if (_audio.isPlaying.value) unawaited(_play());
+    return true;
+  }
+
+  Future<void> _move(int dir) => _open(() => _shown.step(dir));
+  Future<void> _returnToToday() => _open(() async => _today);
+
+  Future<void> _openRange(RangesSource source, {required bool play}) async {
+    if (!play) await _audio.stop();
+    if (await _open(() => WirdView.first(source)) && play && !_audio.isPlaying.value) await _play();
+  }
+
+  // ===== الصوت: يشغّل الورد المعروض، ثم ينتقل للتالي ويعرضه =====
+  final _audio = SanadAudioService.instance;
+
+  Future<void> _play() => _audio.play(_shown.wird.globalAyahNumbers, onEnd: _onWirdPlayed);
+
+  Future<void> _toggleAudio() async {
+    if (_audio.isPlaying.value) return _audio.stop();
+    final memorized = _plan.memorizedGlobalAyahs;
+    if (_view == null && _tab == 0 && _plan.audioMode == AudioMode.playMemorized && memorized.isNotEmpty) {
+      return _openRange(RangesSource.memorized(memorized), play: true);
+    }
+    await _play();
+  }
+
+  Future<void> _onWirdPlayed() async {
+    if (!mounted || (_view == null && _chunks.isEmpty)) return _audio.stop();
+    final run = _audio.run;
+    if (!_sync.repeatOne) {
+      try {
+        final next = await _shown.step(1, wrap: true);
+        if (!mounted || run != _audio.run) return; // المستخدم أوقف أو انتقل أثناء التحميل
+        _show(next!);
+      } catch (_) {
+        if (!mounted || run != _audio.run) return; // بدون إنترنت: نكرر نفس الورد
+      }
+    }
+    await _play();
+  }
+
+  /// الأوراد حول [view] وموضعه بينها، لتنقل الودجت.
+  Future<(List<WirdView>, int)> _around(WirdView view, {int before = 10, int after = 20}) async {
+    Future<List<WirdView>> walk(int dir, int count) async {
+      final out = <WirdView>[];
+      try {
+        for (WirdView? v = await view.step(dir); v != null && out.length < count; v = await v.step(dir)) {
+          out.add(v);
+        }
+      } catch (_) {} // بدون إنترنت: نكتفي بما هو محفوظ على الجهاز
+      return out;
+    }
+
+    final prev = await walk(-1, before), next = await walk(1, after);
+    return ([...prev.reversed, view, ...next], prev.length);
+  }
+
+  Future<void> _pushWidget() async {
+    if (_chunks.isEmpty) return;
+    final today = _today;
+    await _sync.pushWirdToHomeWidget(today.wird, _plan.widgetTheme);
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    final (views, idx) = await _around(today);
+    if (!mounted || _chunks.isEmpty || !today.samePlace(_today)) return;
+    await _sync.pushWirdListToHomeWidget([for (final v in views) v.wird], idx);
   }
 
   Future<List<DailyWird>> _fetchChunks() async {
@@ -368,11 +466,12 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       _loading = false;
       _chunks = chunks;
       if (chunks.isNotEmpty && _plan.chunkIdx >= chunks.length) _plan = _plan.copyWith(chunkIdx: 0);
-      _viewChunkIdx = _plan.chunkIdx;
+      _view = null;
     });
     if (chunks.isEmpty) return;
     await _sync.savePlan(_plan);
-    await _sync.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
+    if (_pendingAyah != 0) unawaited(_openPendingAyah());
+    await _pushWidget();
   }
 
   Future<void> _onPlanChanged(WirdPlan updated) async {
@@ -386,26 +485,35 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     if (_completing || _loading || _chunks.isEmpty) return;
     _completing = true;
     try {
-      final wasBookmark = _viewChunkIdx == _plan.chunkIdx;
+      final view = _view, shown = _shown;
       final previous = _plan;
-      final lastOfSurah =
-          _viewChunkIdx + 1 >= _chunks.length || _chunks[_viewChunkIdx + 1].surahNumber != _currentWird.surahNumber;
-      _plan = _plan.withRecited(_currentWird.globalAyahNumbers, DateTime.now(), guest: _isGuest, surahFinished: lastOfSurah);
+      final lastOfSurah = shown.isPlan &&
+          (shown.idx + 1 >= shown.chunks.length || shown.chunks[shown.idx + 1].surahNumber != shown.wird.surahNumber);
+      _plan = _plan.withRecited(shown.wird.globalAyahNumbers, DateTime.now(), guest: _isGuest, surahFinished: lastOfSurah);
       _announceNewTheme(previous);
       final uid = _syncUid;
       if (uid.isNotEmpty) {
         unawaited(_cloudStep(uid, _authSeq, () => _countPoints(uid, () => _cloud.recordWird(uid, _publicName))));
       }
 
-      // مراجعة ورد قديم أو معاينة ورد قادم لا تحرّك علامة الحفظ.
-      if (!wasBookmark || _plan.chunkIdx + 1 < _chunks.length) {
-        if (wasBookmark) _plan = _plan.copyWith(chunkIdx: _plan.chunkIdx + 1);
+      // مراجعة ورد آخر أو اختيار المستخدم لا يحرّك علامة الحفظ: نكمل بالذي بعده في نفس الصفحة.
+      if (view != null) {
+        await _persist();
+        if (!view.hasNext) {
+          setState(() => _view = null);
+          _toast('ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم');
+        } else {
+          await _move(1);
+        }
+        return;
+      }
+      if (_plan.chunkIdx + 1 < _chunks.length) {
         setState(() {
-          _viewChunkIdx = _plan.chunkIdx;
+          _plan = _plan.copyWith(chunkIdx: _plan.chunkIdx + 1);
           _tab = 0;
         });
         await _persist();
-        await _sync.pushWirdToHomeWidget(_bookmarkedWird, _plan.widgetTheme);
+        await _pushWidget();
         return;
       }
 
@@ -427,26 +535,47 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _setRepeatOne(bool v) async {
+    await _sync.setRepeatOne(v);
+    if (mounted) setState(() {});
+  }
+
+  WirdNavigation get _navigation {
+    final shown = _shown;
+    return WirdNavigation(
+      label: _view == null ? 'ورد اليوم' : shown.isPlan ? 'ورد تاني' : 'اختيارك',
+      place: shown.chunks.length > 1 ? '${shown.idx + 1} / ${shown.chunks.length}' : '',
+      isToday: _view == null,
+      onPrev: shown.hasPrev && !_moving ? () => _move(-1) : null,
+      onNext: shown.hasNext && !_moving ? () => _move(1) : null,
+      onToday: _returnToToday,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final unavailable = LoadErrorView(loading: _loading, onRetry: _loadCurrentSource);
     final pages = [
       _chunks.isEmpty ? unavailable : HomeScreen(
         plan: _plan,
-        wird: _currentWird,
-        loading: _loading,
-        isBookmarkedWird: _viewChunkIdx == _plan.chunkIdx,
-        isMemorizedWird: _currentWird.globalAyahNumbers.every((id) => _plan.memorizedGlobalAyahs.contains(id)),
-        canGoPrev: _viewChunkIdx > 0,
-        canGoNext: _viewChunkIdx + 1 < _chunks.length,
-        onPrev: () => setState(() => _viewChunkIdx = (_viewChunkIdx - 1).clamp(0, _chunks.length - 1)),
-        onNext: () => setState(() => _viewChunkIdx = (_viewChunkIdx + 1).clamp(0, _chunks.length - 1)),
-        onReturnToBookmark: () => setState(() => _viewChunkIdx = _plan.chunkIdx),
+        wird: _shown.wird,
+        loading: _loading || _moving,
+        isMemorizedWird: _shown.wird.globalAyahNumbers.every((id) => _plan.memorizedGlobalAyahs.contains(id)),
+        nav: _navigation,
+        onTogglePlay: _toggleAudio,
+        repeatOne: _sync.repeatOne,
+        onRepeatOne: _setRepeatOne,
         onOpenRecitation: () => setState(() => _tab = 1),
         onPickTheme: _onPickTheme,
       ),
       _chunks.isEmpty ? unavailable : RecitationScreen(
-        wird: _currentWird,
+        wird: _shown.wird,
+        nav: _navigation,
+        loading: _moving,
+        onTogglePlay: _toggleAudio,
+        repeatOne: _sync.repeatOne,
+        onRepeatOne: _setRepeatOne,
+        onOpenRange: _openRange,
         onCompleted: _onRecitationCompleted,
       ),
       LeaderboardScreen(

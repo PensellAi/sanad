@@ -135,8 +135,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         RadioListTile<AudioMode>(
           value: AudioMode.repeatWird,
           groupValue: _audioMode,
-          title: const Text('تكرار ورد اليوم'),
-          subtitle: const Text('مثالي للمواصلات والمشي لتثبيت الآية الحالية'),
+          title: const Text('تشغيل الورد المعروض'),
+          subtitle: const Text('ولما يخلص يدخل على اللي بعده، أو يتكرر لو اخترت «كرّر نفس الورد»'),
           onChanged: (v) => setState(() => _audioMode = v!),
         ),
         RadioListTile<AudioMode>(

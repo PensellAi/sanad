@@ -13,11 +13,14 @@ class SanadAudioService {
   final ValueNotifier<bool> isPlaying = ValueNotifier(false);
   List<int> _currentAyahs = [];
   int _index = 0;
-  bool _loop = true;
+  VoidCallback? _onEnd;
   int _run = 0; // يزيد مع كل تشغيل أو إيقاف، فيتجاهل ما بقي من التشغيل السابق
 
+  @visibleForTesting
+  static AudioPlayer Function() newPlayer = AudioPlayer.new;
+
   AudioPlayer _createPlayer() {
-    final player = AudioPlayer();
+    final player = newPlayer();
     player.processingStateStream.listen((state) {
       if (state == ProcessingState.completed && isPlaying.value) _playNext();
     });
@@ -33,10 +36,10 @@ class SanadAudioService {
   Future<void> _playNext() async {
     if (_index + 1 < _currentAyahs.length) {
       _index++;
-    } else if (_loop) {
-      _index = 0;
+    } else if (_onEnd != null) {
+      return _onEnd!(); // يبقى isPlaying = true حتى يبدأ الورد التالي
     } else {
-      return stop();
+      _index = 0;
     }
     await _playCurrent(_run);
   }
@@ -53,12 +56,15 @@ class SanadAudioService {
     }
   }
 
-  Future<void> togglePlayAyahs(List<int> globalAyahNumbers, {bool loop = true}) async {
-    if (isPlaying.value) return stop();
+  /// رقم التشغيل الحالي: يتغير مع كل تشغيل أو إيقاف.
+  int get run => _run;
+
+  /// يشغّل الآيات بالترتيب، ثم ينادي [onEnd]، أو يكررها لو لم يُحدَّد.
+  Future<void> play(List<int> globalAyahNumbers, {VoidCallback? onEnd}) async {
     if (globalAyahNumbers.isEmpty) return;
     _currentAyahs = List<int>.from(globalAyahNumbers);
     _index = 0;
-    _loop = loop;
+    _onEnd = onEnd;
     _started = false;
     isPlaying.value = true;
     await _playCurrent(++_run);

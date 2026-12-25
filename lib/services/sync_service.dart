@@ -58,6 +58,15 @@ class SyncService {
     }
   }
 
+  /// تكرار نفس الورد بدل الانتقال للتالي (للتطبيق والودجت).
+  bool get repeatOne => _prefs.getBool('sanad_repeat_one') ?? false;
+  Future<void> setRepeatOne(bool v) async {
+    await _prefs.setBool('sanad_repeat_one', v);
+    try {
+      await HomeWidget.saveWidgetData<bool>('repeat_one', v);
+    } catch (_) {}
+  }
+
   Future<void> clearGuest() => _prefs.remove(_planKey);
 
   /// تغييرات لم يؤكد السيرفر استلامها بعد.
@@ -77,6 +86,25 @@ class SyncService {
     }
   }
 
+  /// الأوراد التي يتنقل بينها الودجت بنفسه بدون فتح التطبيق.
+  Future<void> pushWirdListToHomeWidget(List<DailyWird> wirds, int today) async {
+    try {
+      await HomeWidget.saveWidgetData<String>('wird_list', jsonEncode([
+        for (final w in wirds)
+          {'header': _header(w), 'basmalah': _basmalah(w), 'text': _forSystemFont(w.displayText), 'urls': _urls(w)},
+      ]));
+      await HomeWidget.saveWidgetData<int>('wird_today_idx', today);
+      await HomeWidget.updateWidget(qualifiedAndroidName: _qualifiedWidgetName, iOSName: _iOSWidgetName);
+    } catch (e) {
+      debugPrint('sanad: home widget list failed: $e');
+    }
+  }
+
+  static String _header(DailyWird w) => 'سند · ${w.surahTitle}';
+  static String _basmalah(DailyWird w) => w.showBasmalah ? WirdRepository.basmalahText : '';
+  static String _urls(DailyWird w) =>
+      w.globalAyahNumbers.map((id) => 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$id.mp3').join(',');
+
   /// الودجت يستخدم خط النظام، وقد لا يدعم رموز التنوين المتتابع: نكتبها تنويناً عادياً.
   static String _forSystemFont(String s) => s
       .replaceAll('\u08F0', '\u064B')
@@ -85,19 +113,10 @@ class SyncService {
 
   Future<void> _writeHomeWidget(DailyWird wird, WidgetTheme theme) async {
     await HomeWidget.saveWidgetData<String>('widget_theme', theme.name);
-    await HomeWidget.saveWidgetData<String>(
-      'wird_header',
-      'سند · ${wird.surahTitle}',
-    );
-    await HomeWidget.saveWidgetData<String>(
-      'wird_basmalah',
-      wird.showBasmalah ? WirdRepository.basmalahText : '',
-    );
+    await HomeWidget.saveWidgetData<String>('wird_header', _header(wird));
+    await HomeWidget.saveWidgetData<String>('wird_basmalah', _basmalah(wird));
     await HomeWidget.saveWidgetData<String>('wird_text', _forSystemFont(wird.displayText));
-    final urls = wird.globalAyahNumbers
-        .map((id) => 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$id.mp3')
-        .join(',');
-    await HomeWidget.saveWidgetData<String>('wird_audio_urls', urls);
+    await HomeWidget.saveWidgetData<String>('wird_audio_urls', _urls(wird));
     await HomeWidget.saveWidgetData<String>('sync_status', ownerUid.isEmpty ? 'محلي' : 'متزامن');
     await HomeWidget.updateWidget(qualifiedAndroidName: _qualifiedWidgetName, iOSName: _iOSWidgetName);
   }

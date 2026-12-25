@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,11 +10,14 @@ import 'package:sanad/models/cloud_progress.dart';
 import 'package:sanad/models/quran_meta.dart';
 import 'package:sanad/models/widget_theme.dart';
 import 'package:sanad/models/wird_plan.dart';
+import 'package:sanad/models/wird_source.dart';
 import 'package:sanad/screens/home_screen.dart';
 import 'package:sanad/screens/load_error_view.dart';
 import 'package:sanad/screens/recitation_screen.dart';
 import 'package:sanad/screens/settings_screen.dart';
+import 'package:sanad/services/audio_service.dart';
 import 'package:sanad/services/sync_service.dart';
+import 'package:just_audio/just_audio.dart';
 
 // سور وهمية: كل سورة 6 آيات × 10 كلمات = 3 أوراد
 Map<String, Object> _seed(WirdPlan plan, List<int> surahs) => {
@@ -63,6 +67,28 @@ Future<void> _boot(WidgetTester t, WirdPlan plan, List<int> surahs, {bool widget
   await _settle(t);
 }
 
+void _openFromWidget(String uri) => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+    'home_widget/updates', const StandardMethodCodec().encodeSuccessEnvelope(uri), (_) {});
+
+class _FakePlayer extends Fake implements AudioPlayer {
+  final state = StreamController<ProcessingState>.broadcast();
+  final urls = <int>[];
+  @override
+  Stream<ProcessingState> get processingStateStream => state.stream;
+  @override
+  Stream<bool> get playingStream => const Stream.empty();
+  @override
+  Future<Duration?> setUrl(String url, {Map<String, String>? headers, Duration? initialPosition, bool preload = true, dynamic tag}) async {
+    urls.add(int.parse(url.split('/').last.split('.').first));
+    return null;
+  }
+
+  @override
+  Future<void> play() async {}
+  @override
+  Future<void> stop() async {}
+}
+
 HomeScreen _home(WidgetTester t) => t.widget(find.byType(HomeScreen));
 
 Future<void> _recite(WidgetTester t) async {
@@ -109,11 +135,123 @@ void main() {
     await _recite(t);
     expect(_home(t).plan.chunkIdx, 1);
     expect(_home(t).plan.monthlyPoints, 2); // فتح + ورد
-    _home(t).onPrev();
+    _home(t).nav.onPrev!();
+    await _settle(t);
+    expect((_home(t).nav.isToday, _home(t).wird.globalAyahNumbers.first), (false, 8001));
+    await _recite(t); // يبقى في التسميع ويدخل على الورد التالي، وهو ورد اليوم
+    final screen = t.widget<RecitationScreen>(find.byType(RecitationScreen));
+    expect((screen.nav.isToday, screen.wird.globalAyahNumbers.first), (true, 8003));
+    expect(SyncService.instance.loadPlan().chunkIdx, 1);
+  });
+
+  testWidgets('السابق والتالي يعبران بين السور، وزر يرجع لورد اليوم', (t) async {
+    await _boot(t, surah80, [79, 80, 81]);
+    List<int> at() => [_home(t).wird.surahNumber, _home(t).wird.globalAyahNumbers.first];
+    _home(t).nav.onPrev!();
+    await _settle(t);
+    expect(at(), [79, 7905]);
+    for (var i = 0; i < 4; i++) {
+      await t.tap(find.text('التالي'));
+      await _settle(t);
+    }
+    expect(at(), [81, 8101]);
+    await t.tap(find.text('ارجع لورد اليوم'));
+    await _settle(t);
+    expect([at(), _home(t).nav.isToday], [[80, 8001], true]);
+    expect(SyncService.instance.loadPlan().currentSurah, 80);
+    for (var i = 0; i < 4; i++) {
+      _home(t).nav.onPrev!();
+      await _settle(t);
+    }
+    expect([at(), find.textContaining('تعذّر تحميل الورد').evaluate().length], [[79, 7901], 1]); // 78 غير محمّلة
+  });
+
+  testWidgets('السور القصيرة: السابق والتالي شغالين رغم أن كل سورة ورد واحد', (t) async {
+    await _boot(t, const WirdPlan(shortOrderIdx: 1), [112, 113, 114]);
+    expect([_home(t).wird.surahNumber, _home(t).nav.onPrev != null, _home(t).nav.onNext != null], [113, true, true]);
+  });
+
+  testWidgets('تسميع آيات يختارها المستخدم ثم الرجوع لورد اليوم', (t) async {
+    await _boot(t, surah80, [2, 80]);
+    await t.tap(find.text('التسميع'));
     await t.pump();
-    await _recite(t);
-    expect(_home(t).plan.chunkIdx, 1);
-    expect(_home(t).isBookmarkedWird, true);
+    RecitationScreen screen() => t.widget(find.byType(RecitationScreen));
+    screen().onOpenRange(const RangesSource([AyahRange.surah(2, 2, 6)]), play: false);
+    await _settle(t);
+    expect([screen().wird.globalAyahNumbers.first, screen().wird.showBasmalah, screen().nav.label], [202, false, 'اختيارك']);
+    final parts = [...screen().wird.globalAyahNumbers];
+    while (screen().nav.onNext != null) {
+      await screen().onCompleted();
+      await _settle(t);
+      parts.addAll(screen().wird.globalAyahNumbers);
+    }
+    expect(parts, [202, 203, 204, 205, 206]);
+    await screen().onCompleted();
+    await _settle(t);
+    expect([screen().nav.isToday, screen().wird.surahNumber], [true, 80]);
+    final plan = SyncService.instance.loadPlan();
+    expect([plan.chunkIdx, plan.memorizedGlobalAyahs, plan.sharedStats['surahsCompleted'] ?? 0], [0, [202, 203, 204, 205, 206], 0]);
+  });
+
+  testWidgets('اختيار الآيات من شاشة موبايل صغيرة', (t) async {
+    t.view
+      ..physicalSize = const Size(340, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await _boot(t, surah80, [1, 80]);
+    await t.tap(find.text('التسميع'));
+    await t.pump();
+    await t.tap(find.text('آية 1'));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('آية 3')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('أسمّعها'));
+    await _settle(t);
+    expect(t.widget<RecitationScreen>(find.byType(RecitationScreen)).wird.globalAyahNumbers.first, 103);
+  });
+
+  testWidgets('الصوت يدخل على الورد التالي ويعرضه، أو يكرر نفس الورد', (t) async {
+    final player = _FakePlayer();
+    SanadAudioService.newPlayer = () => player;
+    await _boot(t, surah80.copyWith(chunkIdx: 2), [79, 80, 81]);
+    Future<void> ayahEnds() async {
+      player.state.add(ProcessingState.completed);
+      await _settle(t);
+    }
+
+    _home(t).onTogglePlay();
+    await _settle(t);
+    await ayahEnds();
+    await ayahEnds(); // آخر آية في 80
+    expect([player.urls, _home(t).wird.surahNumber], [[8005, 8006, 8101], 81]);
+    _home(t).nav.onNext!(); // الصوت يتبع المستخدم
+    await _settle(t);
+    expect(player.urls.last, 8103);
+    _home(t).onRepeatOne(true);
+    await _settle(t);
+    await ayahEnds();
+    await ayahEnds();
+    expect(player.urls.sublist(4), [8104, 8103]);
+    _home(t).onTogglePlay();
+    await _settle(t);
+    final n = player.urls.length;
+    await ayahEnds();
+    expect([player.urls.length, SanadAudioService.instance.isPlaying.value], [n, false]);
+  });
+
+  testWidgets('الودجت: قائمة الأوراد، وفتح الورد المعروض فيه', (t) async {
+    await _boot(t, surah80, [79, 80, 81]);
+    await _settle(t);
+    final list = jsonDecode(_saved['wird_list'] as String) as List;
+    expect([list.length, _saved['wird_today_idx'], (list[4]['urls'] as String).contains('/8003.mp3')], [9, 3, true]);
+    _openFromWidget('sanad://recite?ayah=8101');
+    await _settle(t);
+    expect(t.widget<RecitationScreen>(find.byType(RecitationScreen)).wird.surahNumber, 81);
+  });
+
+  test('المحفوظ يُقسم لنطاقات متتالية داخل كل سورة', () {
+    final r = RangesSource.memorized([6225, 1, 2, 3, 7, 8, 9, 6222, 6223]).ranges;
+    expect([for (final x in r) '${x.surah}:${x.from}-${x.to}'], ['1:1-3', '1:7-7', '2:1-2', '112:1-2', '112:4-4']);
   });
 
   testWidgets('نهاية السورة تنقل للتالية', (t) async {

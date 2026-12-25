@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/wird_plan.dart';
+import '../models/wird_source.dart';
 
 class SurahMeta {
   final int number;
@@ -260,51 +261,49 @@ class QuranApiService {
     ];
   }
 
-  Future<List<DailyWird>> fetchSurahChunks(int surahNumber) async {
+  /// بيانات السورة أو الجزء كما في المصدر، من الجهاز لو سبق تحميلها.
+  Future<Map<String, dynamic>> _fetchRaw(String kind, int number) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = 'sanad_raw_surah_v3_$surahNumber';
+    final key = 'sanad_raw_${kind}_v3_$number';
     String? rawBody = prefs.getString(key);
-
     if (rawBody == null) {
       final res = await http
-          .get(Uri.parse('https://api.alquran.cloud/v1/surah/$surahNumber/quran-uthmani'))
+          .get(Uri.parse('https://api.alquran.cloud/v1/$kind/$number/quran-uthmani'))
           .timeout(const Duration(seconds: 12));
       if (res.statusCode != 200) throw Exception('API Error');
       rawBody = res.body;
       await prefs.setString(key, rawBody);
     }
+    return (jsonDecode(rawBody) as Map<String, dynamic>)['data'] as Map<String, dynamic>;
+  }
 
-    final json = jsonDecode(rawBody) as Map<String, dynamic>;
-    final data = json['data'] as Map<String, dynamic>;
-    return _groupBySurahThenBalance(
-      data['ayahs'] as List<dynamic>,
-      _clean(data['name'] as String),
-      data['number'] as int,
-      1,
-    );
+  List<DailyWird> _surahWirds(Map<String, dynamic> data, List<dynamic> ayahs) =>
+      _groupBySurahThenBalance(ayahs, _clean(data['name'] as String), data['number'] as int, 1);
+
+  List<DailyWird> _juzWirds(int juz, List<dynamic> ayahs) =>
+      _groupBySurahThenBalance(ayahs, 'الجزء ${_toArDigits(juz)}', 0, juz);
+
+  Future<List<DailyWird>> fetchSurahChunks(int surahNumber) async {
+    final data = await _fetchRaw('surah', surahNumber);
+    return _surahWirds(data, data['ayahs'] as List<dynamic>);
   }
 
   Future<List<DailyWird>> fetchJuzChunks(int juzNumber) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'sanad_raw_juz_v3_$juzNumber';
-    String? rawBody = prefs.getString(key);
-
-    if (rawBody == null) {
-      final res = await http
-          .get(Uri.parse('https://api.alquran.cloud/v1/juz/$juzNumber/quran-uthmani'))
-          .timeout(const Duration(seconds: 12));
-      if (res.statusCode != 200) throw Exception('API Error');
-      rawBody = res.body;
-      await prefs.setString(key, rawBody);
-    }
-
-    final json = jsonDecode(rawBody) as Map<String, dynamic>;
-    final data = json['data'] as Map<String, dynamic>;
-    return _groupBySurahThenBalance(
-      data['ayahs'] as List<dynamic>,
-      'الجزء ${_toArDigits(juzNumber)}',
-      0,
-      juzNumber,
-    );
+    final data = await _fetchRaw('juz', juzNumber);
+    return _juzWirds(juzNumber, data['ayahs'] as List<dynamic>);
   }
+
+  /// أوراد جزء من سورة أو من جزء، بنفس طريقة التقسيم.
+  Future<List<DailyWird>> fetchRange(AyahRange range) async {
+    final data = range.surah != null ? await _fetchRaw('surah', range.surah!) : await _fetchRaw('juz', range.juz!);
+    final all = data['ayahs'] as List<dynamic>;
+    final ayahs = all.sublist((range.from - 1).clamp(0, all.length - 1), range.to.clamp(1, all.length));
+    return range.surah != null ? _surahWirds(data, ayahs) : _juzWirds(range.juz!, ayahs);
+  }
+
+  /// «البقرة · آية ١٤٢» لكل آية في الجزء بالترتيب.
+  Future<List<String>> juzAyahLabels(int juz) async => [
+        for (final a in (await _fetchRaw('juz', juz))['ayahs'] as List<dynamic>)
+          '${_clean(a['surah']['name'] as String)} · آية ${_toArDigits(a['numberInSurah'] as int)}',
+      ];
 }

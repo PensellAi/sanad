@@ -1,16 +1,31 @@
 import 'package:flutter/material.dart';
 import '../models/wird_plan.dart';
+import '../models/wird_source.dart';
 import '../services/audio_service.dart';
 import '../services/recitation_listener.dart';
 import '../services/recitation_matcher.dart';
+import 'range_picker.dart';
+import 'wird_navigation.dart';
 
 class RecitationScreen extends StatefulWidget {
   final DailyWird wird;
+  final WirdNavigation nav;
+  final bool loading;
+  final VoidCallback onTogglePlay;
+  final bool repeatOne;
+  final ValueChanged<bool> onRepeatOne;
+  final Future<void> Function(RangesSource source, {required bool play}) onOpenRange;
   final Future<void> Function() onCompleted;
 
   const RecitationScreen({
     super.key,
     required this.wird,
+    required this.nav,
+    required this.loading,
+    required this.onTogglePlay,
+    required this.repeatOne,
+    required this.onRepeatOne,
+    required this.onOpenRange,
     required this.onCompleted,
   });
 
@@ -58,7 +73,8 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   @override
   void didUpdateWidget(covariant RecitationScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.wird.displayText != widget.wird.displayText) {
+    if (oldWidget.wird.globalAyahNumbers.first != widget.wird.globalAyahNumbers.first ||
+        oldWidget.wird.displayText != widget.wird.displayText) {
       _stopListening();
       _matcher = RecitationMatcher(widget.wird.allWords);
       setState(() {
@@ -176,6 +192,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        widget.nav,
         LinearProgressIndicator(
           value: pct,
           minHeight: 8,
@@ -279,7 +296,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
                 return IconButton.filledTonal(
                   onPressed: () async {
                     await _stopListening();
-                    await SanadAudioService.instance.togglePlayAyahs(widget.wird.globalAyahNumbers, loop: true);
+                    widget.onTogglePlay();
                   },
                   icon: Icon(playing ? Icons.stop : Icons.play_arrow),
                   tooltip: 'تشغيل الورد',
@@ -309,9 +326,19 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             ),
             onPressed: widget.onCompleted,
             icon: const Icon(Icons.check_circle_outline),
-            label: const Text('ما شاء الله! انتقل لورد اليوم التالي', style: TextStyle(fontWeight: FontWeight.bold)),
+            label: Text(
+              !widget.nav.isToday && widget.nav.onNext == null ? 'ما شاء الله! خلصت، ارجع لورد اليوم' : 'ما شاء الله! ادخل على الورد اللي بعده',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
+        const SizedBox(height: 10),
+        RepeatOneSwitch(value: widget.repeatOne, onChanged: widget.onRepeatOne),
+        const SizedBox(height: 10),
+        RangePicker(loading: widget.loading, onOpen: (source, {required play}) async {
+          await _stopListening();
+          await widget.onOpenRange(source, play: play);
+        }),
       ],
     );
   }

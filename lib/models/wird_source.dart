@@ -1,0 +1,108 @@
+import '../services/quran_api_service.dart';
+import 'quran_meta.dart';
+import 'wird_plan.dart';
+
+/// سلسلة مواضع (سور أو أجزاء أو نطاقات)، كل موضع يُقسّم إلى أوراد.
+abstract class WirdSource {
+  const WirdSource();
+  int get length;
+  Future<List<DailyWird>> load(int pos);
+}
+
+/// خطة الحفظ: كل السور أو الأجزاء بالترتيب الذي اختاره المستخدم.
+class PlanSource extends WirdSource {
+  final StartMode mode;
+  const PlanSource(this.mode);
+
+  static int positionOf(WirdPlan plan) => switch (plan.mode) {
+        StartMode.shortSurahs => plan.shortOrderIdx % QuranApiService.shortSurahOrder.length,
+        StartMode.juz => plan.juzCursor - 1,
+        StartMode.surah => plan.currentSurah - 1,
+      };
+
+  @override
+  int get length => switch (mode) {
+        StartMode.shortSurahs => QuranApiService.shortSurahOrder.length,
+        StartMode.juz => 30,
+        StartMode.surah => 114,
+      };
+
+  @override
+  Future<List<DailyWird>> load(int pos) => switch (mode) {
+        StartMode.shortSurahs => QuranApiService.instance.fetchSurahChunks(QuranApiService.shortSurahOrder[pos]),
+        StartMode.juz => QuranApiService.instance.fetchJuzChunks(pos + 1),
+        StartMode.surah => QuranApiService.instance.fetchSurahChunks(pos + 1),
+      };
+}
+
+/// من الآية [from] إلى الآية [to] (ترتيبها داخل السورة أو الجزء، يبدأ من 1).
+class AyahRange {
+  final int? surah;
+  final int? juz;
+  final int from;
+  final int to;
+  const AyahRange.surah(int this.surah, this.from, this.to) : juz = null;
+  const AyahRange.juz(int this.juz, this.from, this.to) : surah = null;
+}
+
+/// ما اختاره المستخدم ليسمّعه أو يسمعه، أو كل ما حفظه.
+class RangesSource extends WirdSource {
+  final List<AyahRange> ranges;
+  const RangesSource(this.ranges);
+
+  /// كل مجموعة آيات محفوظة متتالية داخل سورة واحدة.
+  factory RangesSource.memorized(List<int> globalAyahs) {
+    final sorted = globalAyahs.toSet().toList()..sort();
+    final ranges = <AyahRange>[];
+    var start = 1, i = 0;
+    for (var s = 0; s < surahAyahCounts.length; s++) {
+      final end = start + surahAyahCounts[s];
+      while (i < sorted.length && sorted[i] < end) {
+        final first = sorted[i];
+        while (i + 1 < sorted.length && sorted[i + 1] == sorted[i] + 1 && sorted[i + 1] < end) {
+          i++;
+        }
+        ranges.add(AyahRange.surah(s + 1, first - start + 1, sorted[i] - start + 1));
+        i++;
+      }
+      start = end;
+    }
+    return RangesSource(ranges);
+  }
+
+  @override
+  int get length => ranges.length;
+
+  @override
+  Future<List<DailyWird>> load(int pos) => QuranApiService.instance.fetchRange(ranges[pos]);
+}
+
+/// ورد معيّن داخل سلسلة، ومنه نصل للسابق والتالي.
+class WirdView {
+  final WirdSource source;
+  final int pos;
+  final List<DailyWird> chunks;
+  final int idx;
+  const WirdView(this.source, this.pos, this.chunks, this.idx);
+
+  static Future<WirdView> first(WirdSource source) async => WirdView(source, 0, await source.load(0), 0);
+
+  DailyWird get wird => chunks[idx];
+  bool get isPlan => source is PlanSource;
+  bool get hasPrev => idx > 0 || pos > 0;
+  bool get hasNext => idx + 1 < chunks.length || pos + 1 < source.length;
+  bool samePlace(WirdView other) => isPlan && other.isPlan && pos == other.pos && idx == other.idx;
+
+  /// الورد السابق (-1) أو التالي (1). null عند نهاية السلسلة، إلا مع [wrap] فنبدأ من أولها.
+  Future<WirdView?> step(int dir, {bool wrap = false}) async {
+    final i = idx + dir;
+    if (i >= 0 && i < chunks.length) return WirdView(source, pos, chunks, i);
+    var p = pos + dir;
+    if (p < 0 || p >= source.length) {
+      if (!wrap) return null;
+      p %= source.length;
+    }
+    final next = p == pos ? chunks : await source.load(p);
+    return WirdView(source, p, next, dir > 0 ? 0 : next.length - 1);
+  }
+}
