@@ -80,8 +80,8 @@ class RecitationMatcher {
       if (_follows(spoken, i + n, cur + 2, 3)) return (n, 2);
     }
     if (gap) {
-      for (var n = 1; n <= 2; n++) {
-        if (_follows(spoken, i, cur + n, 3)) return (0, n);
+      for (var n = 1; n <= 4; n++) {
+        if (_follows(spoken, i, cur + n, n <= 2 ? 3 : 4)) return (0, n);
       }
     }
     return null;
@@ -115,6 +115,107 @@ class RecitationMatcher {
       return (1, 2, false);
     }
     return _words[cur].close(spoken[i]) ? (1, 1, true) : null;
+  }
+}
+
+/// يتابع تسميع ورد واحد: كم كلمة انكشفت، ومن أين نبدأ المطابقة مع كل تحديث من المايك.
+///
+/// المايك يعيد إرسال النص كاملاً مع كل تحديث، فنحسب من نقطة بداية ثابتة حتى لا تُحتسب الكلمة مرتين.
+/// لكنه بعد السكوت قد يبدأ نصاً جديداً في نفس الجلسة بدون إشعار: عندها تنتقل نقطة البداية لما بعد
+/// آخر كلمة مكشوفة، وإلا نبحث عن الآية الجديدة في أول الورد فلا تنزل أبداً.
+/// نفس المنطق في matchTranscript في index.html.
+class RecitationProgress {
+  RecitationProgress(List<String> quranWords, {required this.basmalah})
+      : total = quranWords.length,
+        _matcher = RecitationMatcher(quranWords);
+
+  final RecitationMatcher _matcher;
+  final bool basmalah;
+  final int total;
+
+  int revealed = 0;
+  Set<int> unsure = {};
+  String pending = ''; // ما سُمع ولم ينزل مكانه بعد
+  bool get done => revealed >= total;
+
+  int _baseWord = 0, _baseToken = 0;
+  int _sessionWord = 0, _sessionToken = 0;
+  List<String> _last = const [];
+  bool _resumed = false; // ربما ضاعت كلمات بين جلستين
+
+  /// المستخدم ضغط على المايك.
+  void begin() => _resumed = false;
+
+  /// جلسة مايك جديدة: النص يبدأ من الصفر.
+  void newSession() {
+    _baseWord = _sessionWord = revealed;
+    _baseToken = _sessionToken = 0;
+    _last = const [];
+    pending = '';
+  }
+
+  /// كلمة تلميح: تنكشف، والمطابقة تكمل مما سيقال بعدها.
+  void hint() {
+    revealed++;
+    _baseWord = _sessionWord = revealed;
+    _baseToken = _sessionToken = _last.length;
+    pending = '';
+  }
+
+  void reset() {
+    revealed = 0;
+    unsure = {};
+    begin();
+    newSession();
+  }
+
+  List<String> _words(String text) {
+    final tokens = RecitationMatcher.tokenize(text);
+    return tokens.sublist(RecitationMatcher.prefaceLength(tokens, basmalah: basmalah));
+  }
+
+  Heard _from(List<String> tokens, int word, int token) =>
+      _matcher.advance(tokens.skip(token).toList(), word, resumed: _resumed && token == 0);
+
+  /// هل بدأ المايك نصاً جديداً بدل أن يكمل السابق؟
+  bool _restarted(List<String> now) {
+    if (_last.isEmpty) return false;
+    if (_last.length >= 3 && now.length * 2 <= _last.length) return true;
+    var same = false;
+    for (var i = 0; i < 3 && i < now.length && i < _last.length; i++) {
+      same = same || now[i] == _last[i];
+    }
+    if (!same && _last.length >= 2) return true;
+    return revealed > _baseWord && _from(now, _baseWord, _baseToken).words <= _baseWord;
+  }
+
+  /// [alternates] الصيغ المحتملة لما قيل، الأرجح أولاً.
+  void hear(List<String> alternates) {
+    final options = [for (final a in alternates.take(5)) if (RecitationMatcher.tokenize(a).isNotEmpty) a];
+    if (options.isEmpty) return;
+    final now = _words(options.first);
+    if (_restarted(now)) {
+      // النتيجة النهائية قد ترجع بكل ما قيل في الجلسة من أولها
+      final whole = now.length > _last.length && _from(now, _sessionWord, _sessionToken).words >= revealed;
+      _baseWord = whole ? _sessionWord : revealed;
+      _baseToken = whole ? _sessionToken : 0;
+      _resumed = true;
+    }
+    _last = now;
+
+    Heard? best;
+    for (final text in options) {
+      final raw = RecitationMatcher.rawWords(text), tokens = _words(text);
+      final heard = _from(tokens, _baseWord, _baseToken);
+      if (best != null && heard.words <= best.words) continue;
+      best = heard;
+      final rest = raw.skip(raw.length - tokens.length + _baseToken + heard.used).toList();
+      pending = rest.skip(rest.length > 10 ? rest.length - 10 : 0).join(' ');
+    }
+    _resumed = true;
+    if (best!.words < revealed) return;
+    revealed = best.words;
+    unsure = {...unsure.where((w) => w < _baseWord), ...best.unsure};
   }
 }
 

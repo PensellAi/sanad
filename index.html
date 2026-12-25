@@ -221,6 +221,13 @@
     <!-- ==================== VIEW 1: DAILY WIRD & WIDGET ==================== -->
     <main id="homeView" class="space-y-4">
       <button id="updateBanner" type="button" class="hidden w-full rounded-2xl bg-emerald-deep text-white px-4 py-3 text-sm font-extrabold shadow-sm">هناك تحديث جديد — اضغط هنا</button>
+      <div id="signInReminder" class="hidden bg-white/95 rounded-2xl border border-gold-muted/35 p-4 shadow-sm space-y-2.5 text-center">
+        <p class="text-sm font-bold text-emerald-deep leading-relaxed">ما شاء الله على حفظك! سجّل دخولك عشان ما يضيعش لو غيّرت موبايلك.</p>
+        <div class="flex items-center justify-center gap-2">
+          <button id="signInNowBtn" type="button" class="rounded-2xl bg-emerald-deep text-white px-4 py-2 text-sm font-extrabold">سجّل دخول</button>
+          <button id="signInLaterBtn" type="button" class="rounded-2xl px-4 py-2 text-sm font-bold text-muted">بعدين</button>
+        </div>
+      </div>
       <!-- Daily Motivational Quote Banner -->
       <div class="bg-gradient-to-l from-emerald-soft via-white to-gold-light rounded-2xl border border-gold-muted/30 px-4 py-3 flex items-center gap-3">
         <div class="w-8 h-8 rounded-full bg-gold-muted/20 text-gold-dark flex items-center justify-center shrink-0 font-bold text-sm">✦</div>
@@ -1330,7 +1337,15 @@
       if (ab && state.account.signedIn) ab.textContent = `متصل: ${state.account.email}`;
     }
 
-    function renderAll(animateIdx = null) { refreshStats(); renderNav(); renderHome(); renderRecite(animateIdx); renderInsights(); renderBoardCard(); }
+    function renderAll(animateIdx = null) { refreshStats(); renderNav(); renderHome(); renderRecite(animateIdx); renderInsights(); renderBoardCard(); renderSignInReminder(); }
+
+    // زائر حفظ وردًا على الأقل: نذكّره بالتسجيل، ولو أجّل نسأله بعد أسبوع (المقابل: sign_in_reminder.dart)
+    const SIGN_IN_LATER = 'sanad_sign_in_later';
+    function renderSignInReminder() {
+      let later = 0;
+      try { later = Number(localStorage.getItem(SIGN_IN_LATER)) || 0; } catch (e) {}
+      document.getElementById('signInReminder').classList.toggle('hidden', !!ownerUid || !state.stats.ayahsMemorized || Date.now() - later < 7 * 864e5);
+    }
 
     // ===== النقاط والثيمات: ثيم جديد مع كل ١٠٠ نقطة (إجمالي كل الشهور، فلا يضيع عند بداية شهر جديد) =====
     function totalPoints() { return Object.values(state.stats.points || {}).reduce((a, b) => a + (Number(b) || 0), 0) + (state.stats.guestPoints || 0); }
@@ -1771,7 +1786,7 @@
       for (let n = 1; n <= 2; n++) if (follows(words, spoken, i + n, cur + 1, 2)) return [n, 1];
       if (words[cur].length <= 3 && follows(words, spoken, i, cur + 1, 2)) return [0, 1];
       for (let n = 2; n <= 3; n++) if (follows(words, spoken, i + n, cur + 2, 3)) return [n, 2]; // كلمتان: نطلب دليلاً أقوى
-      if (gap) for (let n = 1; n <= 2; n++) if (follows(words, spoken, i, cur + n, 3)) return [0, n];
+      if (gap) for (let n = 1; n <= 4; n++) if (follows(words, spoken, i, cur + n, n <= 2 ? 3 : 4)) return [0, n];
       return null;
     }
     function advanceRecitation(words, spoken, from, resumed = false) {
@@ -1794,22 +1809,47 @@
       return n;
     }
     // المايك يعيد إرسال نفس النص مع كل تحديث: نحسب من نقطة بداية ثابتة حتى لا تُحتسب الكلمة مرتين.
-    const hearing = { baseWord: 0, baseToken: 0, tokens: 0, resumed: false, unsure: new Set() };
+    // لكنه بعد السكوت قد يبدأ نصاً جديداً في نفس الجلسة: عندها تنتقل البداية لما بعد آخر كلمة مكشوفة.
+    // المقابل: RecitationProgress في lib/services/recitation_matcher.dart
+    const hearing = { baseWord: 0, baseToken: 0, sessionWord: 0, sessionToken: 0, last: [], resumed: false, unsure: new Set() };
+    function hearingFrom(word, token) {
+      hearing.baseWord = hearing.sessionWord = word; hearing.baseToken = hearing.sessionToken = token;
+    }
+    function hearingRestarted(now, from) {
+      const { last, baseWord, baseToken } = hearing;
+      if (!last.length) return false;
+      if (last.length >= 3 && now.length * 2 <= last.length) return true;
+      if (last.length >= 2 && ![0, 1, 2].some(i => i < now.length && now[i] === last[i])) return true;
+      return state.revealedCount > baseWord && from(now, baseWord, baseToken).words <= baseWord;
+    }
     function matchTranscript(texts) {
       const chunk = getCurrentChunk(), target = getChunkWords(chunk).map(compileWord);
-      let best = null, pending = '';
-      texts.forEach((text, n) => {
+      const from = (tokens, word, token) => advanceRecitation(target, tokens.slice(token), word, hearing.resumed && !token);
+      const options = texts.map(text => {
         const raw = text.split(/\s+/).filter(w => normalizeSpoken(w)), spoken = raw.map(normalizeSpoken);
-        const preface = prefaceLength(spoken, chunk.showBasmalah), skip = preface + hearing.baseToken;
-        if (n === 0) hearing.tokens = spoken.length - preface;
-        const heard = advanceRecitation(target, spoken.slice(skip), hearing.baseWord, hearing.resumed && !hearing.baseToken);
+        const preface = prefaceLength(spoken, chunk.showBasmalah);
+        return { raw: raw.slice(preface), tokens: spoken.slice(preface), any: raw.length };
+      }).filter(o => o.any);
+      if (!options.length) return;
+      const now = options[0].tokens;
+      if (hearingRestarted(now, from)) {
+        // النتيجة النهائية قد ترجع بكل ما قيل في الجلسة من أولها
+        const whole = now.length > hearing.last.length && from(now, hearing.sessionWord, hearing.sessionToken).words >= state.revealedCount;
+        hearing.baseWord = whole ? hearing.sessionWord : state.revealedCount;
+        hearing.baseToken = whole ? hearing.sessionToken : 0;
+        hearing.resumed = true;
+      }
+      hearing.last = now;
+      let best = null, pending = '';
+      options.forEach(o => {
+        const heard = from(o.tokens, hearing.baseWord, hearing.baseToken);
         if (best && heard.words <= best.words) return;
-        best = heard; pending = raw.slice(skip + heard.used).slice(-10).join(' ');
+        best = heard; pending = o.raw.slice(hearing.baseToken + heard.used).slice(-10).join(' ');
       });
       // ما نزل مكانه في الآيات يختفي من هنا، ويظهر الكلام الجديد فقط
       document.getElementById('transcriptBox').textContent = pending ? `سمعتُ: ${pending}` : 'سامعك… كمّل';
       hearing.resumed = true;
-      if (!best || best.words < state.revealedCount) return;
+      if (best.words < state.revealedCount) return;
       const grew = best.words > state.revealedCount;
       for (const w of hearing.unsure) if (w >= hearing.baseWord) hearing.unsure.delete(w);
       best.unsure.forEach(w => hearing.unsure.add(w));
@@ -1884,29 +1924,22 @@
       };
       return rec;
     }
-    // بدون نت ولا مايك: المستخدم يسمّع بصوته ويكشف الكلمات بنفسه، وحفظه يُسجَّل
-    let offlineMic = false;
-    function reciteByHand() {
-      offlineMic = state.speechBlocked = true;
-      document.getElementById('micStatus').textContent = 'مفيش نت: سمّع بصوتك، واضغط الزرار يكشفلك كلمة كلمة';
-      showToast('مفيش نت، والمايك محتاجه. سمّع بصوتك واضغط الزرار يكشفلك كلمة كلمة');
-    }
+    const OFFLINE_MIC = 'جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي. تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع';
     window.addEventListener('online', () => {
-      if (!offlineMic) return;
-      offlineMic = state.speechBlocked = false;
-      document.getElementById('micStatus').textContent = 'النت رجع. اضغط على المايك وابدأ التسميع';
+      const status = document.getElementById('micStatus');
+      if (status.textContent === OFFLINE_MIC) status.textContent = 'النت رجع. اضغط على المايك وابدأ التسميع';
     });
     function giveUpListening() {
       const why = mic.failed; mic.idle = null;
       stopListening();
-      if (why === 'network' || !navigator.onLine) { reciteByHand(); return; }
+      if (why === 'network' || !navigator.onLine) { document.getElementById('micStatus').textContent = OFFLINE_MIC; showToast(OFFLINE_MIC); return; }
       showToast(`المايك وقف. اضغط عليه وجرّب تاني${why ? ` (${why})` : ''}`);
     }
     function openRecognition() {
       clearTimeout(mic.reopen);
       if (!state.isListening || mic.closing) return; // recognitionClosed سيفتحه
       if (state.recognition) { closeRecognition(); return; }
-      hearing.baseWord = state.revealedCount; hearing.baseToken = 0; hearing.tokens = 0;
+      hearingFrom(state.revealedCount, 0); hearing.last = [];
       mic.lastEvent = mic.openedAt = Date.now(); mic.failed = '';
       const rec = mic.idle || newRecognition();
       mic.idle = null; state.recognition = rec;
@@ -1921,7 +1954,7 @@
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR || state.speechBlocked) { // لا يوجد تعرف صوتي: تسميع ذاتي كلمة كلمة، بدون نقاط ترتيب
         state.selfRevealed = true;
-        if (revealNextWord() && !offlineMic) document.getElementById('micStatus').textContent = 'متصفحك لا يدعم التعرف الصوتي — سمّع بنفسك واضغط لكشف كل كلمة';
+        if (revealNextWord()) document.getElementById('micStatus').textContent = 'متصفحك لا يدعم التعرف الصوتي — سمّع بنفسك واضغط لكشف كل كلمة';
         return;
       }
       if (state.revealedCount >= getChunkWords(getCurrentChunk()).length) return;
@@ -1945,6 +1978,11 @@
     document.getElementById('tabSettingsBtn').addEventListener('click', () => switchTab('settings'));
     document.getElementById('headerAccountBtn').addEventListener('click', () => switchTab('settings'));
     document.getElementById('openReciteFromHomeBtn').addEventListener('click', () => switchTab('recite'));
+    document.getElementById('signInNowBtn').addEventListener('click', () => switchTab('settings'));
+    document.getElementById('signInLaterBtn').addEventListener('click', () => {
+      try { localStorage.setItem(SIGN_IN_LATER, String(Date.now())); } catch (e) {}
+      document.getElementById('signInReminder').classList.add('hidden');
+    });
     document.getElementById('closeNotifBtn').addEventListener('click', () => document.getElementById('notifBanner').classList.add('hidden'));
 
     document.getElementById('widgetMemorizedBtn').addEventListener('click', advanceToNextWird);
@@ -2016,7 +2054,7 @@
       const idx = state.revealedCount;
       state.revealedCount += 1;
       state.peekIndex = null;
-      hearing.baseWord = state.revealedCount; hearing.baseToken = hearing.tokens;
+      hearingFrom(state.revealedCount, hearing.last.length);
       renderAll(idx);
       if (state.revealedCount >= total) {
         stopDemo(); stopListening();

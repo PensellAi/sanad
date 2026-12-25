@@ -15,7 +15,7 @@ class RecitationScreen extends StatefulWidget {
   final bool repeatOne;
   final ValueChanged<bool> onRepeatOne;
   final Future<void> Function(RangesSource source, {required bool play}) onOpenRange;
-  final Future<void> Function({required bool selfRevealed}) onCompleted;
+  final Future<void> Function() onCompleted;
 
   const RecitationScreen({
     super.key,
@@ -35,34 +35,32 @@ class RecitationScreen extends StatefulWidget {
 
 class _RecitationScreenState extends State<RecitationScreen> with WidgetsBindingObserver {
   late final RecitationListener _mic = RecitationListener(
-    onSession: _onSession,
-    onHeard: _onHeard,
+    onSession: () {
+      _progress.newSession();
+      if (mounted) setState(() {});
+    },
+    onHeard: (alternates) {
+      if (!mounted) return;
+      setState(() => _progress.hear(alternates));
+      if (_progress.done) _stopListening();
+    },
     onStopped: (message) {
       if (!mounted) return;
       setState(() {
         _listening = false;
-        _byHand = _mic.needsInternet;
+        _offline = _mic.needsInternet;
       });
+      if (_offline) return; // الرسالة تظهر تحت المايك
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     },
   );
 
-  int _revealedCount = 0;
   int _hintsLeft = 3;
-  int? _peekIndex;
   bool _listening = false;
-  bool _byHand = false; // بدون نت ولا مايك: المستخدم يسمّع ويكشف الكلمات بنفسه
-  bool _selfRevealed = false; // ورد كُشف باليد لا يدخل في نقاط الترتيب (مثل الويب)
-  String _pendingWords = ''; // ما سُمع ولم ينزل مكانه بعد
-  Set<int> _unsure = {};
+  bool _offline = false; // ضغط على المايك بدون نت، ولا يوجد تعرف صوتي عربي على الموبايل
+  late RecitationProgress _progress = _newProgress();
 
-  // المايك يعيد إرسال النص كاملاً مع كل تحديث، فنحسب دائماً من نقطة بداية ثابتة
-  // حتى لا تُحتسب الكلمة نفسها أكثر من مرة.
-  late RecitationMatcher _matcher = RecitationMatcher(widget.wird.allWords);
-  int _baseWord = 0;
-  int _baseToken = 0;
-  int _heardTokens = 0;
-  bool _resumed = false; // جلسة مايك تالية في نفس التسميع
+  RecitationProgress _newProgress() => RecitationProgress(widget.wird.allWords, basmalah: widget.wird.showBasmalah);
 
   @override
   void initState() {
@@ -81,67 +79,22 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     if (oldWidget.wird.globalAyahNumbers.first != widget.wird.globalAyahNumbers.first ||
         oldWidget.wird.displayText != widget.wird.displayText) {
       _stopListening();
-      _matcher = RecitationMatcher(widget.wird.allWords);
       setState(() {
-        _revealedCount = 0;
+        _progress = _newProgress();
         _hintsLeft = 3;
-        _peekIndex = null;
-        _pendingWords = '';
-        _unsure = {};
-        _selfRevealed = false;
+        _offline = false;
       });
     }
   }
 
-  void _revealByHand() {
-    if (_revealedCount >= widget.wird.allWords.length) return;
-    SanadAudioService.instance.stop();
-    setState(() {
-      _selfRevealed = true;
-      _revealedCount++;
-    });
-  }
-
-  void _onSession() {
-    _baseWord = _revealedCount;
-    _baseToken = 0;
-    _heardTokens = 0;
-    if (mounted) setState(() => _pendingWords = '');
-  }
-
-  void _onHeard(List<String> alternates) {
-    if (!mounted) return;
-    Heard? best;
-    var pending = '';
-    for (final text in alternates.take(5)) {
-      final raw = RecitationMatcher.rawWords(text);
-      final tokens = RecitationMatcher.tokenize(text);
-      final skip = RecitationMatcher.prefaceLength(tokens, basmalah: widget.wird.showBasmalah) + _baseToken;
-      final heard = _matcher.advance(tokens.skip(skip).toList(), _baseWord, resumed: _resumed && _baseToken == 0);
-      if (best == null) _heardTokens = tokens.length - (skip - _baseToken);
-      if (best != null && heard.words <= best.words) continue;
-      best = heard;
-      final rest = raw.skip(skip + heard.used).toList();
-      pending = rest.skip(rest.length > 10 ? rest.length - 10 : 0).join(' ');
-    }
-    if (best == null) return;
-    final total = widget.wird.allWords.length;
-    setState(() {
-      _pendingWords = pending;
-      if (best!.words < _revealedCount) return;
-      if (best.words > _revealedCount) _peekIndex = null;
-      _revealedCount = best.words;
-      _unsure = {..._unsure.where((w) => w < _baseWord), ...best.unsure};
-    });
-    if (_revealedCount >= total) _stopListening();
-    _resumed = true;
-  }
-
   Future<void> _toggleListen() async {
     if (_listening) return _stopListening();
-    if (_revealedCount >= widget.wird.allWords.length) return;
-    setState(() => _listening = true);
-    _resumed = false;
+    if (_progress.done) return;
+    setState(() {
+      _listening = true;
+      _offline = false;
+    });
+    _progress.begin();
     await SanadAudioService.instance.silenceAll();
     if (!mounted || !_listening) return;
     if (await _mic.start() || !mounted) return;
@@ -155,23 +108,19 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     if (_listening && mounted) {
       setState(() {
         _listening = false;
-        _pendingWords = '';
+        _progress.pending = '';
       });
     }
     await _mic.stop();
   }
 
   void _useHint() {
-    final total = widget.wird.allWords.length;
-    if (_revealedCount >= total) return;
+    if (_progress.done) return;
     if (_hintsLeft <= 0) {
       _stopListening();
       setState(() {
-        _revealedCount = 0;
-        _peekIndex = null;
+        _progress.reset();
         _hintsLeft = 3;
-        _pendingWords = '';
-        _unsure = {};
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('استنفدت التلميحات — نعيد الورد من البداية لتثبيت الحفظ')),
@@ -180,15 +129,9 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     }
     setState(() {
       _hintsLeft -= 1;
-      _revealedCount += 1; // تتحط الكلمة وتثبت حتى لو المستخدم ما نطقهاش
-      _peekIndex = null;
+      _progress.hint(); // تتحط الكلمة وتثبت حتى لو المستخدم ما نطقهاش
     });
-    _baseWord = _revealedCount;
-    _baseToken = _heardTokens;
-    setState(() => _pendingWords = '');
-    if (_revealedCount >= total) {
-      _stopListening();
-    }
+    if (_progress.done) _stopListening();
   }
 
   @override
@@ -200,8 +143,8 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
 
   @override
   Widget build(BuildContext context) {
-    final total = widget.wird.allWords.length;
-    final pct = total == 0 ? 0.0 : _revealedCount / total;
+    final total = _progress.total;
+    final pct = total == 0 ? 0.0 : _progress.revealed / total;
     int wordCursor = 0;
 
     return ListView(
@@ -257,18 +200,17 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
                     else
                       Builder(builder: (_) {
                         final idx = wordCursor++;
-                        final isShown = idx < _revealedCount;
-                        final isPeek = _peekIndex == idx;
+                        final isShown = idx < _progress.revealed;
                         return AnimatedOpacity(
                           duration: const Duration(milliseconds: 280),
-                          opacity: isShown ? 1 : (isPeek ? 0.45 : 0),
+                          opacity: isShown ? 1 : 0,
                           child: Text(
                             tok.word!,
                             style: TextStyle(
                               fontFamily: 'Amiri',
                               fontSize: 22,
                               fontWeight: FontWeight.w700,
-                              color: isPeek || _unsure.contains(idx) ? const Color(0xFF9C7B37) : const Color(0xFF1F2D27),
+                              color: _progress.unsure.contains(idx) ? const Color(0xFF9C7B37) : const Color(0xFF1F2D27),
                             ),
                           ),
                         );
@@ -278,7 +220,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             ],
           ),
         ),
-        if (_unsure.isNotEmpty) ...[
+        if (_progress.unsure.isNotEmpty) ...[
           const SizedBox(height: 10),
           const Text(
             'الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك',
@@ -295,7 +237,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
-              _pendingWords.isEmpty ? 'سامعك… كمّل' : 'سمعتُ: $_pendingWords',
+              _progress.pending.isEmpty ? 'سامعك… كمّل' : 'سمعتُ: ${_progress.pending}',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xFF1B5E4A), fontSize: 12, fontWeight: FontWeight.w600),
             ),
@@ -322,9 +264,8 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             FloatingActionButton.large(
               backgroundColor: _listening ? const Color(0xFF9C7B37) : const Color(0xFF1B5E4A),
               foregroundColor: Colors.white,
-              onPressed: _byHand ? _revealByHand : _toggleListen,
-              tooltip: _byHand ? 'اكشف الكلمة الجاية' : null,
-              child: Icon(_byHand ? Icons.touch_app : _listening ? Icons.stop : Icons.mic),
+              onPressed: _toggleListen,
+              child: Icon(_listening ? Icons.stop : Icons.mic),
             ),
             const SizedBox(width: 18),
             FilledButton.tonal(
@@ -333,23 +274,33 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             ),
           ],
         ),
-        if (_byHand) ...[
-          const SizedBox(height: 12),
-          const Text(
-            'سمّع بصوتك، واضغط الزرار يكشفلك كل كلمة. حفظك بيتسجل، بس نقطة الترتيب محتاجة المايك.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF5F7069), fontSize: 12, fontWeight: FontWeight.w600),
+        if (_offline) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F1E3),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0x55C5A059)),
+            ),
+            child: Column(children: [
+              const Text(
+                'جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.\nتقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF1F2D27), fontSize: 13, fontWeight: FontWeight.w700, height: 1.6),
+              ),
+              if (widget.nav.onNext != null) TextButton(onPressed: widget.nav.onNext, child: const Text('الورد اللي بعده')),
+            ]),
           ),
-          TextButton(onPressed: () => setState(() => _byHand = false), child: const Text('النت رجع؟ ارجع للمايك')),
         ],
-        if (_revealedCount >= total && total > 0) ...[
+        if (_progress.done && total > 0) ...[
           const SizedBox(height: 18),
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFF1B5E4A),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
-            onPressed: () => widget.onCompleted(selfRevealed: _selfRevealed),
+            onPressed: widget.onCompleted,
             icon: const Icon(Icons.check_circle_outline),
             label: Text(
               !widget.nav.isToday && widget.nav.onNext == null ? 'ما شاء الله! خلصت، ارجع لورد اليوم' : 'ما شاء الله! ادخل على الورد اللي بعده',

@@ -76,6 +76,10 @@ class SyncService {
 
   Future<void> clearGuest() => _prefs.remove(_planKey);
 
+  bool get signInReminderDue =>
+      DateTime.now().millisecondsSinceEpoch - (_prefs.getInt('sanad_sign_in_later') ?? 0) >= const Duration(days: 7).inMilliseconds;
+  Future<void> snoozeSignInReminder() => _prefs.setInt('sanad_sign_in_later', DateTime.now().millisecondsSinceEpoch);
+
   /// تغييرات لم يؤكد السيرفر استلامها بعد.
   bool get dirty => _prefs.getBool('sanad_dirty:$ownerUid') ?? false;
   Future<void> setDirty(bool v) => _prefs.setBool('sanad_dirty:$ownerUid', v);

@@ -11,6 +11,7 @@ import 'screens/insights_screen.dart';
 import 'screens/leaderboard_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/load_error_view.dart';
+import 'screens/sign_in_reminder.dart';
 import 'screens/update_banner.dart';
 import 'screens/wird_navigation.dart';
 import 'services/audio_service.dart';
@@ -556,7 +557,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   }
 
   /// لا يُستدعى إلا بعد إتمام التسميع الفعلي!
-  Future<void> _onRecitationCompleted({required bool selfRevealed}) async {
+  Future<void> _onRecitationCompleted() async {
     if (_completing || _loading || _chunks.isEmpty) return;
     _completing = true;
     try {
@@ -564,10 +565,10 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       final previous = _plan;
       final lastOfSurah = shown.isPlan &&
           (shown.idx + 1 >= shown.chunks.length || shown.chunks[shown.idx + 1].surahNumber != shown.wird.surahNumber);
-      _plan = _plan.withRecited(shown.wird.globalAyahNumbers, DateTime.now(), guest: _isGuest && !selfRevealed, surahFinished: lastOfSurah);
+      _plan = _plan.withRecited(shown.wird.globalAyahNumbers, DateTime.now(), guest: _isGuest, surahFinished: lastOfSurah);
       _announceNewTheme(previous);
       final uid = _sync.ownerUid;
-      if (uid.isNotEmpty && !selfRevealed) {
+      if (uid.isNotEmpty) {
         await _sync.setPendingPoints(uid, _sync.pendingPoints(uid) + 1);
         unawaited(_sendPoints());
       }
@@ -704,6 +705,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       ),
       body: Column(children: [
         if (_tab == 0) const UpdateBanner(),
+        if (_tab == 0 && _isGuest && _plan.totalCompletedAyahs > 0) SignInReminder(onSignIn: () => setState(() => _tab = 4)),
         Expanded(child: pages[_tab]),
       ]),
       bottomNavigationBar: NavigationBar(

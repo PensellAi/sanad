@@ -109,8 +109,8 @@ Future<void> _recite(WidgetTester t) async {
   _home(t).onOpenRecitation();
   await t.pump();
   final done = t.widget<RecitationScreen>(find.byType(RecitationScreen)).onCompleted;
-  done(selfRevealed: false);
-  done(selfRevealed: false); // ضغطة مزدوجة لا تُحتسب مرتين
+  done();
+  done(); // ضغطة مزدوجة لا تُحتسب مرتين
   await _settle(t);
 }
 
@@ -195,12 +195,12 @@ void main() {
     expect([screen().wird.globalAyahNumbers.first, screen().wird.showBasmalah, screen().nav.label], [202, false, 'اختيارك']);
     final parts = [...screen().wird.globalAyahNumbers];
     while (screen().nav.onNext != null) {
-      await screen().onCompleted(selfRevealed: false);
+      await screen().onCompleted();
       await _settle(t);
       parts.addAll(screen().wird.globalAyahNumbers);
     }
     expect(parts, [202, 203, 204, 205, 206]);
-    await screen().onCompleted(selfRevealed: false);
+    await screen().onCompleted();
     await _settle(t);
     expect([screen().nav.isToday, screen().wird.surahNumber], [true, 80]);
     final plan = SyncService.instance.loadPlan();
@@ -362,15 +362,51 @@ void main() {
     expect([unavailable, audio.isPlaying.value], [1, false]);
   });
 
-  testWidgets('ورد كُشف باليد بدون نت يُحفظ بدون نقطة', (t) async {
+  testWidgets('المايك بدون نت: رسالة واضحة، والورد التالي متاح', (t) async {
+    const speech = 'plugin.csdcorp.com/speech_to_text';
+    final m = t.binding.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(const MethodChannel(speech), (c) async => true);
+    Future<void> networkError() async {
+      await m.handlePlatformMessage(speech, const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('notifyError', '{"errorMsg":"error_network","permanent":true}')), (_) {});
+      await _settle(t);
+    }
     await _boot(t, surah80, [80]);
-    final before = SyncService.instance.loadPlan().guestPoints;
     await t.tap(find.text('التسميع'));
     await t.pump();
-    await t.widget<RecitationScreen>(find.byType(RecitationScreen)).onCompleted(selfRevealed: true);
+    await t.tap(find.byIcon(Icons.mic).first);
     await _settle(t);
-    final plan = SyncService.instance.loadPlan();
-    expect([plan.guestPoints, plan.memorizedGlobalAyahs.isNotEmpty], [before, true]);
+    expect(find.byIcon(Icons.stop), findsOneWidget);
+    await networkError(); // نجرب التعرف الموجود على الموبايل
+    await networkError();
+    expect([find.textContaining('جهازك مش متصل بالنت').evaluate().length, find.byIcon(Icons.stop).evaluate().length], [1, 0]);
+    await t.tap(find.text('الورد اللي بعده'));
+    await _settle(t);
+    expect([find.textContaining('2 / 3').evaluate().length, find.textContaining('جهازك مش متصل بالنت').evaluate().length], [1, 0]);
+    expect(SyncService.instance.loadPlan().chunkIdx, 0);
+  });
+
+  testWidgets('تذكير التسجيل: بعد أول ورد فقط، و«بعدين» تخفيه أسبوعاً', (t) async {
+    final reminder = find.textContaining('سجّل دخولك عشان');
+    await _boot(t, surah80, [80]);
+    expect(reminder, findsNothing);
+    await _recite(t);
+    expect(reminder, findsOneWidget);
+    await t.tap(find.text('بعدين'));
+    await _settle(t);
+    expect(reminder, findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('sanad_sign_in_later', DateTime.now().subtract(const Duration(days: 8)).millisecondsSinceEpoch);
+    t.view.physicalSize = const Size(2400, 5000); // خط الاختبار أعرض من الخط الحقيقي
+    await t.pump();
+    await t.tap(find.text('الترتيب'));
+    await t.pump();
+    await t.tap(find.text('ورد اليوم').last);
+    await _settle(t);
+    expect(reminder, findsOneWidget);
+    await t.tap(find.text('سجّل دخول'));
+    await _settle(t);
+    expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
   test('حفظ على جهازين بدون نت يُجمع ولا يضيع منه شيء', () {

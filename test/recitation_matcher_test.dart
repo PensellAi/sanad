@@ -35,4 +35,66 @@ void main() {
     expect(preface('أعوذ بالله من الشيطان الرجيم سيقول', basmalah: false), 5);
     expect(preface('أعوذ برب الناس'), 0);
   });
+
+  group('المايك يبدأ نصاً جديداً بعد السكوت في نفس الجلسة', () {
+    final adiyat = 'وَإِنَّهُۥ لِحُبِّ ٱلْخَيْرِ لَشَدِيدٌ |۞ أَفَلَا يَعْلَمُ إِذَا بُعْثِرَ مَا فِى ٱلْقُبُورِ وَحُصِّلَ مَا فِى ٱلصُّدُورِ إِنَّ رَبَّهُم بِهِمْ يَوْمَئِذٍ لَّخَبِيرٌۢ'
+        .replaceAll('|۞ ', '۞').split(' ');
+    RecitationProgress start([List<String>? words]) =>
+        RecitationProgress(words ?? adiyat, basmalah: false)..begin()..newSession();
+
+    test('كل آية لوحدها، كما في سورة العاديات', () {
+      final p = start();
+      p.hear(['وإنه لحب الخير']);
+      p.hear(['وإنه لحب الخير لشديد']);
+      expect(p.revealed, 4);
+      p.hear(['أفلا']);
+      p.hear(['افلا يعلم اذا بعثر ما في القبور']);
+      expect([p.revealed, p.pending, p.unsure], [11, '', <int>{}]);
+      p.hear(['وحصل ما في الصدور']);
+      expect([p.revealed, p.pending], [15, '']);
+      p.hear(['ان ربهم بهم يومئذ لخبير']);
+      expect([p.done, p.unsure], [true, <int>{}]);
+    });
+    test('النتيجة النهائية ترجع بكل ما قيل', () {
+      final p = start();
+      p.hear(['وإنه لحب الخير لشديد']);
+      p.hear(['أفلا يعلم إذا']);
+      expect(p.revealed, 7);
+      p.hear(['وإنه لحب الخير لشديد أفلا يعلم إذا بعثر ما في القبور']);
+      expect([p.revealed, p.pending], [11, '']);
+    });
+    test('آية متكررة لا تُحتسب إلا لو قيلت مرتين', () {
+      final p = start('فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا إِنَّ مَعَ ٱلْعُسْرِ يُسْرًا'.split(' '));
+      for (final t in ['فإن', 'فإن مع', 'فإن مع العسر', 'فإن مع العسر يسرا', 'فإن مع العسر يسرا']) {
+        p.hear([t]);
+      }
+      expect(p.revealed, 4);
+      p.hear(['إن']);
+      p.hear(['إن مع العسر يسرا']);
+      expect(p.done, true);
+    });
+    test('تصحيح المايك لكلمة لا يكرر الاحتساب', () {
+      final p = start('لَآ أَعْبُدُ مَا تَعْبُدُونَ وَلَآ أَنتُمْ عَٰبِدُونَ مَآ أَعْبُدُ'.split(' '));
+      for (final t in ['لا', 'لا أعبد', 'لأعبد ما', 'لا أعبد ما تعبدون', 'لا أعبد ما تعبدون', 'لا أعبد ما تعبدون ولا']) {
+        p.hear([t]);
+      }
+      expect(p.revealed, 5);
+    });
+    test('كلام غريب بعد السكوت لا يكشف شيئاً', () {
+      final p = start();
+      p.hear(['وإنه لحب الخير لشديد']);
+      p.hear(['تعال نتغدى يا محمد']);
+      expect([p.revealed, p.pending], [4, 'تعال نتغدى يا محمد']);
+      p.hear(['أفلا يعلم إذا بعثر']);
+      expect(p.revealed, 8);
+    });
+    test('التلميح ثم نص جديد', () {
+      final p = start();
+      p.hear(['وإنه لحب الخير']);
+      p.hint();
+      expect(p.revealed, 4);
+      p.hear(['أفلا يعلم إذا']);
+      expect(p.revealed, 7);
+    });
+  });
 }

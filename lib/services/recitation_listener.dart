@@ -143,7 +143,7 @@ class RecitationListener {
         return _schedule(const Duration(milliseconds: 100));
       }
       needsInternet = true;
-      return _giveUp('مفيش نت، والمايك محتاجه. سمّع بصوتك واضغط الزرار يكشفلك كلمة كلمة');
+      return _giveUp('جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي');
     }
     switch (error) {
       case 'error_permission':

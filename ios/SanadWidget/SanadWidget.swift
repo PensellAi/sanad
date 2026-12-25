@@ -94,7 +94,7 @@ struct SanadWidgetEntryView: View {
                 .font(.system(size: 16, weight: .semibold, design: .serif))
                 .foregroundColor(entry.look.text)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.45)
 
             Spacer(minLength: 2)
             HStack {
