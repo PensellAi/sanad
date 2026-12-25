@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/error_reporter.dart';
 import '../services/leaderboard_service.dart';
 
 class LeaderboardScreen extends StatefulWidget {
@@ -53,7 +54,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     _loading = true;
     _failed = false;
     try {
-      final r = await LeaderboardService.instance.load(widget.uid);
+      final r = await LeaderboardService.instance.load(widget.uid, cacheKey: '${widget.myMonthlyPoints}|${widget.username}');
       if (!mounted || seq != _seq) return;
       setState(() {
         _loading = false;
@@ -62,7 +63,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         _myRank = r.myRank;
       });
     } catch (e) {
-      debugPrint('sanad: leaderboard failed: $e');
+      reportError('leaderboard failed', e);
       if (mounted && seq == _seq) {
         setState(() {
           _loading = false;

@@ -15,6 +15,7 @@ import 'screens/update_banner.dart';
 import 'screens/wird_navigation.dart';
 import 'services/audio_service.dart';
 import 'services/cloud_service.dart';
+import 'services/error_reporter.dart';
 import 'services/leaderboard_service.dart';
 import 'services/sync_service.dart';
 import 'services/update_service.dart';
@@ -25,12 +26,12 @@ import 'models/wird_source.dart';
 import 'models/cloud_progress.dart';
 import 'models/quran_meta.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await CloudService.instance.init();
-  await SyncService.instance.init();
-  runApp(const SanadApp());
-}
+Future<void> main() => runReported(() async {
+      WidgetsFlutterBinding.ensureInitialized();
+      await CloudService.instance.init();
+      await SyncService.instance.init();
+      runApp(const SanadApp());
+    });
 
 class SanadApp extends StatelessWidget {
   const SanadApp({super.key});
@@ -92,7 +93,7 @@ class _SplashGateState extends State<SplashGate> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(28),
-              child: Image.asset('assets/images/sanad_mascot.png', width: 108, height: 108, fit: BoxFit.cover),
+              child: Image.asset('assets/images/sanad_mascot.webp', width: 108, height: 108, fit: BoxFit.cover),
             ),
             const SizedBox(height: 14),
             const Text('سند', style: TextStyle(color: Color(0xFF1B5E4A), fontSize: 36, fontWeight: FontWeight.w800)),
@@ -137,6 +138,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _pushTimer?.cancel();
     _widgetClicks?.cancel();
     _userChanges?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -145,7 +147,10 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
+    if (state != AppLifecycleState.resumed) {
+      if (_pushTimer?.isActive ?? false) unawaited(_push());
+      return;
+    }
     setState(_guestDailyOpen);
     UpdateService.instance.check();
     // التقدم ممكن يكون اتغير من الموقع. لا نقاطع تسميعاً مفتوحاً.
@@ -234,11 +239,14 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         await _loadCurrentSource();
       }
     } catch (e) {
-      debugPrint('sanad: cloud load failed: $e');
+      reportError('cloud load failed', e);
       return;
     }
     await _cloudStep(uid, seq, () async {
+      final registered = '$uid|${_plan.refCode}';
+      if (_sync.registeredRefCode == registered) return;
       final code = await _cloud.registerRefCode(uid, _plan.refCode);
+      await _sync.setRegisteredRefCode('$uid|$code');
       if (seq == _authSeq && code != _plan.refCode) {
         _plan = _plan.copyWith(refCode: code);
         await _persist();
@@ -253,7 +261,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     try {
       await step();
     } catch (e) {
-      debugPrint('sanad: cloud step failed: $e');
+      reportError('cloud step failed', e);
     }
   }
 
@@ -293,17 +301,23 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     await _sync.savePlan(_plan);
     if (_isGuest) return;
     await _sync.setDirty(true);
-    unawaited(_push());
+    // إتمام الورد يحفظ مرتين متتاليتين (التقدم ثم النقاط): نجمعهما في كتابة واحدة.
+    // لو أُغلق التطبيق قبلها، dirty محفوظ على الجهاز ويُرفع المرة القادمة.
+    _pushTimer?.cancel();
+    _pushTimer = Timer(CloudService.pushDelay, _push);
   }
 
+  Timer? _pushTimer;
+
   Future<void> _push() async {
+    _pushTimer?.cancel();
     final uid = _sync.ownerUid, rev = _saveRev;
     if (uid.isEmpty || uid != _syncUid || !_plan.cloudSyncEnabled) return;
     try {
       await _cloud.pushProfile(uid, _plan);
       if (rev == _saveRev && uid == _sync.ownerUid) await _sync.setDirty(false);
     } catch (e) {
-      debugPrint('sanad: progress sync failed: $e');
+      reportError('progress sync failed', e);
     }
   }
 
@@ -367,7 +381,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     try {
       next = await load();
     } catch (e) {
-      debugPrint('sanad: wird not loaded: $e');
+      reportError('wird not loaded', e);
       if (mounted) _toast('تعذّر تحميل الورد. اتأكد من الإنترنت وجرّب تاني');
     }
     if (!mounted) return false;
@@ -617,7 +631,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.asset('assets/images/sanad_mascot.png', width: 36, height: 36, fit: BoxFit.cover),
+              child: Image.asset('assets/images/sanad_mascot.webp', width: 36, height: 36, fit: BoxFit.cover),
             ),
             const SizedBox(width: 10),
             const Column(

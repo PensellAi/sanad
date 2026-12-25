@@ -4,6 +4,8 @@ import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/widget_theme.dart';
 import '../models/wird_plan.dart';
+import 'error_reporter.dart';
+import 'quran_api_service.dart';
 
 class SyncService {
   SyncService._();
@@ -19,11 +21,12 @@ class SyncService {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+    await QuranApiService.deleteOldCache(_prefs);
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       try {
         await HomeWidget.setAppGroupId(_appGroupId);
       } catch (e) {
-        debugPrint('sanad: app group unavailable: $e');
+        reportError('app group unavailable', e);
       }
     }
   }
@@ -67,6 +70,10 @@ class SyncService {
     } catch (_) {}
   }
 
+  /// كود الدعوة المسجّل فعلاً على السيرفر: لا نعيد التأكد منه مع كل فتح.
+  String? get registeredRefCode => _prefs.getString('sanad_ref_registered');
+  Future<void> setRegisteredRefCode(String v) => _prefs.setString('sanad_ref_registered', v);
+
   Future<void> clearGuest() => _prefs.remove(_planKey);
 
   /// تغييرات لم يؤكد السيرفر استلامها بعد.
@@ -82,7 +89,7 @@ class SyncService {
     try {
       await _writeHomeWidget(wird, theme);
     } catch (e) {
-      debugPrint('sanad: home widget update failed: $e');
+      reportError('home widget update failed', e);
     }
   }
 
@@ -96,7 +103,7 @@ class SyncService {
       await HomeWidget.saveWidgetData<int>('wird_today_idx', today);
       await HomeWidget.updateWidget(qualifiedAndroidName: _qualifiedWidgetName, iOSName: _iOSWidgetName);
     } catch (e) {
-      debugPrint('sanad: home widget list failed: $e');
+      reportError('home widget list failed', e);
     }
   }
 

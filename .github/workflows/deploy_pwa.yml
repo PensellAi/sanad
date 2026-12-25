@@ -27,6 +27,13 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      # لو تعذّر البناء، ننشر styles.css الموجود في المستودع
+      - name: Build the stylesheet
+        continue-on-error: true
+        run: |
+          npx --yes tailwindcss@3.4.17 -c tools/tailwind.config.js -i tools/tailwind.css -o "$RUNNER_TEMP/styles.css" --minify
+          cp "$RUNNER_TEMP/styles.css" styles.css
+
       # الموقع يقارن رقمه بـ version.json ليعرف أن هناك تحديثاً
       - name: Stamp the version
         run: |

@@ -1,4 +1,8 @@
-const CACHE_NAME = 'sanad-pwa-v3';
+// نسخة جديدة من الاسم تحذف كل ما خُزّن قبلها (v3 كانت تخزّن حتى ملفات الصوت بلا حد).
+const CACHE_NAME = 'sanad-pwa-v4';
+// ملفات رقم إصدارها في اسمها: لا تتغير، فنأخذها من الجهاز مباشرة.
+const FIXED = /\/assets\/quran\/|^https:\/\/www\.gstatic\.com\/firebasejs\/|^https:\/\/fonts\.gstatic\.com\//;
+const FONT_LIST = 'https://fonts.googleapis.com/';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -11,14 +15,29 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || event.request.url.includes('/version.json')) return;
-  event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
-        return res;
-      })
-      .catch(() => caches.match(event.request))
-  );
+  const { request } = event, { url } = request;
+  if (request.method !== 'GET' || url.includes('/version.json')) return;
+  const fixed = FIXED.test(url);
+  // الصوت وقاعدة البيانات وأي موقع آخر: مباشرة بدون تخزين
+  if (!fixed && !url.startsWith(self.location.origin) && !url.startsWith(FONT_LIST)) return;
+
+  const saved = () => caches.match(request, { ignoreSearch: request.mode === 'navigate' });
+  const online = () => fetch(request).then((res) => {
+    if (res.ok && res.status === 200) {
+      const copy = res.clone();
+      caches.open(CACHE_NAME).then((c) => c.put(request, copy)).catch(() => {});
+    }
+    return res;
+  });
+
+  event.respondWith(fixed ? saved().then((hit) => hit || online()) : networkFirst(online, saved));
 });
+
+// الشبكة أولاً. لو أخطأت أو تأخرت ٦ ثوانٍ، نعرض المحفوظ إن وُجد.
+async function networkFirst(online, saved) {
+  const network = online();
+  const late = new Promise((done) => setTimeout(done, 6000));
+  const first = await Promise.race([network, late]).catch(() => null);
+  if (first && first.status < 500) return first;
+  return (await saved()) || network;
+}

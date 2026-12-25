@@ -16,25 +16,26 @@ import 'package:sanad/screens/load_error_view.dart';
 import 'package:sanad/screens/recitation_screen.dart';
 import 'package:sanad/screens/settings_screen.dart';
 import 'package:sanad/services/audio_service.dart';
+import 'package:sanad/services/quran_api_service.dart';
 import 'package:sanad/services/sync_service.dart';
 import 'package:sanad/services/update_service.dart';
 import 'package:just_audio/just_audio.dart';
 
-// سور وهمية: كل سورة 6 آيات × 10 كلمات = 3 أوراد
-Map<String, Object> _seed(WirdPlan plan, List<int> surahs) => {
-      'sanad_wird_plan_v2': jsonEncode(plan.toMap()),
-      for (final s in surahs)
-        'sanad_raw_surah_v3_$s': jsonEncode({
-          'data': {
-            'number': s,
-            'name': 'سورة $s',
-            'ayahs': [
-              for (var a = 1; a <= 6; a++)
-                {'number': s * 100 + a, 'numberInSurah': a, 'text': List.filled(10, 'كلمة').join(' ')},
-            ],
-          },
-        }),
+// سور وهمية: كل سورة 6 آيات × 10 كلمات = 3 أوراد. أي سورة أخرى يفشل تحميلها.
+void _fakeSurahs(List<int> surahs) {
+  QuranApiService.testSource = (kind, s) async {
+    if (kind != 'surah' || !surahs.contains(s)) throw Exception('not available');
+    return {
+      'number': s,
+      'name': 'سورة $s',
+      'ayahs': [
+        for (var a = 1; a <= 6; a++)
+          {'number': s * 100 + a, 'numberInSurah': a, 'text': List.filled(10, 'كلمة').join(' ')},
+      ],
     };
+  };
+  addTearDown(() => QuranApiService.testSource = null);
+}
 
 const _channel = MethodChannel('home_widget');
 final _saved = <String, Object?>{};
@@ -50,7 +51,8 @@ Future<void> _settle(WidgetTester t) async {
 Future<void> _boot(WidgetTester t, WirdPlan plan, List<int> surahs, {bool widgetFails = false}) async {
   t.view.physicalSize = const Size(1200, 5000);
   addTearDown(t.view.reset);
-  SharedPreferences.setMockInitialValues(_seed(plan, surahs));
+  SharedPreferences.setMockInitialValues({'sanad_wird_plan_v2': jsonEncode(plan.toMap()), 'sanad_raw_surah_v3_1': 'old'});
+  _fakeSurahs(surahs);
   _saved.clear();
   _appGroup = null;
   final m = t.binding.defaultBinaryMessenger;
@@ -74,6 +76,7 @@ void _openFromWidget(String uri) => TestDefaultBinaryMessengerBinding.instance.d
 class _FakePlayer extends Fake implements AudioPlayer {
   final state = StreamController<ProcessingState>.broadcast();
   final urls = <int>[];
+  Set<int> broken = {};
   @override
   Stream<ProcessingState> get processingStateStream => state.stream;
   @override
@@ -81,6 +84,7 @@ class _FakePlayer extends Fake implements AudioPlayer {
   @override
   Future<Duration?> setUrl(String url, {Map<String, String>? headers, Duration? initialPosition, bool preload = true, dynamic tag}) async {
     urls.add(int.parse(url.split('/').last.split('.').first));
+    if (broken.contains(urls.last)) throw Exception('404');
     return null;
   }
 
@@ -277,6 +281,38 @@ void main() {
     await t.tap(find.text('التسميع'));
     await t.pump();
     expect(find.textContaining('تحديث جديد'), findsNothing);
+  });
+
+  testWidgets('آية لا تعمل: محاولة ثانية ثم التي بعدها، ونتوقف لو الخدمة واقفة', (t) async {
+    final player = _FakePlayer()..broken = {8001};
+    SanadAudioService.newPlayer = () => player;
+    final audio = SanadAudioService.forTest();
+    unawaited(audio.play([8001, 8002, 8003]));
+    await t.pump();
+    expect(player.urls, [8001]);
+    await t.pump(const Duration(seconds: 1));
+    expect([player.urls, audio.isPlaying.value], [[8001, 8001, 8002], true]);
+    player.broken = {8001, 8002, 8003};
+    player.urls.clear();
+    await audio.stop();
+    unawaited(audio.play([8001, 8002, 8003]));
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect([player.urls.length, audio.isPlaying.value], [6, false]);
+  });
+
+  test('نص المصحف المرفق كامل، والسور والأجزاء مقسومة صح', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final api = QuranApiService.instance;
+    final surahs = await api.fetchAllSurahs();
+    expect([for (final s in surahs) s.numberOfAyahs], surahAyahCounts);
+    List<int> ids(List<DailyWird> w) => [for (final x in w) ...x.globalAyahNumbers];
+    final all = List.generate(6236, (i) => i + 1);
+    expect([for (var s = 1; s <= 114; s++) ...ids(await api.fetchSurahChunks(s))], all);
+    expect([for (var j = 1; j <= 30; j++) ...ids(await api.fetchJuzChunks(j))], all);
+    expect((await api.fetchJuzChunks(30)).first.surahNumber, 78);
+    expect((await api.fetchSurahChunks(114)).last.pageNumber, 604);
   });
 
   test('المحفوظ يُقسم لنطاقات متتالية داخل كل سورة', () {

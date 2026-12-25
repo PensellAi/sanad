@@ -11,30 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="سند">
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            parchment: '#FAF7F0',
-            cream: '#F3EFE6',
-            emerald: { deep: '#1B5E4A', dark: '#144839', soft: '#E8F2EE' },
-            gold: { muted: '#C5A059', light: '#F7F1E3', dark: '#9C7B37' },
-            ink: '#1F2D27',
-            muted: '#5F7069'
-          },
-          fontFamily: {
-            ui: ['Cairo', 'Tahoma', 'Arial', 'sans-serif'],
-            mushaf: ['Amiri', 'Traditional Arabic', 'Times New Roman', 'serif']
-          }
-        }
-      }
-    };
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" crossorigin>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
@@ -179,16 +158,14 @@
     .notif-slide { animation: notifIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     @keyframes notifIn { from { opacity: 0; transform: translateY(-18px); } to { opacity: 1; transform: translateY(0); } }
   </style>
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body class="text-ink antialiased">
 
   <!-- SPLASH SCREEN -->
   <div id="splashScreen" role="presentation">
     <div class="splash-logo-wrap w-28 h-28 rounded-3xl overflow-hidden shadow-2xl shadow-emerald-deep/35 mb-5 border-2 border-gold-muted/70">
-      <img src="data:image/jpeg;base64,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" alt="شخصية سند" class="w-full h-full object-cover">
+      <img src="assets/images/logo.webp" alt="شخصية سند" class="w-full h-full object-cover">
     </div>
     <h1 class="splash-text text-5xl font-extrabold text-emerald-deep tracking-tight">سند</h1>
     <p class="splash-text text-sm font-bold text-gold-dark mt-2">المصحف كامل · حفص عن عاصم</p>
@@ -215,7 +192,7 @@
     <header class="flex items-center justify-between gap-3 mb-4">
       <div class="flex items-center gap-3">
         <div class="w-11 h-11 rounded-2xl overflow-hidden shadow-md shadow-emerald-deep/25 border border-gold-muted/60 shrink-0">
-          <img src="data:image/jpeg;base64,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" alt="سند" class="w-full h-full object-cover">
+          <img src="assets/images/logo.webp" alt="سند" class="w-full h-full object-cover">
         </div>
         <div>
           <h1 class="text-2xl font-extrabold text-emerald-deep leading-tight">سند</h1>
@@ -728,10 +705,52 @@
       { title: 'سند · اختبار مفاجئ', body: 'تحدي سريع: افتكر آخر ورد حفظته واملأ الصفحة بأرقام الآيات!' }
     ];
 
-    // النسخ المخزنة قديماً (v4) تحتوي نصاً ناقص الرموز — تُحذف نهائياً.
+    // كان نص كل سورة يُخزَّن هنا. الآن النص كله في ملف واحد مع الموقع: نحذف النسخ القديمة.
     try {
-      Object.keys(localStorage).filter(k => /^sanad_(surah|juz)_v4_\d+$/.test(k)).forEach(k => localStorage.removeItem(k));
+      Object.keys(localStorage).filter(k => /^sanad_(surah|juz)_v\d+_/.test(k)).forEach(k => localStorage.removeItem(k));
     } catch (e) {}
+
+    const APP_BUILD = 'dev'; // يستبدله النشر برقم النسخة (deploy_pwa.yml)
+
+    // ===== الاتصال بأي خدمة خارجية =====
+    const sleep = ms => new Promise(done => setTimeout(done, ms));
+    function withTimeout(promise, ms) {
+      let timer;
+      return Promise.race([promise, new Promise((_, fail) => { timer = setTimeout(() => fail(new Error('timeout')), ms); })]).finally(() => clearTimeout(timer));
+    }
+    // مهلة لكل محاولة، ثم إعادة بعد وقت يزيد عشوائياً حتى لا يعود كل المستخدمين في نفس اللحظة.
+    // خطأ من نوع 4xx لا يتغير بالإعادة، ما عدا 408 و 429.
+    async function fetchRetry(url, options = {}, { tries = 3, timeout = 15000 } = {}) {
+      for (let attempt = 1; ; attempt++) {
+        let error;
+        try {
+          const res = await fetch(url, { ...options, signal: AbortSignal.timeout ? AbortSignal.timeout(timeout) : undefined });
+          if (res.ok) return res;
+          error = Object.assign(new Error(`HTTP ${res.status}`), { final: res.status < 500 && ![408, 429].includes(res.status) });
+        } catch (e) { error = e; }
+        if (error.final || attempt >= tries) throw error;
+        await sleep(500 * 2 ** (attempt - 1) * (0.5 + Math.random()));
+      }
+    }
+
+    // ===== الأخطاء: تصل إلى Sentry لو كُتب رقم المشروع (DSN) هنا =====
+    const SENTRY_DSN = '';
+    let errorsSent = 0;
+    if (SENTRY_DSN) {
+      const script = document.createElement('script');
+      script.src = 'vendor/sentry.min.js';
+      script.onload = () => Sentry.init({
+        dsn: SENTRY_DSN, release: APP_BUILD, sendDefaultPii: false,
+        beforeSend: event => (++errorsSent > 10 ? null : event) // عطل متكرر عند مستخدم واحد لا يستهلك الباقة
+      });
+      document.head.appendChild(script);
+    }
+    function reportError(where, e) {
+      const code = (e && (e.code || e.message)) || String(e);
+      console.warn(`sanad: ${where}`, code);
+      // انقطاع الإنترنت عند المستخدم ليس عطلاً عندنا
+      if (window.Sentry && navigator.onLine && code !== 'unavailable') Sentry.captureException(e instanceof Error ? e : new Error(String(code)), { tags: { where, code } });
+    }
 
     function newRefCode() {
       const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -977,39 +996,36 @@
       return out.length ? out : [FALLBACK_CHUNK];
     }
 
-    async function fetchSurahChunks(n) {
-      const k = `sanad_surah_v5_${n}`;
-      try { const c = localStorage.getItem(k); if (c) return JSON.parse(c); } catch (e) {}
-      const json = await (await fetch(`https://api.alquran.cloud/v1/surah/${n}/quran-uthmani`)).json();
-      if (!json || json.code !== 200) throw new Error('API');
-      const chunks = buildFourLineChunks(json.data.ayahs, json.data.name, json.data.number);
-      try { localStorage.setItem(k, JSON.stringify(chunks)); } catch (e) {}
-      return chunks;
+    // نص المصحف كله ملف واحد مع الموقع (١١٤ سورة)، بدل خدمة خارجية قد تتوقف أو ترفض عند الزحام.
+    let quranFile = null;
+    function loadQuran() {
+      quranFile ||= fetchRetry('./assets/quran/quran-v1.json').then(res => res.json()).then(q => {
+        const ayahs = [];
+        let juz = 0, page = 0;
+        q.surahs.forEach((surah, i) => surah.ayahs.forEach((text, k) => {
+          const number = ayahs.length + 1;
+          if (q.juz[juz] === number) juz++;
+          if (q.page[page] === number) page++;
+          ayahs.push({ number, numberInSurah: k + 1, text, juz, page, surah: { number: i + 1, name: surah.name } });
+        }));
+        return ayahs;
+      });
+      quranFile.catch(() => { quranFile = null; }); // المحاولة التالية تبدأ من جديد
+      return quranFile;
     }
-
-    async function fetchJuzChunks(n) {
-      const k = `sanad_juz_v5_${n}`;
-      try { const c = localStorage.getItem(k); if (c) return JSON.parse(c); } catch (e) {}
-      const json = await (await fetch(`https://api.alquran.cloud/v1/juz/${n}/quran-uthmani`)).json();
-      if (!json || json.code !== 200) throw new Error('API');
-      const chunks = buildFourLineChunks(json.data.ayahs, `الجزء ${toAr(n)}`, 0);
-      try { localStorage.setItem(k, JSON.stringify(chunks)); } catch (e) {}
-      return chunks;
-    }
+    const surahAyahs = async n => (await loadQuran()).filter(a => a.surah.number === n);
+    const juzAyahs = async n => (await loadQuran()).filter(a => a.juz === n);
+    const fetchSurahChunks = async n => buildFourLineChunks(await surahAyahs(n), '', n);
+    const fetchJuzChunks = async n => buildFourLineChunks(await juzAyahs(n), '', 0);
 
     async function loadSurahList() {
       const select = document.getElementById('surahSelect');
       try {
-        const c = localStorage.getItem('sanad_surah_v4_list');
-        if (c) state.surahList = JSON.parse(c);
-        else {
-          const json = await (await fetch('https://api.alquran.cloud/v1/surah')).json();
-          if (json && json.code === 200) {
-            state.surahList = json.data;
-            try { localStorage.setItem('sanad_surah_v4_list', JSON.stringify(state.surahList)); } catch (e) {}
-          }
-        }
+        const counts = new Map();
+        (await loadQuran()).forEach(a => counts.set(a.surah.number, { number: a.surah.number, name: a.surah.name, numberOfAyahs: a.numberInSurah }));
+        state.surahList = [...counts.values()];
       } catch (e) {
+        reportError('quran file', e);
         state.surahList = [{ number: 112, name: 'سُورَةُ الإِخْلَاصِ', numberOfAyahs: 4 }, { number: 1, name: 'سُورَةُ الفَاتِحَةِ', numberOfAyahs: 7 }];
       }
       select.innerHTML = '';
@@ -1334,6 +1350,20 @@
       document.getElementById('boardThemeBar').style.width = `${next < THEMES.length ? Math.max(0, Math.min(100, totalPoints() - (next - 1) * 100)) : 100}%`;
     }
 
+    // كل فتحة للترتيب تكلّف ٢٠ قراءة من الباقة: نحتفظ بها ٥ دقائق، إلا لو تغيّرت نقاط المستخدم أو اسمه.
+    let boardCache = { key: '', at: 0, data: null };
+    async function fetchBoard(uid) {
+      const points = state.stats.points[monthKey()] || 0;
+      const key = [uid, monthKey(), points, publicName()].join('|');
+      if (boardCache.key === key && Date.now() - boardCache.at < 5 * 60000) return boardCache.data;
+      const top = await withTimeout(
+        fbDb.collection(BOARD).doc(monthKey()).collection('users').orderBy('monthlyPoints', 'desc').limit(20).get({ source: 'server' }), 15000);
+      const rows = top.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const data = { rows, ahead: points && !rows.some(d => d.id === uid) ? await countAhead(points) : null };
+      boardCache = { key, at: Date.now(), data };
+      return data;
+    }
+
     let boardSeq = 0;
     async function loadBoard() {
       const seq = ++boardSeq, uid = syncUid;
@@ -1344,16 +1374,12 @@
       document.getElementById('boardName').value = publicName();
       msg.textContent = 'جاري تحميل الترتيب...';
       try {
-        const [top, me] = await Promise.all([
-          fbDb.collection(BOARD).doc(monthKey()).collection('users').orderBy('monthlyPoints', 'desc').limit(20).get({ source: 'server' }),
-          boardRef(uid).get({ source: 'server' })
-        ]);
+        const { rows, ahead } = await fetchBoard(uid);
         if (seq !== boardSeq || uid !== syncUid) return;
-        let last = null, rank = 0, inTop = false;
-        top.docs.forEach((doc, i) => {
-          const d = doc.data(), isMe = doc.id === uid;
+        let last = null, rank = 0;
+        rows.forEach((d, i) => {
+          const isMe = d.id === uid;
           if (d.monthlyPoints !== last) { rank = i + 1; last = d.monthlyPoints; } // المتساوون في النقاط لهم نفس الترتيب
-          inTop = inTop || isMe;
           const row = document.createElement('div');
           row.className = `flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-sm font-bold ${isMe ? 'bg-emerald-soft border-emerald-deep/30' : i < 3 ? 'bg-gold-light border-gold-muted/60' : 'bg-white border-gold-muted/25'}`;
           const cell = (text, cls) => { const e = document.createElement('span'); e.textContent = text; e.className = cls; row.appendChild(e); };
@@ -1362,21 +1388,19 @@
           cell(`${toAr(d.monthlyPoints)} نقطة`, 'text-emerald-deep font-extrabold shrink-0');
           list.appendChild(row);
         });
-        msg.textContent = top.empty ? 'لسه مفيش نقاط الشهر ده — كن أول واحد!' : '';
-        if (me.exists && !inTop) {
-          const points = me.data().monthlyPoints, ahead = await countAhead(points);
-          if (seq !== boardSeq || uid !== syncUid) return;
-          mine.textContent = `ترتيبك: ${toAr(ahead + 1)} · ${toAr(points)} نقطة`;
+        msg.textContent = !rows.length ? 'لسه مفيش نقاط الشهر ده — كن أول واحد!' : '';
+        if (ahead !== null) {
+          mine.textContent = `ترتيبك: ${toAr(ahead + 1)} · ${toAr(state.stats.points[monthKey()])} نقطة`;
           mine.classList.remove('hidden');
         }
       } catch (e) {
-        console.warn('sanad: board load failed', e.code || e);
+        reportError('board load failed', e);
         if (seq === boardSeq) msg.textContent = 'تعذّر تحميل الترتيب. اتأكد من الإنترنت وافتح التبويب تاني.';
       }
     }
     // عدد من نقاطهم أعلى: استعلام تجميع على السيرفر بدل قراءة كل المستخدمين (غير متاح في مكتبة compat).
     async function countAhead(points) {
-      const res = await fetch(`${FIRESTORE_REST}/projects/${firebaseConfig.projectId}/databases/(default)/documents/${BOARD}/${monthKey()}:runAggregationQuery`, {
+      const res = await fetchRetry(`${FIRESTORE_REST}/projects/${firebaseConfig.projectId}/databases/(default)/documents/${BOARD}/${monthKey()}:runAggregationQuery`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${await fbAuth.currentUser.getIdToken()}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ structuredAggregationQuery: {
@@ -1384,7 +1408,6 @@
           structuredQuery: { from: [{ collectionId: 'users' }], where: { fieldFilter: { field: { fieldPath: 'monthlyPoints' }, op: 'GREATER_THAN', value: { integerValue: String(points) } } } }
         } })
       });
-      if (!res.ok) throw new Error(`count ${res.status}`);
       return Number((await res.json())[0].result.aggregateFields.n.integerValue);
     }
 
@@ -1480,8 +1503,20 @@
     // عنصر صوت واحد فقط، فلا يمكن أن يعمل تشغيلان معاً
     const player = new Audio();
     let playRun = 0;
-    player.onended = () => { if (state.isPlayingAudio) { state.audioCursor++; playNextAyahAudio(); } };
-    player.onerror = () => { if (state.isPlayingAudio) { stopAudio(); showToast('تعذّر تشغيل الصوت حالياً'); } };
+    let audioFailures = 0, srcRun = 0;
+    player.onended = () => { if (state.isPlayingAudio) { audioFailures = 0; state.audioCursor++; playNextAyahAudio(); } };
+    player.onerror = () => { if (state.isPlayingAudio) audioFailed(srcRun); };
+    // آية لم تُحمّل: محاولة ثانية، ثم نكمل بالتي بعدها، ونتوقف بعد ٣ آيات ورا بعض (الخدمة واقفة أو لا يوجد إنترنت).
+    async function audioFailed(run, e) {
+      if (run !== playRun) return;
+      const retry = ++playRun; // الخطأ يصل مرتين: من play() ومن onerror
+      audioFailures++;
+      if (audioFailures >= 6 || (e && e.name === 'NotAllowedError')) { stopAudio(); showToast('تعذّر تشغيل الصوت حالياً'); return; }
+      await sleep(audioFailures % 2 ? 1000 : 0);
+      if (retry !== playRun || !state.isPlayingAudio) return;
+      if (audioFailures % 2 === 0) state.audioCursor++;
+      playNextAyahAudio();
+    }
     function stopAudio() {
       state.isPlayingAudio = false; playRun++;
       try { player.pause(); } catch (e) {}
@@ -1490,15 +1525,16 @@
     function playNextAyahAudio() {
       if (!state.isPlayingAudio) return;
       if (state.audioCursor >= state.audioQueue.length) { wirdPlayed(); return; }
-      const run = ++playRun;
+      const run = srcRun = ++playRun;
       player.src = `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${state.audioQueue[state.audioCursor]}.mp3`;
-      Promise.resolve(player.play()).catch(() => { if (run === playRun) { stopAudio(); showToast('تعذّر تشغيل الصوت حالياً'); } });
+      Promise.resolve(player.play()).catch(e => audioFailed(run, e));
     }
     function playShown() {
       state.audioQueue = [...(getCurrentChunk().globalAyahNumbers || [])];
       if (!state.audioQueue.length) return;
       stopDemo(); if (state.isListening) stopListening();
       setAudioSession('auto');
+      if (!state.isPlayingAudio) audioFailures = 0;
       state.isPlayingAudio = true; state.audioCursor = 0;
       renderNav(); playNextAyahAudio();
     }
@@ -1789,19 +1825,6 @@
     const rangeKind = () => document.querySelector('[name=rangeKind]:checked').value;
     let rangeAyahs = [], rangeSeq = 0;
     const fillSelect = (el, labels, value) => { el.replaceChildren(...labels.map((t, i) => new Option(t, i + 1))); el.value = value; };
-    // الآيات من الأوراد المحفوظة على الجهاز، حتى لا نخزن النص مرتين
-    function ayahsOf(chunks) {
-      const out = [];
-      chunks.forEach(c => {
-        let words = [], n = 0;
-        c.lines.flat().forEach(t => {
-          if (!t.ayah) { words.push(t.text); return; }
-          out.push({ number: c.globalAyahNumbers[n++], numberInSurah: Number(t.ayah.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))), text: words.join(' '), page: c.pageNumber, surah: { number: c.surahNumber, name: c.surahTitle } });
-          words = [];
-        });
-      });
-      return out;
-    }
     function fillRangeNumbers() {
       if (rangeKind() === 'juz') fillSelect(rangeEl('rangeNumber'), Array.from({ length: 30 }, (_, i) => `الجزء ${toAr(i + 1)}`), 30);
       else {
@@ -1815,7 +1838,7 @@
       rangeAyahs = []; setRangeReady(false); rangeEl('rangeMsg').classList.add('hidden');
       if (!n) return;
       try {
-        const ayahs = ayahsOf(await (juz ? fetchJuzChunks(n) : fetchSurahChunks(n)));
+        const ayahs = await (juz ? juzAyahs(n) : surahAyahs(n));
         if (seq !== rangeSeq) return;
         const labels = ayahs.map(a => (juz ? `${cleanDisplayText(a.surah.name)} · ` : '') + `آية ${toAr(a.numberInSurah)}`);
         fillSelect(rangeEl('rangeFrom'), labels, 1); fillSelect(rangeEl('rangeTo'), labels, labels.length);
@@ -1898,15 +1921,31 @@
       measurementId: "G-2KX6DZY0LK"
     };
 
-    try {
-      if (window.firebase && !firebase.apps.length) {
-        firebase.initializeApp(firebaseConfig);
+    // الحسابات تُحمّل بعد ظهور الصفحة: لو Firebase بطيء أو واقف، الحفظ والتسميع يعملان على الجهاز.
+    const loadScript = src => withTimeout(new Promise((done, fail) => {
+      const el = document.createElement('script');
+      el.src = src; el.crossOrigin = 'anonymous'; el.onload = done; el.onerror = () => fail(new Error('load ' + src));
+      document.head.appendChild(el);
+    }), 20000);
+    let firebaseStarting = false;
+    async function startFirebase() {
+      if (fbDb || firebaseStarting) return;
+      firebaseStarting = true;
+      for (let attempt = 1; attempt <= 3 && !fbDb; attempt++) {
+        try {
+          for (const part of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/10.12.5/firebase-${part}-compat.js`);
+          if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+          fbAuth = firebase.auth();
+          fbDb = firebase.firestore();
+        } catch (e) {
+          if (attempt === 3) reportError('firebase load', e);
+          else await sleep(2000 * attempt);
+        }
       }
-      if (window.firebase) {
-        fbAuth = firebase.auth();
-        fbDb = firebase.firestore();
-      }
-    } catch (e) {}
+      firebaseStarting = false;
+      if (fbDb) watchAccount(); else guestDailyOpen();
+    }
+    window.addEventListener('online', startFirebase);
 
     // Track incoming referral code (?ref=CODE)
     try {
@@ -1937,18 +1976,28 @@
     }
 
     let deletingAccount = false;
-    async function pushToFirestore() {
+    // إتمام الورد يحفظ مرتين متتاليتين (التقدم ثم النقاط): نجمعهما في كتابة واحدة.
+    // لو أُغلقت الصفحة قبلها، dirty محفوظ على الجهاز ويُرفع المرة القادمة.
+    let pushDelay = 1500, pushTimer = 0;
+    function pushToFirestore() { clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, pushDelay); }
+    document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) pushNow(); });
+    async function pushNow() {
+      clearTimeout(pushTimer);
       const user = fbAuth && fbAuth.currentUser;
       if (!fbDb || !user || deletingAccount || syncUid !== user.uid || ownerUid !== user.uid) return;
       const rev = saveRev;
       try {
         await fbDb.collection('users').doc(user.uid).set(progressDoc(user), { merge: true });
         if (rev === saveRev && ownerUid === user.uid) { dirty = false; writeLocal(); }
-      } catch (e) { console.warn('sanad: progress sync failed', e.code || e); }
+      } catch (e) { reportError('progress sync failed', e); }
     }
 
     // نقطة الفتح اليومي (وتنشئ سجل الشهر أول مرة)
+    let openedOn = ''; // سُجّل اليوم: لا نعيد قراءته مع كل ورد
+    const openKey = uid => `${uid}|${new Date().toISOString().slice(0, 10)}`;
     async function recordDailyOpen(uid) {
+      const key = openKey(uid);
+      if (openedOn === key) return;
       const ref = boardRef(uid), month = monthKey();
       const points = await fbDb.runTransaction(async tx => {
         const snap = await tx.get(ref);
@@ -1961,6 +2010,7 @@
         }
         return snap.data().monthlyPoints;
       });
+      openedOn = key;
       setMonthPoints(uid, month, points);
     }
 
@@ -1979,15 +2029,17 @@
           return d.monthlyPoints + 1;
         });
         setMonthPoints(uid, month, points);
-      } catch (e) { console.warn('sanad: wird point not counted', e.code || e); }
+      } catch (e) { reportError('wird point not counted', e); }
     }
 
     async function registerRefCode(uid) {
+      const done = () => { try { localStorage.setItem('sanad_ref_registered', `${uid}|${state.stats.refCode}`); } catch (e) {} };
+      try { if (localStorage.getItem('sanad_ref_registered') === `${uid}|${state.stats.refCode}`) return; } catch (e) {}
       for (let i = 0; i < 3; i++) {
         const ref = fbDb.collection('ref_codes').doc(state.stats.refCode);
         const snap = await ref.get();
-        if (snap.exists && snap.data().uid === uid) return;
-        if (!snap.exists) { await ref.set({ uid }); return; }
+        if (snap.exists && snap.data().uid === uid) { done(); return; }
+        if (!snap.exists) { await ref.set({ uid }); done(); return; }
         state.stats.refCode = newRefCode(); saveState();
       }
     }
@@ -2022,7 +2074,7 @@
             await batch.commit();
             return;
           }
-        } catch (e) { console.warn('sanad: referral not accepted', e.code || e); }
+        } catch (e) { reportError('referral not accepted', e); }
       }
       await userRef.set(progressDoc(user));
     }
@@ -2063,10 +2115,10 @@
         writeLocal();
         if (dirty) pushToFirestore();
         await loadCurrentSource();
-      } catch (e) { console.warn('sanad: cloud load failed', e.code || e); return; }
+      } catch (e) { reportError('cloud load failed', e); return; }
       for (const step of [registerRefCode, recordDailyOpen, settleReferrals]) {
         if (seq !== authSeq) return;
-        try { await step(user.uid); } catch (e) { console.warn('sanad: ' + step.name, e.code || e); }
+        try { await step(user.uid); } catch (e) { reportError(step.name, e); }
       }
       if (seq === authSeq && state.activeTab === 'board') loadBoard();
     }
@@ -2093,7 +2145,7 @@
       renderHome();
     }
 
-    if (fbAuth) {
+    function watchAccount() {
       fbAuth.onAuthStateChanged(async (user) => {
         const seq = ++authSeq;
         syncUid = null;
@@ -2104,7 +2156,8 @@
         if (user && seq === authSeq) await pullFromFirestore(user, seq);
         if (!user && seq === authSeq) guestDailyOpen();
       });
-    } else guestDailyOpen();
+    }
+    startFirebase();
 
     document.getElementById('googleSignInBtn').addEventListener('click', async () => {
       if (!fbAuth) { showToast('تعذّر تحميل Firebase'); return; }
@@ -2142,6 +2195,7 @@
     });
 
     document.getElementById('signOutBtn').addEventListener('click', async () => {
+      if (dirty) await withTimeout(pushNow(), 5000).catch(() => {});
       if (fbAuth) await fbAuth.signOut();
       showToast('تم تسجيل الخروج');
     });
@@ -2180,12 +2234,13 @@
         await user.delete();
         try {
           localStorage.removeItem(storageKey(uid));
+          localStorage.removeItem('sanad_ref_registered');
           const legacy = readRecord(LEGACY_KEY);
           if (legacy && legacy.account.email === email) localStorage.removeItem(LEGACY_KEY);
         } catch (e) {}
         showToast('تم حذف حسابك وبياناته');
       } catch (e) {
-        console.warn('sanad: account deletion failed', e.code || e);
+        reportError('account deletion failed', e);
         showToast(/wrong-password|invalid-credential|invalid-login/.test(e.code) ? 'كلمة المرور غير صحيحة'
           : e.code === 'auth/user-mismatch' ? 'اختار نفس حساب جوجل اللي داخل بيه' : 'الحذف ما اكتملش، جرّب تاني');
       }
@@ -2248,23 +2303,20 @@
     loadCurrentSource();
 
     // ===== تحديث جديد =====
-    const APP_BUILD = 'dev'; // يستبدله النشر برقم النسخة (deploy_pwa.yml)
     const updateBanner = document.getElementById('updateBanner');
     let updateCheckedAt = 0;
     async function checkForUpdate() {
       if (APP_BUILD === 'dev' || document.hidden || Date.now() - updateCheckedAt < 5 * 60000) return;
       updateCheckedAt = Date.now();
       try {
-        const { build } = await (await fetch('./version.json', { cache: 'no-store' })).json();
+        const { build } = await (await fetchRetry('./version.json', { cache: 'no-store' }, { tries: 2 })).json();
         updateBanner.classList.toggle('hidden', !build || build === APP_BUILD);
       } catch (e) {}
     }
     updateBanner.addEventListener('click', async () => {
       updateBanner.disabled = true; updateBanner.textContent = 'جاري التحديث…';
       try { // نتخطى النسخة المحفوظة في المتصفح
-        const res = await fetch(location.pathname, { cache: 'reload' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        await res.text();
+        await (await fetchRetry(location.pathname, { cache: 'reload' })).text();
         location.reload();
       } catch (e) {
         updateBanner.disabled = false; updateBanner.textContent = 'هناك تحديث جديد — اضغط هنا';

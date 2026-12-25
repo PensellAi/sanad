@@ -1,3 +1,4 @@
+import 'error_reporter.dart';
 import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -96,7 +97,7 @@ class RecitationListener {
         ),
       );
     } catch (e) {
-      debugPrint('sanad: listen failed: $e');
+      reportError('listen failed', e);
       _opening = false;
       _fail(const Duration(milliseconds: 400));
     } finally {

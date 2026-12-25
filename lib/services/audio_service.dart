@@ -2,12 +2,15 @@ import 'dart:io' show Platform;
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'error_reporter.dart';
 
 /// مشغّل واحد لكل التطبيق. صوت الودجت يعمل في خدمة منفصلة (WidgetAudioService.kt)،
 /// ونظام «تركيز الصوت» في أندرويد يضمن أن يعمل واحد منهما فقط.
 class SanadAudioService {
   SanadAudioService._();
   static final SanadAudioService instance = SanadAudioService._();
+  @visibleForTesting
+  factory SanadAudioService.forTest() => SanadAudioService._();
 
   late final AudioPlayer _player = _createPlayer();
   final ValueNotifier<bool> isPlaying = ValueNotifier(false);
@@ -32,6 +35,7 @@ class SanadAudioService {
   }
 
   bool _started = false;
+  int _failures = 0;
 
   Future<void> _playNext() async {
     if (_index + 1 < _currentAyahs.length) {
@@ -47,12 +51,22 @@ class SanadAudioService {
   Future<void> _playCurrent(int run) async {
     final url = 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/${_currentAyahs[_index]}.mp3';
     try {
-      await _player.setUrl(url);
+      await _player.setUrl(url).timeout(const Duration(seconds: 20));
       if (run != _run) return;
       _started = true;
+      _failures = 0;
       await _player.play();
-    } catch (_) {
-      if (run == _run) await stop();
+    } catch (e) {
+      if (run != _run) return;
+      // آية لم تُحمّل: محاولة ثانية، ثم نكمل بالتي بعدها، ونتوقف بعد ٣ آيات ورا بعض (الخدمة واقفة أو لا يوجد إنترنت)
+      _started = false;
+      if (++_failures >= 6) {
+        reportError('audio', e);
+        return stop();
+      }
+      if (_failures.isEven) return _playNext();
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (run == _run) await _playCurrent(run);
     }
   }
 
@@ -66,6 +80,7 @@ class SanadAudioService {
     _index = 0;
     _onEnd = onEnd;
     _started = false;
+    if (!isPlaying.value) _failures = 0;
     isPlaying.value = true;
     await _playCurrent(++_run);
   }
