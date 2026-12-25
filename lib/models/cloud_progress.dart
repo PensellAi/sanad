@@ -89,6 +89,23 @@ WirdPlan planFromCloud(Map<String, dynamic> doc, WirdPlan local) {
   );
 }
 
+/// حفظ على هذا الجهاز بدون إنترنت، وحفظ آخر في الحساب من جهاز تاني: الأكثر حفظاً يحدد مكان الورد،
+/// ومحفوظ الاثنين يُجمع فلا يضيع شيء.
+WirdPlan mergeOffline(WirdPlan device, WirdPlan cloud) {
+  final base = device.totalCompletedAyahs >= cloud.totalCompletedAyahs ? device : cloud;
+  final other = identical(base, device) ? cloud : device;
+  final all = {...base.memorizedGlobalAyahs, ...other.memorizedGlobalAyahs}.toList()..sort();
+  final added = all.length - base.memorizedGlobalAyahs.toSet().length;
+  final later = other.lastWirdDate.compareTo(base.lastWirdDate) > 0;
+  return base.copyWith(
+    memorizedGlobalAyahs: all,
+    totalCompletedAyahs: base.totalCompletedAyahs + added,
+    monthAyahs: base.statsMonth == other.statsMonth ? base.monthAyahs + added : base.monthAyahs,
+    lastWirdDate: later ? other.lastWirdDate : base.lastWirdDate,
+    streakDays: later ? other.streakDays : base.streakDays,
+  );
+}
+
 /// المستخدم اختار تقدم الجهاز بدل تقدم الحساب: النقاط والاسم وكود الدعوة تبقى من الحساب.
 WirdPlan keepDeviceProgress(WirdPlan device, WirdPlan cloud) => device.copyWith(
       points: cloud.points,

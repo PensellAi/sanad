@@ -20,6 +20,7 @@ dependencies:
   shared_preferences: ^2.3.2
   just_audio: ^0.9.40
   audio_session: ^0.1.25
+  path_provider: ^2.1.4
   clock: ^1.1.1
   url_launcher: ^6.3.0
   sentry_flutter: ^10.10.0

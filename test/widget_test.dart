@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,7 @@ import 'package:sanad/screens/load_error_view.dart';
 import 'package:sanad/screens/recitation_screen.dart';
 import 'package:sanad/screens/settings_screen.dart';
 import 'package:sanad/services/audio_service.dart';
+import 'package:sanad/services/audio_store.dart';
 import 'package:sanad/services/quran_api_service.dart';
 import 'package:sanad/services/sync_service.dart';
 import 'package:sanad/services/update_service.dart';
@@ -88,6 +90,13 @@ class _FakePlayer extends Fake implements AudioPlayer {
     return null;
   }
 
+  final files = <String>[];
+  @override
+  Future<Duration?> setFilePath(String filePath, {Duration? initialPosition, bool preload = true, dynamic tag}) async {
+    files.add(filePath.split('/').last);
+    return null;
+  }
+
   @override
   Future<void> play() async {}
   @override
@@ -100,8 +109,8 @@ Future<void> _recite(WidgetTester t) async {
   _home(t).onOpenRecitation();
   await t.pump();
   final done = t.widget<RecitationScreen>(find.byType(RecitationScreen)).onCompleted;
-  done();
-  done(); // ضغطة مزدوجة لا تُحتسب مرتين
+  done(selfRevealed: false);
+  done(selfRevealed: false); // ضغطة مزدوجة لا تُحتسب مرتين
   await _settle(t);
 }
 
@@ -186,12 +195,12 @@ void main() {
     expect([screen().wird.globalAyahNumbers.first, screen().wird.showBasmalah, screen().nav.label], [202, false, 'اختيارك']);
     final parts = [...screen().wird.globalAyahNumbers];
     while (screen().nav.onNext != null) {
-      await screen().onCompleted();
+      await screen().onCompleted(selfRevealed: false);
       await _settle(t);
       parts.addAll(screen().wird.globalAyahNumbers);
     }
     expect(parts, [202, 203, 204, 205, 206]);
-    await screen().onCompleted();
+    await screen().onCompleted(selfRevealed: false);
     await _settle(t);
     expect([screen().nav.isToday, screen().wird.surahNumber], [true, 80]);
     final plan = SyncService.instance.loadPlan();
@@ -283,23 +292,106 @@ void main() {
     expect(find.textContaining('تحديث جديد'), findsNothing);
   });
 
-  testWidgets('آية لا تعمل: محاولة ثانية ثم التي بعدها، ونتوقف لو الخدمة واقفة', (t) async {
-    final player = _FakePlayer()..broken = {8001};
+  testWidgets('آية لا تعمل: نجرب السيرفر البديل، ونتوقف لو الخدمة واقفة', (t) async {
+    final player = _FakePlayer()..broken = {6001};
     SanadAudioService.newPlayer = () => player;
     final audio = SanadAudioService.forTest();
-    unawaited(audio.play([8001, 8002, 8003]));
+    unawaited(audio.play([6001, 6002, 6003]));
     await t.pump();
-    expect(player.urls, [8001]);
+    expect(player.urls, [6001]);
     await t.pump(const Duration(seconds: 1));
-    expect([player.urls, audio.isPlaying.value], [[8001, 8001, 8002], true]);
-    player.broken = {8001, 8002, 8003};
+    expect([player.urls, audio.isPlaying.value], [[6001, 89008], true]);
+    player.broken = {6001, 6002, 6003, for (var i = 89000; i < 89031; i++) i};
     player.urls.clear();
     await audio.stop();
-    unawaited(audio.play([8001, 8002, 8003]));
+    unawaited(audio.play([6001, 6002, 6003]));
     for (var i = 0; i < 8; i++) {
       await t.pump(const Duration(seconds: 1));
     }
     expect([player.urls.length, audio.isPlaying.value], [6, false]);
+      expect([otherAudioSource(1), otherAudioSource(262), otherAudioSource(6236)].map((u) => u.split('/').last), ['001001.mp3', '002255.mp3', '114006.mp3']);
+  });
+
+  test('التلاوة تنزل على الجهاز، وتكمل من مكانها بعد انقطاع النت', () async {
+    final dir = Directory.systemTemp.createTempSync('sanad_audio');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    var online = true;
+    final asked = <int>[];
+    AudioStore make() => AudioStore(directory: dir, fetch: (ayah, to) async {
+          asked.add(ayah);
+          await to.writeAsString('half');
+          if (!online) throw const SocketException('offline');
+          await to.writeAsString('mp3 $ayah');
+        });
+    final store = make();
+    await store.init();
+    expect(await store.downloadAll([1, 2, 3]), true);
+    expect([store.savedCount.value, File(store.pathOf(2)!).readAsStringSync(), store.pathOf(4)], [3, 'mp3 2', null]);
+    online = false;
+    expect(await store.downloadAll([for (var i = 1; i <= 50; i++) i]), false);
+    expect([store.savedCount.value, store.download.value, asked.toSet().length < 12], [3, null, true]);
+    online = true;
+    asked.clear();
+    final reopened = make();
+    await reopened.init();
+    await reopened.keepReady([1, 2, 3, 4]);
+    expect([asked, reopened.has(4), dir.listSync().where((f) => f.path.endsWith('.part')).length], [[4], true, 0]);
+    await reopened.deleteAll();
+    expect([reopened.savedCount.value, dir.listSync().length], [0, 0]);
+  }, timeout: const Timeout(Duration(seconds: 20)));
+
+  testWidgets('بدون نت: التشغيل من ملفات الجهاز', (t) async {
+    final dir = Directory.systemTemp.createTempSync('sanad_audio');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final player = _FakePlayer()..broken = {6002, 6003, for (var i = 89000; i < 89031; i++) i};
+    SanadAudioService.newPlayer = () => player;
+    final audio = SanadAudioService.forTest(AudioStore(directory: dir, fetch: (_, to) => to.writeAsString('x')));
+    await t.runAsync(() async {
+      await audio.store.init();
+      await audio.store.downloadAll([6001]);
+    });
+    var unavailable = 0;
+    audio.onUnavailable = () => unavailable++;
+    unawaited(audio.play([6001]));
+    await t.pump();
+    expect([player.files, player.urls, audio.isPlaying.value], [['6001.mp3'], <int>[], true]);
+    unawaited(audio.play([6002, 6003]));
+    for (var i = 0; i < 8; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect([unavailable, audio.isPlaying.value], [1, false]);
+  });
+
+  testWidgets('ورد كُشف باليد بدون نت يُحفظ بدون نقطة', (t) async {
+    await _boot(t, surah80, [80]);
+    final before = SyncService.instance.loadPlan().guestPoints;
+    await t.tap(find.text('التسميع'));
+    await t.pump();
+    await t.widget<RecitationScreen>(find.byType(RecitationScreen)).onCompleted(selfRevealed: true);
+    await _settle(t);
+    final plan = SyncService.instance.loadPlan();
+    expect([plan.guestPoints, plan.memorizedGlobalAyahs.isNotEmpty], [before, true]);
+  });
+
+  test('حفظ على جهازين بدون نت يُجمع ولا يضيع منه شيء', () {
+    final day1 = DateTime(2026, 1, 30), day2 = DateTime(2026, 1, 31);
+    final phone = const WirdPlan(chunkIdx: 1).withRecited([1, 2], day2, guest: false);
+    final cloud = const WirdPlan(chunkIdx: 5).withRecited([2, 3, 4], day1, guest: false);
+    for (final m in [mergeOffline(phone, cloud), mergeOffline(cloud, phone)]) {
+      expect([m.memorizedGlobalAyahs, m.totalCompletedAyahs, m.monthAyahs, m.chunkIdx, m.lastWirdDate],
+          [[1, 2, 3, 4], 4, 4, 5, '2026-01-31']);
+    }
+    expect(mergeOffline(phone, phone).toMap(), phone.toMap());
+  });
+
+  test('النقاط المنتظرة محفوظة لكل حساب، وبحد أقصى ٢٠', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sync = SyncService.instance;
+    await sync.init();
+    await sync.setPendingPoints('a', 25);
+    expect([sync.pendingPoints('a'), sync.pendingPoints('b')], [20, 0]);
+    await sync.forget('a');
+    expect(sync.pendingPoints('a'), 0);
   });
 
   test('نص المصحف المرفق كامل، والسور والأجزاء مقسومة صح', () async {

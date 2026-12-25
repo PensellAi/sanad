@@ -32,6 +32,7 @@ class RecitationListener {
 
   final SpeechToText _speech;
   bool _want = false;
+  bool _onDevice = false; // الإنترنت مقطوع: نجرب التعرف الصوتي الموجود على الموبايل نفسه
   bool _opening = false;
   int _session = 0;
   int _failures = 0;
@@ -41,6 +42,9 @@ class RecitationListener {
   Timer? _watchdog;
 
   bool get isActive => _want;
+
+  /// توقف لأن الإنترنت مقطوع، ولا يوجد تعرف صوتي عربي على الجهاز.
+  bool needsInternet = false;
 
   /// يرجع false لو المايك غير متاح أو بدون صلاحية.
   Future<bool> start() async {
@@ -53,6 +57,7 @@ class RecitationListener {
     _speech.statusListener = _onStatus;
     _speech.errorListener = (e) => _onError(e.errorMsg);
     _failures = 0;
+    _onDevice = needsInternet = false;
     _watchdog?.cancel();
     _watchdog = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!_opening && _reopen?.isActive != true && clock.now().difference(_lastEvent) > _stuckAfter) _open();
@@ -93,7 +98,9 @@ class RecitationListener {
         listenOptions: SpeechListenOptions(
           localeId: 'ar-EG',
           listenMode: ListenMode.dictation,
-          pauseFor: _silence,
+          onDevice: _onDevice,
+          // إضافة المايك لا تنتبه لتغيّر onDevice إلا لو تغيّر معه إعداد آخر
+          pauseFor: _onDevice ? _silence + const Duration(seconds: 1) : _silence,
         ),
       );
     } catch (e) {
@@ -130,6 +137,14 @@ class RecitationListener {
 
   void _onError(String error) {
     if (!_want || _opening) return;
+    if (error.startsWith('error_network') || (_onDevice && error != 'error_no_match' && error != 'error_speech_timeout' && error != 'error_permission' && error != 'error_busy')) {
+      if (!_onDevice) {
+        _onDevice = true;
+        return _schedule(const Duration(milliseconds: 100));
+      }
+      needsInternet = true;
+      return _giveUp('مفيش نت، والمايك محتاجه. سمّع بصوتك واضغط الزرار يكشفلك كلمة كلمة');
+    }
     switch (error) {
       case 'error_permission':
         _giveUp('اسمح للتطبيق باستخدام المايك من إعدادات الموبايل');
@@ -138,16 +153,16 @@ class RecitationListener {
       case 'error_no_match' || 'error_speech_timeout':
         _schedule(const Duration(milliseconds: 50)); // سكوت عادي
       default:
-        _fail(Duration(milliseconds: 400 * (_failures + 1)), network: error.startsWith('error_network'));
+        _fail(Duration(milliseconds: 400 * (_failures + 1)));
     }
   }
 
-  void _fail(Duration delay, {bool network = false}) {
+  void _fail(Duration delay) {
     if (!_want) return;
     // جلسة عاشت فترة ثم انقطعت ليست عطلاً متكرراً
     if (clock.now().difference(_openedAt) > const Duration(seconds: 3)) _failures = 0;
     if (++_failures >= _maxFailures) {
-      _giveUp(network ? 'التسميع محتاج إنترنت. اتأكد من الاتصال وجرّب تاني' : 'المايك مشغول. اقفل أي تطبيق بيستخدمه وجرّب تاني');
+      _giveUp('المايك مشغول. اقفل أي تطبيق بيستخدمه وجرّب تاني');
     } else {
       _schedule(delay);
     }

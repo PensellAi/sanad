@@ -15,7 +15,7 @@ class RecitationScreen extends StatefulWidget {
   final bool repeatOne;
   final ValueChanged<bool> onRepeatOne;
   final Future<void> Function(RangesSource source, {required bool play}) onOpenRange;
-  final Future<void> Function() onCompleted;
+  final Future<void> Function({required bool selfRevealed}) onCompleted;
 
   const RecitationScreen({
     super.key,
@@ -39,7 +39,10 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     onHeard: _onHeard,
     onStopped: (message) {
       if (!mounted) return;
-      setState(() => _listening = false);
+      setState(() {
+        _listening = false;
+        _byHand = _mic.needsInternet;
+      });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     },
   );
@@ -48,6 +51,8 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   int _hintsLeft = 3;
   int? _peekIndex;
   bool _listening = false;
+  bool _byHand = false; // بدون نت ولا مايك: المستخدم يسمّع ويكشف الكلمات بنفسه
+  bool _selfRevealed = false; // ورد كُشف باليد لا يدخل في نقاط الترتيب (مثل الويب)
   String _pendingWords = ''; // ما سُمع ولم ينزل مكانه بعد
   Set<int> _unsure = {};
 
@@ -83,8 +88,18 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
         _peekIndex = null;
         _pendingWords = '';
         _unsure = {};
+        _selfRevealed = false;
       });
     }
+  }
+
+  void _revealByHand() {
+    if (_revealedCount >= widget.wird.allWords.length) return;
+    SanadAudioService.instance.stop();
+    setState(() {
+      _selfRevealed = true;
+      _revealedCount++;
+    });
   }
 
   void _onSession() {
@@ -307,8 +322,9 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             FloatingActionButton.large(
               backgroundColor: _listening ? const Color(0xFF9C7B37) : const Color(0xFF1B5E4A),
               foregroundColor: Colors.white,
-              onPressed: _toggleListen,
-              child: Icon(_listening ? Icons.stop : Icons.mic),
+              onPressed: _byHand ? _revealByHand : _toggleListen,
+              tooltip: _byHand ? 'اكشف الكلمة الجاية' : null,
+              child: Icon(_byHand ? Icons.touch_app : _listening ? Icons.stop : Icons.mic),
             ),
             const SizedBox(width: 18),
             FilledButton.tonal(
@@ -317,6 +333,15 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             ),
           ],
         ),
+        if (_byHand) ...[
+          const SizedBox(height: 12),
+          const Text(
+            'سمّع بصوتك، واضغط الزرار يكشفلك كل كلمة. حفظك بيتسجل، بس نقطة الترتيب محتاجة المايك.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF5F7069), fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          TextButton(onPressed: () => setState(() => _byHand = false), child: const Text('النت رجع؟ ارجع للمايك')),
+        ],
         if (_revealedCount >= total && total > 0) ...[
           const SizedBox(height: 18),
           FilledButton.icon(
@@ -324,7 +349,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
               backgroundColor: const Color(0xFF1B5E4A),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
-            onPressed: widget.onCompleted,
+            onPressed: () => widget.onCompleted(selfRevealed: _selfRevealed),
             icon: const Icon(Icons.check_circle_outline),
             label: Text(
               !widget.nav.isToday && widget.nav.onNext == null ? 'ما شاء الله! خلصت، ارجع لورد اليوم' : 'ما شاء الله! ادخل على الورد اللي بعده',

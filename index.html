@@ -580,6 +580,22 @@
         </div>
       </div>
 
+      <!-- Offline recitation audio -->
+      <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm space-y-2.5">
+        <h3 class="text-sm font-extrabold text-emerald-deep">التشغيل من غير نت</h3>
+        <p id="offlineText" class="text-xs text-muted leading-relaxed"></p>
+        <div id="offlineForm" class="space-y-2.5">
+          <select id="offlineJuz" aria-label="الجزء" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select>
+          <button id="offlineBtn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-emerald-deep text-white text-xs font-bold">نزّل التلاوة</button>
+          <button id="offlineDeleteBtn" type="button" class="w-full py-1 text-xs font-bold text-muted underline">امسح التلاوة من الجهاز</button>
+        </div>
+        <div id="offlineProgress" class="hidden space-y-2.5">
+          <div class="h-2 rounded-full bg-emerald-soft overflow-hidden"><div id="offlineBar" class="h-full bg-emerald-deep" style="width:0%"></div></div>
+          <p id="offlineCount" class="text-xs font-bold text-ink"></p>
+          <button id="offlineStopBtn" type="button" class="w-full py-1 text-xs font-bold text-muted underline">إيقاف التنزيل</button>
+        </div>
+      </div>
+
       <!-- Widget Theme Picker (Rewarded!) -->
       <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm">
         <h3 class="text-sm font-extrabold text-emerald-deep mb-2.5">شكل الودجت (المكافآت)</h3>
@@ -1511,6 +1527,8 @@
       if (run !== playRun) return;
       const retry = ++playRun; // الخطأ يصل مرتين: من play() ومن onerror
       audioFailures++;
+      const missing = !navigator.onLine && !savedAudio.has(state.audioQueue[state.audioCursor]);
+      if (missing) { stopAudio(); showToast('مفيش نت، وصوت الورد ده لسه ما نزلش على جهازك'); return; }
       if (audioFailures >= 6 || (e && e.name === 'NotAllowedError')) { stopAudio(); showToast('تعذّر تشغيل الصوت حالياً'); return; }
       await sleep(audioFailures % 2 ? 1000 : 0);
       if (retry !== playRun || !state.isPlayingAudio) return;
@@ -1526,9 +1544,115 @@
       if (!state.isPlayingAudio) return;
       if (state.audioCursor >= state.audioQueue.length) { wirdPlayed(); return; }
       const run = srcRun = ++playRun;
-      player.src = `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${state.audioQueue[state.audioCursor]}.mp3`;
-      Promise.resolve(player.play()).catch(e => audioFailed(run, e));
+      const ayah = state.audioQueue[state.audioCursor];
+      const start = src => {
+        if (run !== playRun) return;
+        player.src = src;
+        Promise.resolve(player.play()).catch(e => audioFailed(run, e));
+      };
+      const remote = `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${ayah}.mp3`;
+      if (!savedAudio.has(ayah)) { if (audioFailures % 2) otherAudioSource(ayah).then(start, () => start(remote)); else start(remote); }
+      else if (audioUrls.has(ayah)) start(audioUrls.get(ayah));
+      else savedAudioUrl(ayah).then(url => start(url || remote));
     }
+
+    // ===== التلاوة المحفوظة على الجهاز، للتشغيل بدون إنترنت (المقابل: audio_store.dart) =====
+    const AUDIO_CACHE = 'sanad-audio-v1'; // sw.js لا يحذفه مع التحديثات
+    const audioKey = ayah => `./saved-audio/${ayah}`;
+    const savedAudio = new Set();
+    const audioUrls = new Map(); // روابط جاهزة لملفات محفوظة، الأحدث آخراً
+    async function savedAudioUrl(ayah) {
+      if (audioUrls.has(ayah)) return audioUrls.get(ayah);
+      try {
+        const hit = await (await caches.open(AUDIO_CACHE)).match(audioKey(ayah));
+        if (!hit) { savedAudio.delete(ayah); return null; } // المتصفح حذفه لتوفير المساحة
+        const url = URL.createObjectURL(await hit.blob());
+        audioUrls.set(ayah, url);
+        if (audioUrls.size > 30) { const [old, oldUrl] = audioUrls.entries().next().value; audioUrls.delete(old); URL.revokeObjectURL(oldUrl); }
+        return url;
+      } catch (e) { return null; }
+    }
+    // نفس ملفات العفاسي على سيرفر تاني: بديل لو الأول واقف، ويسمح للمتصفح بحفظ الملفات (الأول لا يسمح).
+    async function otherAudioSource(ayah) {
+      const a = (await loadQuran())[ayah - 1], pad = n => String(n).padStart(3, '0');
+      return `https://verses.quran.com/Alafasy/mp3/${pad(a.surah.number)}${pad(a.numberInSurah)}.mp3`;
+    }
+    let audioJob = 0, audioDownload = null; // { done, total } لتنزيل طلبه المستخدم
+    async function saveAudio(ayahs, workers, onProgress = () => {}) {
+      const job = ++audioJob, all = [...new Set(ayahs)], queue = all.filter(a => !savedAudio.has(a));
+      let next = 0, failures = 0, done = all.length - queue.length;
+      onProgress(done);
+      const cache = await caches.open(AUDIO_CACHE);
+      const worker = async () => {
+        while (job === audioJob && next < queue.length && failures < 3) {
+          const ayah = queue[next++];
+          try {
+            const blob = await (await fetchRetry(await otherAudioSource(ayah), {}, { tries: 2, timeout: 30000 })).blob();
+            await cache.put(audioKey(ayah), new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } }));
+            savedAudio.add(ayah); failures = 0; done++;
+            if (job === audioJob) onProgress(done);
+          } catch (e) { failures++; }
+        }
+      };
+      await Promise.all(Array.from({ length: workers }, worker));
+      return job === audioJob && queue.every(a => savedAudio.has(a));
+    }
+    // ورد اليوم والأوراد التالية: تنزل وحدها في الخلفية
+    let keepTimer = 0;
+    function keepAudioReady() {
+      const first = (getCurrentChunk().globalAyahNumbers || [])[0];
+      if (savedAudio.has(first)) savedAudioUrl(first); // جاهز قبل الضغطة: الآيفون لا يسمح بالتشغيل بعد انتظار
+      clearTimeout(keepTimer);
+      keepTimer = setTimeout(async () => {
+        if (!window.caches || audioDownload || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
+        const chunk = state.currentChunks[state.chunkIdx];
+        if (!chunk || state.loadFailed) return;
+        try {
+          const ayahs = [];
+          let v = { source: planSource(state.settings.mode), pos: planPos(), chunks: state.currentChunks, idx: state.chunkIdx };
+          for (let i = 0; i < 15 && v; i++) { ayahs.push(...v.chunks[v.idx].globalAyahNumbers); v = await stepView(v, 1); }
+          if (!audioDownload && ayahs.some(a => !savedAudio.has(a))) { await saveAudio(ayahs, 1); renderOffline(); }
+        } catch (e) { reportError('audio not kept', e); }
+      }, 3000);
+    }
+    function renderOffline() {
+      document.getElementById('offlineText').textContent = `أورادك الجاية بتنزل لوحدها. ولو عايز أكتر، نزّل جزء كامل. على جهازك دلوقتي ${toAr(savedAudio.size)} آية.`;
+      document.getElementById('offlineForm').classList.toggle('hidden', !!audioDownload);
+      document.getElementById('offlineProgress').classList.toggle('hidden', !audioDownload);
+      document.getElementById('offlineDeleteBtn').classList.toggle('hidden', !savedAudio.size);
+      if (!audioDownload) return;
+      document.getElementById('offlineBar').style.width = `${audioDownload.done / audioDownload.total * 100}%`;
+      document.getElementById('offlineCount').textContent = `نزل ${toAr(audioDownload.done)} من ${toAr(audioDownload.total)} آية. سيب الصفحة مفتوحة.`;
+    }
+    async function downloadJuz() {
+      if (!window.caches || audioDownload) return;
+      const n = +document.getElementById('offlineJuz').value;
+      const ayahs = (n ? await juzAyahs(n) : await loadQuran()).map(a => a.number);
+      if (ayahs.every(a => savedAudio.has(a))) { showToast('ده نازل على جهازك بالفعل'); return; }
+      try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {} // حتى لا يحذفه المتصفح
+      audioDownload = { done: 0, total: ayahs.length };
+      let ok = false;
+      try { ok = await saveAudio(ayahs, 3, done => { audioDownload.done = done; renderOffline(); }); } catch (e) { reportError('audio download', e); }
+      const stopped = audioDownload.stopped;
+      audioDownload = null; renderOffline();
+      if (!stopped) showToast(ok ? 'تم! التلاوة نزلت وهتشتغل من غير نت' : 'التنزيل وقف. اتأكد من النت والمساحة وجرّب تاني، وهيكمل من مكانه');
+    }
+    async function deleteAudio() {
+      if (!confirm('تمسح التلاوة من الجهاز؟ حفظك ونقاطك مش هيتأثروا.')) return;
+      audioJob++; await caches.delete(AUDIO_CACHE); savedAudio.clear(); renderOffline();
+    }
+    (async () => {
+      document.getElementById('offlineJuz').innerHTML = Array.from({ length: 30 }, (_, i) => `<option value="${30 - i}">الجزء ${toAr(30 - i)} (حوالي ٦٠ ميجا)</option>`).join('') + '<option value="0">المصحف كله (حوالي ١٫٧ جيجا)</option>';
+      document.getElementById('offlineBtn').addEventListener('click', downloadJuz);
+      document.getElementById('offlineDeleteBtn').addEventListener('click', deleteAudio);
+      document.getElementById('offlineStopBtn').addEventListener('click', () => { if (audioDownload) audioDownload.stopped = true; audioJob++; });
+      try {
+        if (window.caches && await caches.has(AUDIO_CACHE)) {
+          for (const k of await (await caches.open(AUDIO_CACHE)).keys()) savedAudio.add(+k.url.split('/').pop());
+        }
+      } catch (e) { reportError('saved audio', e); }
+      renderOffline(); keepAudioReady();
+    })();
     function playShown() {
       state.audioQueue = [...(getCurrentChunk().globalAyahNumbers || [])];
       if (!state.audioQueue.length) return;
@@ -1750,15 +1874,28 @@
         if (mic.failures >= 3 && mic.failed === 'service-not-allowed' && !mic.everHeard) {
           stopListening(); state.speechBlocked = true; showToast('التعرف الصوتي غير متاح هنا — اضغط المايك لكشف كلمة كلمة'); return;
         }
-        if (mic.failures >= 8) { giveUpListening(); return; }
+        if (mic.failures >= (mic.failed === 'network' || !navigator.onLine ? 3 : 8)) { giveUpListening(); return; }
         reopenMic(mic.failed ? 400 * mic.failures + 100 : 100);
       };
       return rec;
     }
+    // بدون نت ولا مايك: المستخدم يسمّع بصوته ويكشف الكلمات بنفسه، وحفظه يُسجَّل
+    let offlineMic = false;
+    function reciteByHand() {
+      offlineMic = state.speechBlocked = true;
+      document.getElementById('micStatus').textContent = 'مفيش نت: سمّع بصوتك، واضغط الزرار يكشفلك كلمة كلمة';
+      showToast('مفيش نت، والمايك محتاجه. سمّع بصوتك واضغط الزرار يكشفلك كلمة كلمة');
+    }
+    window.addEventListener('online', () => {
+      if (!offlineMic) return;
+      offlineMic = state.speechBlocked = false;
+      document.getElementById('micStatus').textContent = 'النت رجع. اضغط على المايك وابدأ التسميع';
+    });
     function giveUpListening() {
       const why = mic.failed; mic.idle = null;
       stopListening();
-      showToast(why === 'network' ? 'التسميع محتاج إنترنت. اتأكد من الاتصال وجرّب تاني' : `المايك وقف. اضغط عليه وجرّب تاني${why ? ` (${why})` : ''}`);
+      if (why === 'network' || !navigator.onLine) { reciteByHand(); return; }
+      showToast(`المايك وقف. اضغط عليه وجرّب تاني${why ? ` (${why})` : ''}`);
     }
     function openRecognition() {
       clearTimeout(mic.reopen);
@@ -1779,7 +1916,7 @@
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR || state.speechBlocked) { // لا يوجد تعرف صوتي: تسميع ذاتي كلمة كلمة، بدون نقاط ترتيب
         state.selfRevealed = true;
-        if (revealNextWord()) document.getElementById('micStatus').textContent = 'متصفحك لا يدعم التعرف الصوتي — سمّع بنفسك واضغط لكشف كل كلمة';
+        if (revealNextWord() && !offlineMic) document.getElementById('micStatus').textContent = 'متصفحك لا يدعم التعرف الصوتي — سمّع بنفسك واضغط لكشف كل كلمة';
         return;
       }
       if (state.revealedCount >= getChunkWords(getCurrentChunk()).length) return;
@@ -2014,9 +2151,25 @@
       setMonthPoints(uid, month, points);
     }
 
-    async function recordWirdPoint() {
+    // نقطة عن كل ورد. بدون إنترنت تبقى محفوظة على الجهاز حتى يرجع. السيرفر يقبل نقطة كل ٣٠ ثانية، و٢٠ في اليوم.
+    const pendingKey = uid => `sanad_pending_points:${uid}`;
+    function pendingPoints(uid) {
+      try { return { count: 0, at: 0, ...JSON.parse(localStorage.getItem(pendingKey(uid)) || '{}') }; } catch (e) { return { count: 0, at: 0 }; }
+    }
+    function setPendingPoints(uid, change) {
+      const next = { ...pendingPoints(uid), ...change };
+      next.count = Math.max(0, Math.min(20, next.count));
+      try { localStorage.setItem(pendingKey(uid), JSON.stringify(next)); } catch (e) {}
+    }
+    function recordWirdPoint() {
+      setPendingPoints(ownerUid, { count: pendingPoints(ownerUid).count + 1 });
+      return sendPoints();
+    }
+    let sendingPoints = false, pointRefused = false;
+    async function sendPoints() {
       const uid = syncUid;
-      if (!uid || !fbDb) return;
+      if (!uid || !fbDb || sendingPoints || !pendingPoints(uid).count || Date.now() < pendingPoints(uid).at) return;
+      sendingPoints = true;
       try {
         await recordDailyOpen(uid);
         const ref = boardRef(uid), month = monthKey();
@@ -2028,9 +2181,27 @@
           });
           return d.monthlyPoints + 1;
         });
+        pointRefused = false;
+        setPendingPoints(uid, { count: pendingPoints(uid).count - 1, at: Date.now() + 31000 });
         setMonthPoints(uid, month, points);
-      } catch (e) { reportError('wird point not counted', e); }
+      } catch (e) {
+        if (e.code === 'permission-denied') {
+          // أول رفض: غالباً جهاز آخر سجّل نقطة الآن. رفض ثانٍ: وصل لحد اليوم.
+          setPendingPoints(uid, pointRefused ? { count: 0, at: Date.now() + 31000 } : { at: Date.now() + 31000 });
+          pointRefused = !pointRefused;
+        } else reportError('wird point waiting', e);
+      } finally { sendingPoints = false; }
     }
+    // النت رجع: نكمل ما لم يصل السيرفر أثناء انقطاعه
+    let pulling = false;
+    async function catchUp() {
+      const user = fbAuth && fbAuth.currentUser;
+      if (!fbDb || !user || user.uid !== ownerUid || pulling || !navigator.onLine) return;
+      if (syncUid === user.uid) { if (dirty) pushToFirestore(); await sendPoints(); }
+      else if (state.activeTab !== 'recite') await pullFromFirestore(user, authSeq); // لا نقاطع تسميعاً مفتوحاً
+    }
+    window.addEventListener('online', catchUp);
+    setInterval(catchUp, 30000);
 
     async function registerRefCode(uid) {
       const done = () => { try { localStorage.setItem('sanad_ref_registered', `${uid}|${state.stats.refCode}`); } catch (e) {} };
@@ -2079,8 +2250,26 @@
       await userRef.set(progressDoc(user));
     }
 
+    const countAyahs = ranges => [...String(ranges || '').matchAll(/(\d+)(?:-(\d+))?/g)].reduce((n, m) => n + (+(m[2] || m[1]) - m[1] + 1), 0);
+    // حفظ على هذا الجهاز بدون إنترنت، وحفظ آخر في الحساب من جهاز تاني: الأكثر حفظاً يحدد مكان الورد،
+    // ومحفوظ الاثنين يُجمع فلا يضيع شيء.
+    function mergeOffline(cloud) {
+      const device = { ...state.stats }, saved = cloud.stats || {};
+      const deviceLeads = device.ayahsMemorized >= (saved.ayahsMemorized || 0);
+      if (!deviceLeads) applyProgress(cloud);
+      const s = state.stats, other = deviceLeads ? saved : device, before = countAyahs(s.memorized);
+      for (const m of String(other.memorized || '').matchAll(/(\d+)(?:-(\d+))?/g)) {
+        s.memorized = addAyahRanges(s.memorized, Array.from({ length: +(m[2] || m[1]) - m[1] + 1 }, (_, i) => +m[1] + i));
+      }
+      const added = countAyahs(s.memorized) - before;
+      s.ayahsMemorized += added;
+      if (s.monthKey === other.monthKey) s.monthAyahs += added;
+      if ((other.lastWirdDate || '') > (s.lastWirdDate || '')) { s.lastWirdDate = other.lastWirdDate; s.streakDays = other.streakDays || 0; }
+    }
+
     async function pullFromFirestore(user, seq) {
       if (!fbDb) return;
+      pulling = true;
       try {
         const doc = await fbDb.collection('users').doc(user.uid).get();
         if (seq !== authSeq) return;
@@ -2088,7 +2277,6 @@
           const cloud = doc.data();
           const cloudAyahs = (cloud.stats && cloud.stats.ayahsMemorized) || 0;
           const localAyahs = state.stats.ayahsMemorized;
-          const keepLocal = dirty && !provisional && localAyahs >= cloudAyahs;
           // تقدم الزائر على الجهاز أكبر من المحفوظ في الحساب: القرار لصاحب الحساب، فقد يكون الجهاز مشتركاً.
           const useGuest = provisional && localAyahs > cloudAyahs && confirm(
             `على هذا الجهاز تقدم محفوظ (${toAr(localAyahs)} آية) أكبر من المحفوظ في حسابك (${toAr(cloudAyahs)} آية).\n\nموافق: احفظ تقدم الجهاز في حسابك.\nإلغاء: استخدم تقدم حسابك.`);
@@ -2101,7 +2289,8 @@
             state.stats.username = cs.username || '';
             dirty = true;
             try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
-          } else if (!keepLocal) { applyProgress(cloud); dirty = false; }
+          } else if (dirty && !provisional) mergeOffline(cloud);
+          else { applyProgress(cloud); dirty = false; }
         } else {
           await createCloudProfile(user);
           if (seq !== authSeq) return;
@@ -2116,10 +2305,12 @@
         if (dirty) pushToFirestore();
         await loadCurrentSource();
       } catch (e) { reportError('cloud load failed', e); return; }
+      finally { pulling = false; }
       for (const step of [registerRefCode, recordDailyOpen, settleReferrals]) {
         if (seq !== authSeq) return;
         try { await step(user.uid); } catch (e) { reportError(step.name, e); }
       }
+      if (seq === authSeq) await sendPoints();
       if (seq === authSeq && state.activeTab === 'board') loadBoard();
     }
 
@@ -2235,6 +2426,7 @@
         try {
           localStorage.removeItem(storageKey(uid));
           localStorage.removeItem('sanad_ref_registered');
+          localStorage.removeItem(pendingKey(uid));
           const legacy = readRecord(LEGACY_KEY);
           if (legacy && legacy.account.email === email) localStorage.removeItem(LEGACY_KEY);
         } catch (e) {}
@@ -2328,7 +2520,16 @@
     checkForUpdate();
 
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+      window.addEventListener('load', () => {
+        const firstVisit = !navigator.serviceWorker.controller;
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        // ملفات أول زيارة حُمّلت قبل أن يعمل sw.js: نمررها عليه مرة، فيفتح التطبيق بدون نت من أول يوم
+        if (firstVisit) navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(() => {
+          const wanted = performance.getEntriesByType('resource').map(r => r.name)
+            .filter(u => u.startsWith(location.origin) || /fonts\.g|firebasejs/.test(u));
+          for (const u of new Set([location.pathname, './assets/quran/quran-v1.json', ...wanted])) fetch(u).catch(() => {});
+        }, 3000), { once: true });
+      });
     }
   </script>
 </body>

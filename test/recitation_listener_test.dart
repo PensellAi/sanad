@@ -12,6 +12,7 @@ class _FakeSpeech implements SpeechToText {
   @override
   SpeechErrorListener? errorListener;
   SpeechResultListener? onResult;
+  bool? onDevice;
   int listens = 0, open = 0, maxOpen = 0;
 
   @override
@@ -30,6 +31,7 @@ class _FakeSpeech implements SpeechToText {
     listens++;
     open++;
     if (open > maxOpen) maxOpen = open;
+    onDevice = (i.namedArguments[#listenOptions] as SpeechListenOptions).onDevice;
     onResult = i.namedArguments[#onResult] as SpeechResultListener?;
     statusListener?.call('listening');
     return Future<void>.value();
@@ -107,12 +109,23 @@ void main() {
       t.elapse(const Duration(minutes: 1));
       expect(s.listens, n);
     });
+  });
+
+  test('بدون نت: يجرب التعرف الموجود على الموبايل، ولو غير متاح يطلب التسميع باليد', () {
     run((t, s, mic, heard, stopped) {
-      for (var i = 0; i < 10 && stopped.isEmpty; i++) {
-        s.fail('error_network');
-        t.elapse(Duration(milliseconds: 400 * (i + 1) + 200));
-      }
-      expect((stopped.length, mic.isActive), (1, false));
+      expect(s.onDevice, false);
+      s.fail('error_network');
+      t.elapse(const Duration(milliseconds: 300));
+      expect([s.onDevice, stopped], [true, <String>[]]);
+      s.say('سمعت');
+      s.fail('error_no_match'); // سكوت عادي لا يوقفه
+      t.elapse(const Duration(milliseconds: 300));
+      expect([heard, mic.isActive], [['سمعت'], true]);
+      s.fail('error_language_unavailable');
+      expect([stopped.length, mic.isActive, mic.needsInternet], [1, false, true]);
+      mic.start();
+      t.elapse(const Duration(milliseconds: 300));
+      expect([s.onDevice, mic.needsInternet], [false, false]); // النت رجع
     });
   });
 }

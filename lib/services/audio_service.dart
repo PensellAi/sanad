@@ -2,15 +2,28 @@ import 'dart:io' show Platform;
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import '../models/quran_meta.dart';
+import 'audio_store.dart';
 import 'error_reporter.dart';
+
+/// نفس ملفات العفاسي على سيرفر تاني، لو الأول واقف.
+String otherAudioSource(int ayah) {
+  var surah = 0, n = ayah;
+  while (n > surahAyahCounts[surah]) {
+    n -= surahAyahCounts[surah++];
+  }
+  return 'https://verses.quran.com/Alafasy/mp3/${'${surah + 1}'.padLeft(3, '0')}${'$n'.padLeft(3, '0')}.mp3';
+}
 
 /// مشغّل واحد لكل التطبيق. صوت الودجت يعمل في خدمة منفصلة (WidgetAudioService.kt)،
 /// ونظام «تركيز الصوت» في أندرويد يضمن أن يعمل واحد منهما فقط.
 class SanadAudioService {
-  SanadAudioService._();
+  SanadAudioService._([AudioStore? store]) : store = store ?? AudioStore.instance;
   static final SanadAudioService instance = SanadAudioService._();
   @visibleForTesting
-  factory SanadAudioService.forTest() => SanadAudioService._();
+  factory SanadAudioService.forTest([AudioStore? store]) => SanadAudioService._(store);
+
+  final AudioStore store;
 
   late final AudioPlayer _player = _createPlayer();
   final ValueNotifier<bool> isPlaying = ValueNotifier(false);
@@ -34,6 +47,9 @@ class SanadAudioService {
     return player;
   }
 
+  /// لم تعمل أي آية: لا يوجد إنترنت والتلاوة غير محفوظة على الجهاز.
+  VoidCallback? onUnavailable;
+
   bool _started = false;
   int _failures = 0;
 
@@ -49,9 +65,12 @@ class SanadAudioService {
   }
 
   Future<void> _playCurrent(int run) async {
-    final url = 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/${_currentAyahs[_index]}.mp3';
+    final ayah = _currentAyahs[_index], saved = store.pathOf(ayah);
     try {
-      await _player.setUrl(url).timeout(const Duration(seconds: 20));
+      await (saved != null
+              ? _player.setFilePath(saved)
+              : _player.setUrl(_failures.isOdd ? otherAudioSource(ayah) : 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$ayah.mp3'))
+          .timeout(const Duration(seconds: 20));
       if (run != _run) return;
       _started = true;
       _failures = 0;
@@ -62,6 +81,7 @@ class SanadAudioService {
       _started = false;
       if (++_failures >= 6) {
         reportError('audio', e);
+        onUnavailable?.call();
         return stop();
       }
       if (_failures.isEven) return _playNext();

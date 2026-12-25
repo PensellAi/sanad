@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import java.io.File
 
 /**
  * صوت الودجت. لازم يكون خدمة أمامية: أندرويد يجمّد التطبيق المغلق، فكانت الآية الأولى فقط
@@ -143,7 +144,7 @@ class WidgetAudioService : Service() {
         try {
             next.setAudioAttributes(attributes)
             next.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
-            next.setDataSource(playlist[index])
+            next.setDataSource(savedFile(playlist[index]) ?: playlist[index])
             next.setOnPreparedListener { if (it === player) it.start() }
             next.setOnCompletionListener {
                 if (it === player) {
@@ -160,6 +161,10 @@ class WidgetAudioService : Service() {
             skipBroken()
         }
     }
+
+    /** نفس الملفات التي ينزّلها التطبيق (audio_store.dart) للتشغيل بدون إنترنت. */
+    private fun savedFile(url: String): String? =
+        File(filesDir, "quran_audio/${url.substringAfterLast('/')}").takeIf { it.exists() }?.path
 
     private fun playNext() {
         if (index + 1 >= playlist.size) return playNextWird()

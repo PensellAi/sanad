@@ -31,6 +31,10 @@ export const checks = [
     const res = await get('https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3', inBrowser ? { mode: 'no-cors' } : { method: 'HEAD' });
     must(res.ok || res.type === 'opaque', `HTTP ${res.status}`);
   }],
+  ['صوت التلاوة (السيرفر البديل)', async () => {
+    const res = await get('https://verses.quran.com/Alafasy/mp3/001001.mp3', { method: 'HEAD' });
+    must(res.ok, `HTTP ${res.status}`);
+  }],
   ['قاعدة البيانات', async () => {
     // بدون حساب، الرد السليم هو الرفض (403). أما 429 فمعناه أن الباقة اليومية خلصت.
     const res = await get('https://firestore.googleapis.com/v1/projects/sanadquran-c88e9/databases/(default)/documents/users/health-check');

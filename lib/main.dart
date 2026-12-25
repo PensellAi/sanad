@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' show max;
-import 'package:firebase_auth/firebase_auth.dart' show User;
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseException, User;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -14,6 +14,7 @@ import 'screens/load_error_view.dart';
 import 'screens/update_banner.dart';
 import 'screens/wird_navigation.dart';
 import 'services/audio_service.dart';
+import 'services/audio_store.dart';
 import 'services/cloud_service.dart';
 import 'services/error_reporter.dart';
 import 'services/leaderboard_service.dart';
@@ -30,6 +31,7 @@ Future<void> main() => runReported(() async {
       WidgetsFlutterBinding.ensureInitialized();
       await CloudService.instance.init();
       await SyncService.instance.init();
+      unawaited(AudioStore.instance.init());
       runApp(const SanadApp());
     });
 
@@ -134,10 +136,15 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     _widgetClicks = HomeWidget.widgetClicked.listen(_onWidgetUri, onError: (_) {});
     _userChanges = _cloud.userChanges.listen(_onUser);
     UpdateService.instance.check();
+    _retryTimer = Timer.periodic(const Duration(seconds: 30), (_) => _catchUp());
+    _audio.onUnavailable = () {
+      if (mounted) _toast('الصوت مش شغال. مفيش نت، والورد ده لسه ما نزلش على موبايلك');
+    };
   }
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _pushTimer?.cancel();
     _widgetClicks?.cancel();
     _userChanges?.cancel();
@@ -162,6 +169,46 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   final _sync = SyncService.instance;
   final _cloud = CloudService.instance;
   StreamSubscription<User?>? _userChanges;
+  Timer? _retryTimer;
+  bool _pulling = false;
+
+  /// النت رجع: نكمل ما لم يصل السيرفر أثناء انقطاعه.
+  void _catchUp() {
+    final uid = _sync.ownerUid;
+    if (uid.isEmpty || uid != _cloud.user?.uid || _pulling) return;
+    if (_syncUid == uid) {
+      _sendPoints();
+    } else if (_tab != 1) {
+      _pull(uid, ++_authSeq); // لا نقاطع تسميعاً مفتوحاً
+    }
+  }
+
+  bool _sendingPoints = false, _pointRefused = false;
+
+  /// نقطة عن كل ورد لم يُحتسب بعد. السيرفر يقبل واحدة كل ٣٠ ثانية، فالباقي ينتظر دوره.
+  Future<void> _sendPoints() async {
+    final uid = _syncUid;
+    if (uid.isEmpty || _sendingPoints || _sync.pendingPoints(uid) == 0 || DateTime.now().isBefore(_sync.nextPointAt(uid))) return;
+    _sendingPoints = true;
+    try {
+      await _countPoints(uid, () => _cloud.recordWird(uid, _publicName));
+      _pointRefused = false;
+      await _sync.setPendingPoints(uid, _sync.pendingPoints(uid) - 1);
+      await _sync.setNextPointAt(uid, DateTime.now().add(const Duration(seconds: 31)));
+    } catch (e) {
+      if (e is FirebaseException && e.code == 'permission-denied') {
+        // أول رفض: غالباً جهاز آخر سجّل نقطة الآن. رفض ثانٍ: وصل لحد اليوم.
+        if (_pointRefused) await _sync.setPendingPoints(uid, 0);
+        _pointRefused = !_pointRefused;
+        await _sync.setNextPointAt(uid, DateTime.now().add(const Duration(seconds: 31)));
+      } else {
+        reportError('wird point waiting', e);
+      }
+    } finally {
+      _sendingPoints = false;
+    }
+  }
+
   String _syncUid = ''; // لا كتابة في السحابة قبل اكتمال تحميل بيانات هذا الحساب بالذات
   int _authSeq = 0;
   int _saveRev = 0;
@@ -203,6 +250,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   Future<void> _pull(String uid, int seq) async {
     bool stale() => !mounted || seq != _authSeq;
     final before = _plan;
+    _pulling = true;
     try {
       if (_plan.cloudSyncEnabled) {
         final doc = await _cloud.fetchProfile(uid);
@@ -221,7 +269,9 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
             await _sync.clearGuest();
           } else if (stale()) {
             return;
-          } else if (!(_sync.dirty && !_sync.provisional && device >= saved)) {
+          } else if (_sync.dirty && !_sync.provisional) {
+            _plan = mergeOffline(_plan, cloud);
+          } else {
             _plan = cloud;
             await _sync.setDirty(false);
           }
@@ -241,6 +291,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     } catch (e) {
       reportError('cloud load failed', e);
       return;
+    } finally {
+      _pulling = false;
     }
     await _cloudStep(uid, seq, () async {
       final registered = '$uid|${_plan.refCode}';
@@ -254,6 +306,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     });
     await _cloudStep(uid, seq, () => _countPoints(uid, () => _cloud.recordDailyOpen(uid, _publicName)));
     await _cloudStep(uid, seq, () => _countPoints(uid, () => _cloud.settleReferrals(uid)));
+    if (!stale()) await _sendPoints();
   }
 
   Future<void> _cloudStep(String uid, int seq, Future<void> Function() step) async {
@@ -453,6 +506,10 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     final (views, idx) = await _around(today);
     if (!mounted || _chunks.isEmpty || !today.samePlace(_today)) return;
     await _sync.pushWirdListToHomeWidget([for (final v in views) v.wird], idx);
+    // ورد اليوم أولاً، ثم التالي، ثم السابق
+    unawaited(AudioStore.instance.keepReady([
+      for (final v in [...views.skip(idx), ...views.take(idx)]) ...v.wird.globalAyahNumbers,
+    ]));
   }
 
   Future<List<DailyWird>> _fetchChunks() async {
@@ -499,7 +556,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   }
 
   /// لا يُستدعى إلا بعد إتمام التسميع الفعلي!
-  Future<void> _onRecitationCompleted() async {
+  Future<void> _onRecitationCompleted({required bool selfRevealed}) async {
     if (_completing || _loading || _chunks.isEmpty) return;
     _completing = true;
     try {
@@ -507,11 +564,12 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       final previous = _plan;
       final lastOfSurah = shown.isPlan &&
           (shown.idx + 1 >= shown.chunks.length || shown.chunks[shown.idx + 1].surahNumber != shown.wird.surahNumber);
-      _plan = _plan.withRecited(shown.wird.globalAyahNumbers, DateTime.now(), guest: _isGuest, surahFinished: lastOfSurah);
+      _plan = _plan.withRecited(shown.wird.globalAyahNumbers, DateTime.now(), guest: _isGuest && !selfRevealed, surahFinished: lastOfSurah);
       _announceNewTheme(previous);
-      final uid = _syncUid;
-      if (uid.isNotEmpty) {
-        unawaited(_cloudStep(uid, _authSeq, () => _countPoints(uid, () => _cloud.recordWird(uid, _publicName))));
+      final uid = _sync.ownerUid;
+      if (uid.isNotEmpty && !selfRevealed) {
+        await _sync.setPendingPoints(uid, _sync.pendingPoints(uid) + 1);
+        unawaited(_sendPoints());
       }
 
       // مراجعة ورد آخر أو اختيار المستخدم لا يحرّك علامة الحفظ: نكمل بالذي بعده في نفس الصفحة.

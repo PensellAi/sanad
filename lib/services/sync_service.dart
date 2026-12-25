@@ -56,7 +56,7 @@ class SyncService {
 
   /// بعد حذف الحساب: لا يبقى منه شيء على الجهاز.
   Future<void> forget(String uid) async {
-    for (final key in [_keyFor(uid), 'sanad_dirty:$uid', 'sanad_provisional:$uid']) {
+    for (final key in [_keyFor(uid), 'sanad_dirty:$uid', 'sanad_provisional:$uid', 'sanad_pending_points:$uid', 'sanad_next_point:$uid']) {
       await _prefs.remove(key);
     }
   }
@@ -79,6 +79,14 @@ class SyncService {
   /// تغييرات لم يؤكد السيرفر استلامها بعد.
   bool get dirty => _prefs.getBool('sanad_dirty:$ownerUid') ?? false;
   Future<void> setDirty(bool v) => _prefs.setBool('sanad_dirty:$ownerUid', v);
+
+  /// أوراد سُمّعت ولم تُحتسب نقطتها على السيرفر بعد (بدون إنترنت مثلاً). السيرفر يقبل ٢٠ في اليوم.
+  int pendingPoints(String uid) => _prefs.getInt('sanad_pending_points:$uid') ?? 0;
+  Future<void> setPendingPoints(String uid, int n) => _prefs.setInt('sanad_pending_points:$uid', n.clamp(0, 20));
+
+  /// السيرفر يقبل نقطة كل ٣٠ ثانية.
+  DateTime nextPointAt(String uid) => DateTime.fromMillisecondsSinceEpoch(_prefs.getInt('sanad_next_point:$uid') ?? 0);
+  Future<void> setNextPointAt(String uid, DateTime t) => _prefs.setInt('sanad_next_point:$uid', t.millisecondsSinceEpoch);
 
   /// تقدم زائر معروض داخل حساب لم نتأكد بعد من وجود نسخة سحابية له.
   bool get provisional => _prefs.getBool('sanad_provisional:$ownerUid') ?? false;
