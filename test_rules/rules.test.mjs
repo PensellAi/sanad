@@ -37,4 +37,18 @@ await t('account deletion: own data only', async () => {
   const x = writeBatch(a); all(a).forEach(r => x.delete(r)); x.delete(B(a, 'a', '2026-02')); await yes(x.commit());
 });
 await t('invite proof survives deletion', async () => { await claim(b, 'b', 'a'); await no(deleteDoc(doc(b, 'referral_claims/b'))); await deleteDoc(doc(b, 'users/b')); await no(claim(b, 'b', 'a')); });
+const push = (uid, extra = {}) => ({ uid, agenda: '1:remind:0', nextAt: Timestamp.now(), updatedAt: now(), ...extra });
+await t('push tokens: own device only', async () => {
+  const ref = d => doc(d, 'push_tokens/tok:1');
+  await no(setDoc(ref(anon), push('a'))); await no(setDoc(ref(b), push('a'))); await no(setDoc(ref(a), push('a', { title: 'x' }))); await no(setDoc(ref(a), push('a', { agenda: 'x'.repeat(3001) }))); await no(setDoc(ref(a), push('a', { nextAt: 5 })));
+  await yes(setDoc(ref(a), push('a'))); await yes(setDoc(ref(a), push('a', { agenda: '', nextAt: null }))); await yes(getDocs(query(collection(a, 'push_tokens'), where('uid', '==', 'a'))));
+  await no(getDoc(ref(b))); await no(getDocs(collection(a, 'push_tokens'))); await no(deleteDoc(ref(b))); await yes(deleteDoc(ref(a)));
+});
+await t('only the owner writes to everyone', async () => {
+  const as = (email, email_verified) => env.authenticatedContext('o', { email, email_verified }).firestore(), mail = 'sanadquranapp@gmail.com', owner = as(mail, true);
+  const m = (extra = {}) => ({ title: 'عنوان', body: 'رسالة', sent: false, createdAt: now(), ...extra }), ref = (d, id = '1') => doc(d, 'broadcasts', id);
+  for (const d of [anon, a, as(mail, false), as('x' + mail, true)]) { await no(setDoc(ref(d), m())); await no(getDocs(collection(d, 'broadcasts'))); }
+  await no(setDoc(ref(owner), m({ title: '' }))); await no(setDoc(ref(owner), m({ body: 'x'.repeat(301) }))); await no(setDoc(ref(owner), m({ sent: true }))); await no(setDoc(ref(owner), m({ result: 'x' })));
+  await yes(setDoc(ref(owner), m())); await yes(getDocs(collection(owner, 'broadcasts'))); await no(updateDoc(ref(owner), { body: 'y' })); await no(deleteDoc(ref(owner)));
+});
 console.log(`rules: ${pass} passed, ${fail} failed`); await env.cleanup(); process.exit(fail ? 1 : 0);

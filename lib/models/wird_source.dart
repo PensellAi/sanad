@@ -1,3 +1,4 @@
+import 'dart:math';
 import '../services/quran_api_service.dart';
 import 'quran_meta.dart';
 import 'wird_plan.dart';
@@ -77,6 +78,39 @@ class RangesSource extends WirdSource {
   Future<List<DailyWird>> load(int pos) => QuranApiService.instance.fetchRange(ranges[pos]);
 }
 
+/// اختبار مفاجئ: ورد واحد عشوائي من المحفوظ.
+class QuizSource extends WirdSource {
+  final DailyWird wird;
+  const QuizSource(this.wird);
+
+  /// كل آية محفوظة لها نفس الفرصة. [avoid]: أول آية في الورد المعروض، فلا يتكرر لو فيه غيره.
+  static Future<WirdView> pick(List<int> memorized, Random random, {int avoid = 0}) async {
+    final ranges = RangesSource.memorized(memorized);
+    final total = ranges.ranges.fold(0, (n, r) => n + r.to - r.from + 1);
+    late DailyWird wird;
+    for (var attempt = 0; attempt < 6; attempt++) {
+      var ayah = random.nextInt(total);
+      var pos = 0;
+      while (ayah >= ranges.ranges[pos].to - ranges.ranges[pos].from + 1) {
+        ayah -= ranges.ranges[pos].to - ranges.ranges[pos].from + 1;
+        pos++;
+      }
+      for (wird in await ranges.load(pos)) {
+        if (ayah < wird.globalAyahNumbers.length) break;
+        ayah -= wird.globalAyahNumbers.length;
+      }
+      if (wird.globalAyahNumbers.first != avoid) break;
+    }
+    return WirdView(QuizSource(wird), 0, [wird], 0);
+  }
+
+  @override
+  int get length => 1;
+
+  @override
+  Future<List<DailyWird>> load(int pos) async => [wird];
+}
+
 /// ورد معيّن داخل سلسلة، ومنه نصل للسابق والتالي.
 class WirdView {
   final WirdSource source;
@@ -89,6 +123,7 @@ class WirdView {
 
   DailyWird get wird => chunks[idx];
   bool get isPlan => source is PlanSource;
+  bool get isQuiz => source is QuizSource;
   bool get hasPrev => idx > 0 || pos > 0;
   bool get hasNext => idx + 1 < chunks.length || pos + 1 < source.length;
   bool samePlace(WirdView other) => isPlan && other.isPlan && pos == other.pos && idx == other.idx;

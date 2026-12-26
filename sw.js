@@ -34,6 +34,27 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(fixed ? saved().then((hit) => hit || online()) : networkFirst(online, saved));
 });
 
+// إشعار من tools/send_notifications.mjs. الآيفون يلغي الإذن لو وصلت رسالة ولم نعرضها.
+self.addEventListener('push', (event) => {
+  let sent = {};
+  try { sent = event.data.json(); } catch (e) {}
+  const m = { ...sent.notification, ...sent.data };
+  event.waitUntil(self.registration.showNotification(m.title || 'سند', {
+    body: m.body || 'وردك مستنيك', icon: 'icon-192.png', lang: 'ar', dir: 'rtl', tag: m.kind || 'news', data: { kind: m.kind }
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const quiz = (event.notification.data || {}).kind === 'quiz';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((pages) => {
+    const page = pages.find((p) => p.url.split('?')[0] === self.registration.scope || p.url.includes('/index.html'));
+    if (!page) return self.clients.openWindow(self.registration.scope + (quiz ? '?quiz=1' : ''));
+    if (quiz) page.postMessage({ open: 'quiz' });
+    return page.focus();
+  }));
+});
+
 // الشبكة أولاً. لو أخطأت أو تأخرت ٦ ثوانٍ، نعرض المحفوظ إن وُجد.
 async function networkFirst(online, saved) {
   const network = online();

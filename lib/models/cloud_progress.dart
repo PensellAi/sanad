@@ -32,6 +32,8 @@ Map<String, dynamic> planToCloud(WirdPlan p) => {
         'startJuz': p.startJuz,
         'startSurah': p.startSurah,
         'widgetTheme': p.widgetTheme.name,
+        'remindHour': p.remindHour,
+        'quizFreq': p.quizFreq,
       },
       'stats': {
         ...p.sharedStats,
@@ -66,6 +68,8 @@ WirdPlan planFromCloud(Map<String, dynamic> doc, WirdPlan local) {
     startJuz: _int(settings['startJuz'], 30),
     startSurah: _int(settings['startSurah'], 112),
     widgetTheme: WidgetTheme.values.asNameMap()[settings['widgetTheme']] ?? WidgetTheme.classic,
+    remindHour: WirdPlan.validHour(_int(settings['remindHour'], local.remindHour)),
+    quizFreq: WirdPlan.validFreq(settings['quizFreq'] ?? local.quizFreq),
     currentSurah: _int(doc['currentSurah'], 112),
     shortOrderIdx: _int(doc['shortOrderIdx']),
     chunkIdx: _int(doc['chunkIdx']),

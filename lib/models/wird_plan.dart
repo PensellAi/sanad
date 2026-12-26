@@ -39,6 +39,8 @@ class WirdPlan {
   final int themeTier; // آخر شكل تم تطبيقه تلقائياً
   final Map<String, dynamic> sharedStats;
   final WidgetTheme widgetTheme;
+  final int remindHour; // ساعة تذكير الورد، و -1 من غير تذكير
+  final String quizFreq; // twice | daily | every2 | weekly | off
 
   const WirdPlan({
     this.mode = StartMode.shortSurahs,
@@ -67,6 +69,8 @@ class WirdPlan {
     this.themeTier = 0,
     this.sharedStats = const {},
     this.widgetTheme = WidgetTheme.classic,
+    this.remindHour = 19,
+    this.quizFreq = 'daily',
   });
 
   WirdPlan copyWith({
@@ -96,6 +100,8 @@ class WirdPlan {
     int? themeTier,
     Map<String, dynamic>? sharedStats,
     WidgetTheme? widgetTheme,
+    int? remindHour,
+    String? quizFreq,
   }) {
     return WirdPlan(
       mode: mode ?? this.mode,
@@ -124,6 +130,8 @@ class WirdPlan {
       themeTier: themeTier ?? this.themeTier,
       sharedStats: sharedStats ?? this.sharedStats,
       widgetTheme: widgetTheme ?? this.widgetTheme,
+      remindHour: remindHour ?? this.remindHour,
+      quizFreq: quizFreq ?? this.quizFreq,
     );
   }
 
@@ -243,7 +251,28 @@ class WirdPlan {
         'themeTier': themeTier,
         'sharedStats': sharedStats,
         'widgetTheme': widgetTheme.name,
+        'remindHour': remindHour,
+        'quizFreq': quizFreq,
       };
+
+  /// نفس الاختيارات في index.html (REMIND_HOURS و QUIZ_FREQS).
+  static const remindHours = {
+    6: 'الصبح بدري (٦ الصبح)',
+    8: 'الصبح (٨ الصبح)',
+    16: 'العصر (٤ العصر)',
+    19: 'المغرب (٧ بالليل)',
+    22: 'قبل النوم (١٠ بالليل)',
+    -1: 'من غير تذكير',
+  };
+  static const quizFreqs = {
+    'twice': 'مرتين في اليوم',
+    'daily': 'كل يوم',
+    'every2': 'كل يومين',
+    'weekly': 'كل أسبوع',
+    'off': 'من غير اختبار مفاجئ',
+  };
+  static int validHour(Object? v) => remindHours.containsKey(v) ? v as int : 19;
+  static String validFreq(Object? v) => quizFreqs.containsKey(v) ? v as String : 'daily';
 
   factory WirdPlan.fromMap(Map<String, dynamic> map) {
     final modeName = map['mode'] as String? ?? 'shortSurahs';
@@ -287,6 +316,8 @@ class WirdPlan {
       themeTier: (map['themeTier'] as num?)?.toInt() ?? WidgetTheme.forPoints(guestPoints).index,
       sharedStats: Map<String, dynamic>.from(map['sharedStats'] as Map? ?? const {}),
       widgetTheme: WidgetTheme.values.asNameMap()[map['widgetTheme']] ?? WidgetTheme.classic,
+      remindHour: validHour(map['remindHour']),
+      quizFreq: validFreq(map['quizFreq']),
     );
   }
 }

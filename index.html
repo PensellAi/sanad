@@ -155,8 +155,6 @@
 
     .toast-enter { animation: toastSlide 0.3s ease forwards; }
     @keyframes toastSlide { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
-    .notif-slide { animation: notifIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    @keyframes notifIn { from { opacity: 0; transform: translateY(-18px); } to { opacity: 1; transform: translateY(0); } }
   </style>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -170,19 +168,6 @@
     <h1 class="splash-text text-5xl font-extrabold text-emerald-deep tracking-tight">سند</h1>
     <p class="splash-text text-sm font-bold text-gold-dark mt-2">المصحف كامل · حفص عن عاصم</p>
     <p class="splash-text text-xs text-muted mt-8">اضغط في أي مكان للدخول</p>
-  </div>
-
-  <!-- In-App Notification Preview Banner -->
-  <div id="notifBanner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md bg-white border border-gold-muted/45 rounded-2xl shadow-2xl p-3.5 flex items-start gap-3">
-    <div class="w-9 h-9 rounded-xl bg-emerald-deep text-gold-muted flex items-center justify-center font-extrabold shrink-0">س</div>
-    <div class="flex-1 min-w-0">
-      <div class="flex items-center justify-between gap-2">
-        <span id="notifTitle" class="text-xs font-extrabold text-emerald-deep">سند · تذكير الورد</span>
-        <span class="text-[10px] text-muted font-bold">الآن</span>
-      </div>
-      <p id="notifBody" class="text-xs text-ink font-semibold mt-0.5 leading-relaxed">ما تنساش ورد النهارده — وردك اليومي في انتظارك لتثبّت حفظك بإذن الله!</p>
-    </div>
-    <button id="closeNotifBtn" type="button" class="text-muted hover:text-ink text-xs font-bold px-1">✕</button>
   </div>
 
   <!-- MAIN APP SHELL -->
@@ -226,6 +211,13 @@
         <div class="flex items-center justify-center gap-2">
           <button id="signInNowBtn" type="button" class="rounded-2xl bg-emerald-deep text-white px-4 py-2 text-sm font-extrabold">سجّل دخول</button>
           <button id="signInLaterBtn" type="button" class="rounded-2xl px-4 py-2 text-sm font-bold text-muted">بعدين</button>
+        </div>
+      </div>
+      <div id="pushReminder" class="hidden bg-white/95 rounded-2xl border border-gold-muted/35 p-4 shadow-sm space-y-2.5 text-center">
+        <p class="text-sm font-bold text-emerald-deep leading-relaxed">تحب نفكّرك بوردك، ونختبرك في محفوظك كل شوية؟</p>
+        <div class="flex items-center justify-center gap-2">
+          <button id="pushNowBtn" type="button" class="rounded-2xl bg-emerald-deep text-white px-4 py-2 text-sm font-extrabold">شغّل الإشعارات</button>
+          <button id="pushLaterBtn" type="button" class="rounded-2xl px-4 py-2 text-sm font-bold text-muted">بعدين</button>
         </div>
       </div>
       <!-- Daily Motivational Quote Banner -->
@@ -343,6 +335,8 @@
         </div>
       </div>
 
+      <button id="quizBtn" type="button" class="w-full py-2.5 px-4 rounded-2xl bg-gold-light border border-gold-muted/50 text-emerald-deep text-sm font-extrabold">ابدأ اختبار مفاجئ من محفوظك</button>
+
       <div class="mushaf-card rounded-3xl px-5 py-5 sm:px-7 sm:py-6 islamic-pattern">
         <svg class="corner-ornament corner-tl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
         <svg class="corner-ornament corner-tr" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
@@ -354,7 +348,7 @@
         <div id="reciteLines" class="space-y-1 min-h-[210px] flex flex-col justify-center"></div>
         <div id="completionBanner" class="hidden mt-4 p-3.5 rounded-2xl bg-emerald-soft border border-emerald-deep/25 text-center">
           <p class="text-sm font-extrabold text-emerald-deep mb-1">ما شاء الله! أتممت تسميع الورد بالكامل</p>
-          <p class="text-xs text-muted mb-2.5">تم تسجيل الإنجاز في تقاريرك — جاهز للورد التالي.</p>
+          <p id="completionText" class="text-xs text-muted mb-2.5"></p>
           <button id="nextWirdBtn" type="button" class="px-5 py-2 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-bold shadow-sm">الورد التالي</button>
         </div>
       </div>
@@ -383,6 +377,10 @@
               <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
             </div>
             <span id="micStatus" class="text-xs font-bold text-muted">اضغط على المايك وابدأ التسميع</span>
+          </div>
+          <div id="offlineMic" class="hidden bg-gold-light border border-gold-muted/50 rounded-2xl p-3 space-y-2.5 text-center">
+            <p class="text-sm font-bold text-ink leading-relaxed">جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.<br>تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.</p>
+            <button type="button" data-move="1" class="px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">الورد اللي بعده</button>
           </div>
           <div id="unsureNote" class="hidden text-xs font-semibold text-gold-dark" style="color:#9C7B37">الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك</div>
           <div id="transcriptBox" class="hidden text-xs font-semibold text-emerald-deep bg-emerald-soft px-3.5 py-1.5 rounded-full border border-emerald-deep/15 max-w-full truncate"></div>
@@ -587,6 +585,25 @@
         </div>
       </div>
 
+      <!-- إشعار لكل المسجّلين: لصاحب التطبيق فقط (firestore.rules ترفض غيره) -->
+      <div id="broadcastCard" class="hidden bg-gold-light rounded-3xl border border-gold-muted/50 p-5 shadow-sm space-y-2.5">
+        <h3 class="text-sm font-extrabold text-emerald-deep">ابعت إشعار لكل المسجّلين</h3>
+        <input id="broadcastTitle" type="text" maxlength="60" placeholder="العنوان" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink">
+        <textarea id="broadcastBody" maxlength="300" rows="3" placeholder="الرسالة" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></textarea>
+        <button id="broadcastBtn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-emerald-deep text-white text-xs font-bold">ابعت</button>
+        <p id="broadcastLast" class="text-xs text-muted"></p>
+      </div>
+
+      <!-- الإشعارات والاختبار المفاجئ (المقابل: reminders_card.dart) -->
+      <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm space-y-2.5">
+        <h3 class="text-sm font-extrabold text-emerald-deep">الإشعارات والاختبار المفاجئ</h3>
+        <label class="block text-xs font-bold text-muted">نفكّرك بوردك إمتى؟<select id="remindHour" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select></label>
+        <label class="block text-xs font-bold text-muted">نختبرك في محفوظك كل قد إيه؟<select id="quizFreq" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select></label>
+        <p class="text-xs text-muted leading-relaxed">إشعار في وقت مفاجئ بالنهار، تضغط عليه وتسمّع ورد عشوائي من اللي حفظته.</p>
+        <p id="pushStatus" class="text-xs font-bold text-emerald-deep leading-relaxed"></p>
+        <button id="pushBtn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-emerald-deep text-white text-xs font-bold"></button>
+      </div>
+
       <!-- Offline recitation audio -->
       <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm space-y-2.5">
         <h3 class="text-sm font-extrabold text-emerald-deep">التشغيل من غير نت</h3>
@@ -646,41 +663,10 @@
 
         <hr class="border-gold-muted/20">
 
-        <div class="space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <label for="reciteSchedule" class="block text-sm font-extrabold text-ink">2. الإشعارات وميعاد التسميع</label>
-            <button id="testNotifBtn" type="button" class="text-xs font-bold text-emerald-deep bg-emerald-soft px-3 py-1 rounded-full">اختبر إشعار الآن</button>
-          </div>
-          <select id="reciteSchedule" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink">
-            <option value="بعد الفجر">يومياً · بعد صلاة الفجر</option>
-            <option value="الصباح (٨ ص)">يومياً · الصباح (٨:٠٠ ص)</option>
-            <option value="بعد العصر">يومياً · بعد صلاة العصر</option>
-            <option value="بعد المغرب">يومياً · بعد صلاة المغرب</option>
-            <option value="قبل النوم (١٠ م)">يومياً · قبل النوم (١٠:٠٠ م)</option>
-          </select>
-        </div>
-
-        <hr class="border-gold-muted/20">
-
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-extrabold text-ink">3. الاختبار المفاجئ</div>
-              <div class="text-xs text-muted">تنبيه مفاجئ تختبر فيه آخر ورد حفظته.</div>
-            </div>
-            <button id="surpriseToggleBtn" type="button" role="switch" aria-checked="true"
-              class="w-12 h-7 rounded-full bg-emerald-deep p-1 transition-all flex items-center justify-start shrink-0">
-              <span class="w-5 h-5 rounded-full bg-white shadow"></span>
-            </button>
-          </div>
-          <div id="surpriseFreqWrap">
-            <label for="surpriseFreq" class="block text-xs font-bold text-muted mb-1">تكرار الاختبار المفاجئ</label>
-            <select id="surpriseFreq" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink">
-              <option value="daily">مرة يومياً</option>
-              <option value="twice">مرتين يومياً</option>
-              <option value="weekly3">٣ مرات أسبوعياً</option>
-            </select>
-          </div>
+        <div class="space-y-2.5 text-sm font-bold text-ink">
+          <div class="text-sm font-extrabold text-ink">زرار التشغيل في صفحة الورد يشغّل إيه؟</div>
+          <label class="flex items-center gap-2"><input type="radio" name="audioMode" value="repeatWird"> الورد المعروض، ويكمّل على اللي بعده</label>
+          <label class="flex items-center gap-2"><input type="radio" name="audioMode" value="playMemorized"> كل اللي حفظته</label>
         </div>
 
         <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
@@ -688,7 +674,7 @@
             حفظ الإعدادات وتحديث الورد
           </button>
           <button id="resetProgressBtn" type="button" class="py-3 px-4 rounded-2xl bg-cream hover:bg-[#e8e1d2] border border-gold-muted/35 text-ink text-xs font-bold">
-            البدء من الأول
+            الرجوع لأول نقطة البداية (المحفوظ لا يُمسح)
           </button>
         </div>
       </div>
@@ -722,11 +708,9 @@
       '«وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ» — ابدأ وتوكل على الله.'
     ];
 
-    const NOTIF_MESSAGES = [
-      { title: 'سند · ما تنساش ورد النهارده', body: 'وردك اليومي في انتظارك — ادخل احفظه وثبّته دلوقتي.' },
-      { title: 'سند · وقت التسميع', body: 'جاهز تختبر حفظك على الصفحة الفارغة؟ خد دقيقتين وسمّع وردك.' },
-      { title: 'سند · اختبار مفاجئ', body: 'تحدي سريع: افتكر آخر ورد حفظته واملأ الصفحة بأرقام الآيات!' }
-    ];
+    // نفس الاختيارات في lib/models/wird_plan.dart
+    const REMIND_HOURS = [[6, 'الصبح بدري (٦ الصبح)'], [8, 'الصبح (٨ الصبح)'], [16, 'العصر (٤ العصر)'], [19, 'المغرب (٧ بالليل)'], [22, 'قبل النوم (١٠ بالليل)'], [-1, 'من غير تذكير']];
+    const QUIZ_FREQS = [['twice', 'مرتين في اليوم'], ['daily', 'كل يوم'], ['every2', 'كل يومين'], ['weekly', 'كل أسبوع'], ['off', 'من غير اختبار مفاجئ']];
 
     // كان نص كل سورة يُخزَّن هنا. الآن النص كله في ملف واحد مع الموقع: نحذف النسخ القديمة.
     try {
@@ -788,7 +772,7 @@
 
     const state = {
       activeTab: 'home',
-      settings: { mode: 'shortSurahs', startJuz: 30, startSurah: 112, schedule: 'بعد الفجر', surpriseEnabled: true, surpriseFreq: 'daily', widgetTheme: 'classic' },
+      settings: { mode: 'shortSurahs', startJuz: 30, startSurah: 112, remindHour: 19, quizFreq: 'daily', widgetTheme: 'classic' },
       draftSettings: null,
       account: { signedIn: false, email: '' },
       stats: {
@@ -915,15 +899,6 @@
       el.textContent = msg; el.classList.remove('hidden', 'toast-enter'); void el.offsetWidth;
       el.classList.add('toast-enter'); clearTimeout(showToast._t);
       showToast._t = setTimeout(() => el.classList.add('hidden'), Math.max(2600, msg.length * 70));
-    }
-
-    function showInAppNotif(title, body) {
-      const b = document.getElementById('notifBanner');
-      document.getElementById('notifTitle').textContent = title;
-      document.getElementById('notifBody').textContent = body;
-      b.classList.remove('hidden', 'notif-slide'); void b.offsetWidth; b.classList.add('notif-slide');
-      clearTimeout(showInAppNotif._t);
-      showInAppNotif._t = setTimeout(() => b.classList.add('hidden'), 4800);
     }
 
     function stripLeadingBasmalah(text, surahNum, ayahInSurah) {
@@ -1064,7 +1039,8 @@
     }
 
     let loadSeq = 0;
-    async function loadCurrentSource() {
+    // keepChoice: التقدم وصل من الحساب، فلا نقفل اختباراً أو اختياراً مفتوحاً
+    async function loadCurrentSource(keepChoice) {
       const seq = ++loadSeq;
       const loader = document.getElementById('loadingBanner');
       loader.classList.remove('hidden');
@@ -1079,12 +1055,14 @@
         if (!isJuz && state.currentSurah === 112) chunks = [FALLBACK_CHUNK];
       }
       if (seq !== loadSeq) return;
-      view = null; state.loading = false; state.loadFailed = !chunks;
+      if (keepChoice !== true || !view || view.source.plan) view = null;
+      state.loading = false; state.loadFailed = !chunks;
       if (chunks) {
         state.currentChunks = chunks;
         if (state.chunkIdx >= chunks.length) state.chunkIdx = 0;
       }
       loader.classList.add('hidden'); renderAll();
+      if (pendingQuiz) startQuiz();
     }
     window.addEventListener('online', () => { if (state.loadFailed) loadCurrentSource(); });
 
@@ -1118,7 +1096,38 @@
       const today = v && v.source.plan && v.pos === planPos() && v.idx === state.chunkIdx;
       view = today ? null : v;
       state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.selfRevealed = false; hearing.unsure.clear();
-      renderAll();
+      showOfflineMic(false); renderAll();
+    }
+    // كل مجموعة آيات محفوظة متتالية داخل سورة واحدة (المقابل: RangesSource.memorized)
+    async function memorizedRanges() {
+      const all = await loadQuran(), out = [];
+      const known = [...new Set([...String(state.stats.memorized || '').matchAll(/(\d+)(?:-(\d+))?/g)]
+        .flatMap(m => Array.from({ length: +(m[2] || m[1]) - m[1] + 1 }, (_, i) => +m[1] + i)))].filter(n => all[n - 1]).sort((a, b) => a - b);
+      known.forEach((n, i) => {
+        if (n - 1 === known[i - 1] && all[n - 1].surah.number === all[n - 2].surah.number) out[out.length - 1].push(all[n - 1]);
+        else out.push([all[n - 1]]);
+      });
+      return out;
+    }
+    // اختبار مفاجئ: ورد واحد عشوائي من المحفوظ (المقابل: QuizSource.pick)
+    async function pickQuiz() {
+      const ranges = await memorizedRanges(), known = ranges.flat(), avoid = (getCurrentChunk().globalAyahNumbers || [])[0];
+      let chunk;
+      for (let i = 0; i < 6; i++) {
+        const ayah = known[Math.floor(Math.random() * known.length)];
+        chunk = buildFourLineChunks(ranges.find(r => r.includes(ayah)), '', 0).find(c => c.globalAyahNumbers.includes(ayah.number));
+        if (chunk.globalAyahNumbers[0] !== avoid) break;
+      }
+      return { source: { quiz: true, length: 1, load: async () => [chunk] }, pos: 0, chunks: [chunk], idx: 0 };
+    }
+    let pendingQuiz = false; // ضغط على إشعار الاختبار قبل اكتمال التحميل
+    async function startQuiz() {
+      if (state.loading) { pendingQuiz = true; return; }
+      pendingQuiz = false;
+      if (state.activeTab !== 'recite') switchTab('recite');
+      if (!state.stats.memorized) { showToast('سمّع ورد واحد الأول، وبعدها هنختبرك في اللي حفظته'); return; }
+      stopDemo(); stopListening(); stopAudio();
+      if (await openView(pickQuiz)) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     // يعرض ما يرجعه load، ولو الصوت شغال يكمل من الورد الجديد
     async function openView(load) {
@@ -1135,7 +1144,7 @@
     }
     function renderNav() {
       const v = shownView(), ok = !moving && (view || !state.loadFailed);
-      const label = !view ? 'ورد اليوم' : v.source.plan ? 'ورد تاني' : 'اختيارك';
+      const label = !view ? 'ورد اليوم' : v.source.plan ? 'ورد تاني' : v.source.quiz ? 'اختبار مفاجئ' : 'اختيارك';
       document.querySelectorAll('.nav-label').forEach(el => { el.textContent = moving ? 'جاري التحميل…' : label + (v.chunks.length > 1 ? ` · ${toAr(v.idx + 1)} / ${toAr(v.chunks.length)}` : ''); });
       document.querySelectorAll('.nav-today').forEach(el => el.classList.toggle('hidden', !view));
       document.querySelectorAll('[data-move]').forEach(el => {
@@ -1203,13 +1212,6 @@
       if (tab === 'board') loadBoard();
     }
 
-    function setToggleUI(btn, enabled) {
-      btn.setAttribute('aria-checked', String(enabled));
-      btn.className = enabled
-        ? 'w-12 h-7 rounded-full bg-emerald-deep p-1 transition-all flex items-center justify-start shrink-0'
-        : 'w-12 h-7 rounded-full bg-gray-300 p-1 transition-all flex items-center justify-end shrink-0';
-    }
-
     function renderHome() {
       const chunk = getCurrentChunk();
       const total = getChunkWords(chunk).length;
@@ -1219,7 +1221,7 @@
       document.getElementById('dailyQuoteText').textContent = QUOTES[state.quoteIdx % QUOTES.length];
       document.getElementById('planSummaryText').textContent = `الخطة: ${modeLabel} · ${cleanDisplayText(chunk.surahTitle)}`;
       document.getElementById('streakBadge').textContent = `السلسلة: ${toAr(state.stats.streakDays)} يوم`;
-      document.getElementById('reminderChip').textContent = `تذكير: ${state.settings.schedule}`;
+      document.getElementById('reminderChip').textContent = remindLabel();
       document.getElementById('widgetMeta').textContent = `${cleanDisplayText(chunk.surahTitle)} · ص ${toAr(chunk.pageNumber)}`;
       document.getElementById('widgetChunkInfo').textContent = `الورد ${toAr(shownView().idx + 1)} / ${toAr(shownView().chunks.length)}`;
       document.getElementById('widgetProgressPct').textContent = `${toAr(pct)}٪`;
@@ -1274,6 +1276,9 @@
       });
 
       document.getElementById('completionBanner').classList.toggle('hidden', !(rev >= total && total > 0));
+      const v = shownView(), last = view && v.idx + 1 >= v.chunks.length && v.pos + 1 >= v.source.length;
+      document.getElementById('completionText').textContent = last ? 'تم تسجيل الإنجاز في تقاريرك.' : 'تم تسجيل الإنجاز في تقاريرك — جاهز للورد التالي.';
+      document.getElementById('nextWirdBtn').textContent = last ? 'خلصت، ارجع لورد اليوم' : 'الورد التالي';
       const hb = document.getElementById('hintBtn');
       hb.textContent = state.hintsLeft > 0 ? `تلميح (${toAr(state.hintsLeft)})` : 'تلميح (إعادة)';
     }
@@ -1305,6 +1310,11 @@
 
     }
 
+    const optionOf = (list, value, fallback) => list.find(o => o[0] === value) || list.find(o => o[0] === fallback);
+    const remindHour = () => optionOf(REMIND_HOURS, state.settings.remindHour, 19)[0];
+    const quizFreq = () => optionOf(QUIZ_FREQS, state.settings.quizFreq, 'daily')[0];
+    const remindLabel = () => remindHour() < 0 ? 'من غير تذكير' : `تذكير: ${optionOf(REMIND_HOURS, remindHour())[1]}`;
+
     function renderSettingsForm() {
       const s = state.draftSettings || state.settings;
       document.querySelectorAll('.mode-option').forEach(btn => {
@@ -1327,17 +1337,17 @@
       document.getElementById('surahPickerWrap').classList.toggle('hidden', s.mode !== 'surah');
       document.getElementById('juzSelect').value = s.startJuz;
       document.getElementById('surahSelect').value = s.startSurah;
-      document.getElementById('reciteSchedule').value = s.schedule;
-      document.getElementById('surpriseFreq').value = s.surpriseFreq;
-      setToggleUI(document.getElementById('surpriseToggleBtn'), s.surpriseEnabled);
-      document.getElementById('surpriseFreqWrap').classList.toggle('hidden', !s.surpriseEnabled);
+      document.getElementById('remindHour').value = remindHour();
+      document.getElementById('quizFreq').value = quizFreq();
+      document.querySelectorAll('[name=audioMode]').forEach(b => { b.checked = b.value === audioMode(); });
+      renderPush();
 
       const ab = document.getElementById('accountBadge');
       const gbtn = document.getElementById('googleSignInBtn');
       if (ab && state.account.signedIn) ab.textContent = `متصل: ${state.account.email}`;
     }
 
-    function renderAll(animateIdx = null) { refreshStats(); renderNav(); renderHome(); renderRecite(animateIdx); renderInsights(); renderBoardCard(); renderSignInReminder(); }
+    function renderAll(animateIdx = null) { refreshStats(); renderNav(); renderHome(); renderRecite(animateIdx); renderInsights(); renderBoardCard(); renderSignInReminder(); renderPushReminder(); }
 
     // زائر حفظ وردًا على الأقل: نذكّره بالتسجيل، ولو أجّل نسأله بعد أسبوع (المقابل: sign_in_reminder.dart)
     const SIGN_IN_LATER = 'sanad_sign_in_later';
@@ -1479,24 +1489,25 @@
       }
       if (!state.selfRevealed) { if (ownerUid) recordWirdPoint(); else addGuestPoint(); }
       refreshStats();
-      const ayahCount = Math.max(1, (chunk.globalAyahNumbers || []).length);
+      const merged = addAyahRanges(state.stats.memorized, chunk.globalAyahNumbers || []);
+      const ayahCount = countAyahs(merged) - countAyahs(state.stats.memorized); // مراجعة المحفوظ لا تزيد العدد
       state.stats.ayahsMemorized += ayahCount;
       state.stats.monthAyahs += ayahCount;
-      state.stats.memorized = addAyahRanges(state.stats.memorized, chunk.globalAyahNumbers || []);
+      state.stats.memorized = merged;
       state.stats.linesCompleted += 4;
       const dayIdx = weekDayIndex(new Date());
       state.stats.weekWirds[dayIdx] = (state.stats.weekWirds[dayIdx] || 0) + 1;
       if (state.stats.lastWirdDate !== daysAgo(0)) { state.stats.streakDays += 1; state.stats.lastWirdDate = daysAgo(0); }
       const shown = shownView(), next = shown.chunks[shown.idx + 1];
       if (shown.source.plan && (!next || next.surahNumber !== chunk.surahNumber)) state.stats.surahsCompleted += 1;
-      state.quoteIdx += 1;
+      state.quoteIdx += 1; setTimeout(savePushPlan, 0);
 
       state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.selfRevealed = false;
       if (view) { // مراجعة أو اختيار المستخدم لا يحرّك علامة الحفظ: نكمل بالذي بعده في نفس الصفحة
         saveState();
         const more = shown.idx + 1 < shown.chunks.length || shown.pos + 1 < shown.source.length;
         if (more) { await openView(() => stepView(shown, 1)); renderAll(); }
-        else { showView(null); showToast('ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم'); }
+        else { showView(null); showToast(shown.source.quiz ? 'ما شاء الله! حفظك ثابت، ورجعنا لورد اليوم' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم'); }
         return true;
       }
       if (state.chunkIdx + 1 < state.currentChunks.length) {
@@ -1695,7 +1706,15 @@
       playShown();
     }
     function repeatOne() { try { return localStorage.getItem('sanad_repeat_one') === '1'; } catch (e) { return false; } }
-    function toggleAudio() { if (state.isPlayingAudio) stopAudio(); else playShown(); }
+    function audioMode() { try { return localStorage.getItem('sanad_audio_mode') === 'playMemorized' ? 'playMemorized' : 'repeatWird'; } catch (e) { return 'repeatWird'; } }
+    async function toggleAudio() {
+      if (state.isPlayingAudio) { stopAudio(); return; }
+      if (view || state.activeTab !== 'home' || audioMode() !== 'playMemorized' || !state.stats.memorized) { playShown(); return; }
+      if (await openView(async () => {
+        const ranges = await memorizedRanges(), load = async p => buildFourLineChunks(ranges[p], '', 0);
+        return { source: { length: ranges.length, load }, pos: 0, chunks: await load(0), idx: 0 };
+      })) playShown();
+    }
 
     function stopListening() {
       state.isListening = false;
@@ -1924,15 +1943,24 @@
       };
       return rec;
     }
-    const OFFLINE_MIC = 'جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي. تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع';
+    // نفس رسالة _offline في recitation_screen.dart
+    const showOfflineMic = on => document.getElementById('offlineMic').classList.toggle('hidden', !on);
     window.addEventListener('online', () => {
-      const status = document.getElementById('micStatus');
-      if (status.textContent === OFFLINE_MIC) status.textContent = 'النت رجع. اضغط على المايك وابدأ التسميع';
+      const card = document.getElementById('offlineMic').classList;
+      if (card.contains('hidden')) return;
+      showOfflineMic(false);
+      document.getElementById('micStatus').textContent = 'النت رجع. اضغط على المايك وابدأ التسميع';
     });
+    // متصل بشبكة لكن من غير نت فعلاً: الآيفون لا يبلغنا، ويفضل المايك ساكت
+    async function checkInternet() {
+      const opened = mic.checking = {};
+      try { await withTimeout(fetch(`./version.json?${Date.now()}`, { cache: 'no-store' }), 8000); }
+      catch (e) { if (mic.checking === opened && state.isListening && !mic.heard) { mic.failed = 'network'; giveUpListening(); } }
+    }
     function giveUpListening() {
       const why = mic.failed; mic.idle = null;
       stopListening();
-      if (why === 'network' || !navigator.onLine) { document.getElementById('micStatus').textContent = OFFLINE_MIC; showToast(OFFLINE_MIC); return; }
+      if (why === 'network' || !navigator.onLine) { showOfflineMic(true); return; }
       showToast(`المايك وقف. اضغط عليه وجرّب تاني${why ? ` (${why})` : ''}`);
     }
     function openRecognition() {
@@ -1958,6 +1986,8 @@
         return;
       }
       if (state.revealedCount >= getChunkWords(getCurrentChunk()).length) return;
+      if (!navigator.onLine) { showOfflineMic(true); return; }
+      showOfflineMic(false); checkInternet();
       stopDemo(); stopAudio();
       try { player.removeAttribute('src'); player.load(); } catch (e) {} // الآيفون: يحرر الصوت للمايك
       state.isListening = true; hearing.resumed = false; mic.failures = 0; mic.heard = false; setAudioSession('play-and-record');
@@ -1983,7 +2013,6 @@
       try { localStorage.setItem(SIGN_IN_LATER, String(Date.now())); } catch (e) {}
       document.getElementById('signInReminder').classList.add('hidden');
     });
-    document.getElementById('closeNotifBtn').addEventListener('click', () => document.getElementById('notifBanner').classList.add('hidden'));
 
     document.getElementById('widgetMemorizedBtn').addEventListener('click', advanceToNextWird);
     document.getElementById('nextWirdBtn').addEventListener('click', async () => { if (!await advanceToNextWird() && !state.loadFailed) switchTab('home'); });
@@ -2064,6 +2093,7 @@
       }
     });
     document.getElementById('micBtn').addEventListener('click', toggleListening);
+    document.getElementById('quizBtn').addEventListener('click', startQuiz);
 
     // Referral / Share rewards (non-blocking!)
     function recordShareReward() {
@@ -2313,6 +2343,7 @@
     async function pullFromFirestore(user, seq) {
       if (!fbDb) return;
       pulling = true;
+      const shown = view, revealed = state.revealedCount, hints = state.hintsLeft;
       try {
         const doc = await fbDb.collection('users').doc(user.uid).get();
         if (seq !== authSeq) return;
@@ -2346,7 +2377,9 @@
         provisional = false; syncUid = user.uid;
         writeLocal();
         if (dirty) pushToFirestore();
-        await loadCurrentSource();
+        if (view && view === shown && !view.source.plan) { state.revealedCount = revealed; state.hintsLeft = hints; }
+        await loadCurrentSource(true);
+        savePushPlan();
       } catch (e) { reportError('cloud load failed', e); return; }
       finally { pulling = false; }
       for (const step of [registerRefCode, recordDailyOpen, settleReferrals]) {
@@ -2385,7 +2418,8 @@
         syncUid = null;
         const changed = (user ? user.uid : '') !== ownerUid;
         switchOwner(user ? user.uid : '', user && user.email);
-        updateAuthUI(user);
+        updateAuthUI(user); renderPush(); renderPushReminder(); renderBroadcast();
+        if (!user) pushToken = savedPlan = '';
         if (changed) await loadCurrentSource();
         if (user && seq === authSeq) await pullFromFirestore(user, seq);
         if (!user && seq === authSeq) guestDailyOpen();
@@ -2430,6 +2464,7 @@
 
     document.getElementById('signOutBtn').addEventListener('click', async () => {
       if (dirty) await withTimeout(pushNow(), 5000).catch(() => {});
+      if (fbDb) await withTimeout(forgetPush(), 5000).catch(e => reportError('push not removed', e));
       if (fbAuth) await fbAuth.signOut();
       showToast('تم تسجيل الخروج');
     });
@@ -2441,6 +2476,10 @@
       const batch = fbDb.batch();
       batch.delete(fbDb.collection('users').doc(uid));
       codes.docs.forEach(d => batch.delete(d.ref));
+      try {
+        (await fbDb.collection('push_tokens').where('uid', '==', uid).get({ source: 'server' })).docs.forEach(d => batch.delete(d.ref));
+      } catch (e) { if (e.code !== 'permission-denied') throw e; } // القواعد القديمة على السيرفر: لا يوجد منها شيء بعد
+      pushToken = savedPlan = '';
       for (let m = new Date(Date.UTC(2026, 0, 1)); m <= new Date(); m.setUTCMonth(m.getUTCMonth() + 1)) {
         for (const board of [BOARD, 'leaderboards']) batch.delete(fbDb.collection(board).doc(m.toISOString().slice(0, 7)).collection('users').doc(uid));
       }
@@ -2482,6 +2521,144 @@
       deletingAccount = false; btn.disabled = false;
     });
 
+    // ===== الإشعارات (المقابل: lib/services/reminders.dart) =====
+    // الموقع لا يقدر يصحّي نفسه: نحفظ المواعيد في push_tokens، و tools/send_notifications.mjs يرسلها في وقتها.
+    // أي تعديل في planReminders يلزم تكراره في التطبيق.
+    function planReminders(now, { remindHour, quizFreq, recitedToday, memorized }) {
+      const at = (day, minutes) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, Math.floor(minutes / 60), minutes % 60).getTime();
+      const today = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5), out = [];
+      if (remindHour >= 0) {
+        for (const d of [0, 1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60]) {
+          if (d === 0 && recitedToday) continue;
+          out.push([at(d, remindHour * 60), d < 3 ? 'remind' : 'away', (today + d) % 5]);
+        }
+      }
+      const every = memorized ? { twice: 1, daily: 1, every2: 2, weekly: 7 }[quizFreq] || 0 : 0;
+      for (let d = 0; every && d <= (every === 1 ? 7 : 21); d++) {
+        const day = today + d;
+        if (day % every) continue;
+        if (quizFreq === 'twice') {
+          out.push([at(d, 600 + day * 7919 % 240), 'quiz', day % 3], [at(d, 960 + day * 5381 % 240), 'quiz', (day + 1) % 3]);
+        } else out.push([at(d, 600 + day * 7919 % 600), 'quiz', day % 3]);
+      }
+      return out.filter(x => x[0] > now.getTime()).sort((a, b) => a[0] - b[0]);
+    }
+
+    const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const installed = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    // off = لسه، on = شغالة، blocked = رفضها، install = آيفون من سفاري، none = المتصفح لا يدعمها
+    function pushState() {
+      if (isApple && !installed()) return 'install';
+      if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) return 'none';
+      return { granted: 'on', denied: 'blocked' }[Notification.permission] || 'off';
+    }
+    function renderPush() {
+      const now = pushState(), btn = document.getElementById('pushBtn');
+      const text = {
+        install: 'عشان الإشعارات توصلك على الآيفون: من سفاري اضغط زرار المشاركة، واختار «إضافة إلى الشاشة الرئيسية». بعدها افتح سند من الأيقونة الجديدة وارجع هنا.',
+        none: 'المتصفح ده مش بيدعم الإشعارات.',
+        blocked: 'الإشعارات مقفولة لسند من إعدادات موبايلك أو المتصفح. شغّلها من هناك وارجع هنا.',
+        off: ownerUid ? 'الإشعارات لسه مش شغالة على الجهاز ده.' : 'سجّل دخولك الأول من فوق، وبعدها شغّل الإشعارات.',
+        on: !ownerUid ? 'سجّل دخولك عشان الإشعارات توصلك.' : pushToken ? 'الإشعارات شغالة على الجهاز ده.' : 'بنجهّز الإشعارات…'
+      }[now];
+      document.getElementById('pushStatus').textContent = text;
+      btn.classList.toggle('hidden', !ownerUid || (now !== 'off' && now !== 'on'));
+      btn.textContent = now === 'on' ? 'ابعتلي إشعار تجربة دلوقتي' : 'شغّل الإشعارات';
+    }
+    const PUSH_LATER = 'sanad_push_later';
+    function renderPushReminder() {
+      let later = 0;
+      try { later = Number(localStorage.getItem(PUSH_LATER)) || 0; } catch (e) {}
+      const wanted = ownerUid && ['off', 'install'].includes(pushState()) && (remindHour() >= 0 || quizFreq() !== 'off');
+      document.getElementById('pushReminder').classList.toggle('hidden', !wanted || Date.now() - later < 14 * 864e5);
+    }
+
+    let pushToken = '', savedPlan = '';
+    async function connectPush() {
+      if (pushToken || pushState() !== 'on' || !fbDb || !syncUid) return;
+      const uid = syncUid;
+      if (!firebase.messaging) await loadScript('https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js');
+      const token = await firebase.messaging().getToken({ serviceWorkerRegistration: await navigator.serviceWorker.ready });
+      if (uid === syncUid) pushToken = token;
+    }
+    // المواعيد القادمة على السيرفر. لا نكتب إلا لو تغيّرت.
+    async function savePushPlan() {
+      try {
+        await connectPush();
+        if (!pushToken || !syncUid) return;
+        const agenda = planReminders(new Date(), {
+          remindHour: remindHour(), quizFreq: quizFreq(), memorized: !!state.stats.memorized, recitedToday: state.stats.lastWirdDate === daysAgo(0)
+        });
+        const text = agenda.map(x => x.join(':')).join(','), key = `${syncUid}|${pushToken}|${text}`;
+        if (key !== savedPlan) {
+          await fbDb.collection('push_tokens').doc(pushToken).set({
+            uid: syncUid, agenda: text, nextAt: agenda.length ? firebase.firestore.Timestamp.fromMillis(agenda[0][0]) : null, updatedAt: serverNow()
+          });
+          savedPlan = key;
+        }
+        renderPush();
+        return true;
+      } catch (e) { reportError('push plan', e); }
+    }
+    async function enablePush() {
+      if (pushState() === 'install' || !ownerUid) { switchTab('settings'); document.getElementById('pushStatus').scrollIntoView({ block: 'center' }); return; }
+      const answer = await Notification.requestPermission(); // الآيفون يقبله مباشرة بعد الضغطة فقط
+      renderPush(); renderPushReminder();
+      if (answer !== 'granted') { showToast('من غير الإذن الإشعارات مش هتوصلك'); return; }
+      showToast(await savePushPlan() ? 'تمام! الإشعارات اشتغلت' : 'الإشعارات ما اشتغلتش. اتأكد من النت وجرّب تاني');
+    }
+    async function testPush() {
+      const all = (await (await fetchRetry('./assets/messages.json')).json()).remind, m = all[new Date().getSeconds() % all.length];
+      await (await navigator.serviceWorker.ready).showNotification(m.title, {
+        body: m.quote ? `﴿${m.quote}﴾ [${m.ref}]\n${m.body}` : m.body, icon: 'icon-192.png', lang: 'ar', dir: 'rtl', tag: 'remind'
+      });
+      if (!await savePushPlan()) showToast('ده إشعار من جهازك بس. لسه السيرفر مش متوصل، جرّب بعد شوية');
+    }
+    // قبل الخروج: لا تصل إشعارات هذا الحساب على جهاز قد يستخدمه غيره
+    async function forgetPush() {
+      const token = pushToken; pushToken = savedPlan = '';
+      if (token) await fbDb.collection('push_tokens').doc(token).delete();
+    }
+    document.getElementById('remindHour').replaceChildren(...REMIND_HOURS.map(([v, t]) => new Option(t, v)));
+    document.getElementById('quizFreq').replaceChildren(...QUIZ_FREQS.map(([v, t]) => new Option(t, v)));
+    const saveReminder = change => { Object.assign(state.settings, change); saveState(); savePushPlan(); renderHome(); renderPushReminder(); showToast('تم الحفظ'); };
+    document.getElementById('remindHour').addEventListener('change', e => saveReminder({ remindHour: Number(e.target.value) }));
+    document.getElementById('quizFreq').addEventListener('change', e => saveReminder({ quizFreq: e.target.value }));
+    document.getElementById('pushBtn').addEventListener('click', () => (pushState() === 'on' ? testPush() : enablePush()).catch(e => { reportError('push', e); showToast('ما اشتغلش، جرّب تاني'); }));
+    document.getElementById('pushNowBtn').addEventListener('click', enablePush);
+    document.getElementById('pushLaterBtn').addEventListener('click', () => {
+      try { localStorage.setItem(PUSH_LATER, String(Date.now())); } catch (e) {}
+      renderPushReminder();
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderPush(); savePushPlan(); } });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open === 'quiz') startQuiz(); });
+    if (new URLSearchParams(location.search).get('quiz')) { pendingQuiz = true; history.replaceState(null, '', location.pathname); }
+
+    // ===== رسالة لكل المسجّلين (المقابل: broadcast_card.dart) =====
+    const OWNER_EMAIL = 'sanadquranapp@gmail.com'; // نفس البريد في firestore.rules
+    async function renderBroadcast() {
+      const user = fbAuth && fbAuth.currentUser, owner = !!user && user.email === OWNER_EMAIL && user.emailVerified;
+      document.getElementById('broadcastCard').classList.toggle('hidden', !owner);
+      if (!owner) return;
+      try {
+        const m = (await fbDb.collection('broadcasts').orderBy('createdAt', 'desc').limit(1).get({ source: 'server' })).docs[0]?.data();
+        document.getElementById('broadcastLast').textContent = m ? `آخر رسالة: «${m.title}» — ${m.result || (m.sent ? 'بتتبعت دلوقتي' : 'مستنية دورها')}` : '';
+      } catch (e) { reportError('last broadcast', e); }
+    }
+    document.getElementById('broadcastBtn').addEventListener('click', async () => {
+      const titleEl = document.getElementById('broadcastTitle'), bodyEl = document.getElementById('broadcastBody'), btn = document.getElementById('broadcastBtn');
+      const title = titleEl.value.trim(), body = bodyEl.value.trim();
+      if (!title || !body) { showToast('اكتب العنوان والرسالة'); return; }
+      if (!confirm(`نبعتها لكل المسجّلين؟\n\n${title}\n${body}`)) return;
+      btn.disabled = true;
+      try {
+        await fbDb.collection('broadcasts').add({ title, body, sent: false, createdAt: serverNow() });
+        titleEl.value = bodyEl.value = '';
+        showToast('تمام، هتوصل للناس خلال نص ساعة تقريباً'); renderBroadcast();
+      } catch (e) { reportError('broadcast', e); showToast('ما اتبعتتش. اتأكد من النت، وإن قواعد Firebase الجديدة اتنشرت'); }
+      btn.disabled = false;
+    });
+
     // Theme picker
     document.querySelectorAll('.theme-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2504,21 +2681,13 @@
       } catch (e) { showToast('تعذّر حفظ الاسم، جرّب تاني'); }
     });
 
-    // Test Notification Preview
-    document.getElementById('testNotifBtn').addEventListener('click', () => {
-      const m = NOTIF_MESSAGES[Math.floor(Math.random() * NOTIF_MESSAGES.length)];
-      showInAppNotif(m.title, m.body);
-    });
-
     // Settings Form
     document.querySelectorAll('.mode-option').forEach(btn => { btn.addEventListener('click', () => { state.draftSettings.mode = btn.dataset.mode; renderSettingsForm(); }); });
     document.getElementById('juzSelect').addEventListener('change', e => state.draftSettings.startJuz = Number(e.target.value));
     document.getElementById('surahSelect').addEventListener('change', e => state.draftSettings.startSurah = Number(e.target.value));
-    document.getElementById('reciteSchedule').addEventListener('change', e => state.draftSettings.schedule = e.target.value);
-    document.getElementById('surpriseFreq').addEventListener('change', e => state.draftSettings.surpriseFreq = e.target.value);
-    document.getElementById('surpriseToggleBtn').addEventListener('click', () => { state.draftSettings.surpriseEnabled = !state.draftSettings.surpriseEnabled; renderSettingsForm(); });
+    document.querySelectorAll('[name=audioMode]').forEach(b => b.addEventListener('change', () => { try { localStorage.setItem('sanad_audio_mode', b.value); } catch (e) {} }));
     document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
-      const old = state.settings, next = { ...state.draftSettings };
+      const old = state.settings, next = { ...state.draftSettings, remindHour: old.remindHour, quizFreq: old.quizFreq };
       const restart = next.mode !== old.mode || (next.mode === 'juz' && next.startJuz !== old.startJuz) || (next.mode === 'surah' && next.startSurah !== old.startSurah);
       state.settings = next;
       if (restart) { // تغيير التذكير مثلاً لا يُرجع المستخدم للبداية
@@ -2528,9 +2697,9 @@
       saveState(); switchTab('home'); showToast('تم حفظ الإعدادات وتحميل الورد'); await loadCurrentSource();
     });
     document.getElementById('resetProgressBtn').addEventListener('click', async () => {
-      state.chunkIdx = 0; state.revealedCount = 0; state.hintsLeft = 3; state.shortOrderIdx = 0;
-      state.stats = { ...state.stats, ayahsMemorized: 0, memorized: '', surahsCompleted: 0, linesCompleted: 0, streakDays: 0, weekWirds: [0, 0, 0, 0, 0, 0, 0], monthAyahs: 0, lastWirdDate: '' };
-      saveState(); switchTab('home'); showToast('تمت إعادة التقدم للبداية'); await loadCurrentSource();
+      state.chunkIdx = 0; state.revealedCount = 0; state.hintsLeft = 3; state.selfRevealed = false;
+      state.shortOrderIdx = 0; state.currentSurah = state.settings.startSurah; state.juzCursor = state.settings.startJuz;
+      saveState(); switchTab('home'); showToast('رجعنا لأول نقطة البداية، ومحفوظك زي ما هو'); await loadCurrentSource();
     });
 
     renderAll();

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' show max;
+import 'dart:math' show Random, max;
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseException, User;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +19,8 @@ import 'services/audio_store.dart';
 import 'services/cloud_service.dart';
 import 'services/error_reporter.dart';
 import 'services/leaderboard_service.dart';
+import 'services/push_service.dart';
+import 'services/reminders.dart';
 import 'services/sync_service.dart';
 import 'services/update_service.dart';
 import 'services/quran_api_service.dart';
@@ -124,6 +126,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   WirdView? _view; // ورد آخر غير ورد اليوم: سابق، تالٍ، أو اختيار المستخدم
   bool _moving = false;
   int _pendingAyah = 0; // ورد طلبه الودجت قبل اكتمال التحميل
+  bool _pendingQuiz = false; // ضغط على إشعار الاختبار قبل اكتمال التحميل
   StreamSubscription<Uri?>? _widgetClicks;
 
   @override
@@ -136,6 +139,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetUri, onError: (_) {});
     _widgetClicks = HomeWidget.widgetClicked.listen(_onWidgetUri, onError: (_) {});
     _userChanges = _cloud.userChanges.listen(_onUser);
+    PushService.instance.listen(_showMessage);
+    _updateReminders();
     UpdateService.instance.check();
     _retryTimer = Timer.periodic(const Duration(seconds: 30), (_) => _catchUp());
     _audio.onUnavailable = () {
@@ -160,6 +165,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       return;
     }
     setState(_guestDailyOpen);
+    _updateReminders();
     UpdateService.instance.check();
     // التقدم ممكن يكون اتغير من الموقع. لا نقاطع تسميعاً مفتوحاً.
     final uid = _sync.ownerUid;
@@ -227,6 +233,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   Future<void> _onUser(User? user) async {
     final uid = user?.uid ?? '', seq = ++_authSeq;
     _syncUid = '';
+    unawaited(PushService.instance.syncMembership());
     if (uid != _sync.ownerUid) {
       final guest = _isGuest ? _plan : null;
       await _sync.setOwner(uid);
@@ -238,6 +245,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       if (!mounted || seq != _authSeq) return;
       _plan = next ?? WirdPlan(refCode: WirdPlan.newRefCode());
       await _sync.savePlan(_plan);
+      _updateReminders();
       await _loadCurrentSource();
       if (!mounted || seq != _authSeq) return;
     }
@@ -283,11 +291,12 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       _syncUid = uid;
       _lastPull = DateTime.now();
       await _sync.savePlan(_plan);
+      _updateReminders();
       if (_sync.dirty) unawaited(_push());
       setState(() {});
       if (_plan.mode != before.mode || _plan.currentSurah != before.currentSurah || _plan.juzCursor != before.juzCursor ||
           _plan.shortOrderIdx != before.shortOrderIdx || _plan.chunkIdx != before.chunkIdx || _plan.widgetTheme != before.widgetTheme) {
-        await _loadCurrentSource();
+        await _loadCurrentSource(keepChoice: true);
       }
     } catch (e) {
       reportError('cloud load failed', e);
@@ -404,7 +413,13 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   }
 
   void _onWidgetUri(Uri? uri) {
-    if (!mounted || uri?.host != 'recite') return;
+    if (!mounted) return;
+    if (uri?.host == 'quiz') {
+      _pendingQuiz = true;
+      if (!_loading && _chunks.isNotEmpty) _startQuiz();
+      return;
+    }
+    if (uri?.host != 'recite') return;
     setState(() => _tab = 1);
     _pendingAyah = int.tryParse(uri!.queryParameters['ayah'] ?? '') ?? 0;
     if (!_loading && _chunks.isNotEmpty) _openPendingAyah();
@@ -452,6 +467,36 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   Future<void> _openRange(RangesSource source, {required bool play}) async {
     if (!play) await _audio.stop();
     if (await _open(() => WirdView.first(source)) && play && !_audio.isPlaying.value) await _play();
+  }
+
+  /// اختبار مفاجئ: ورد عشوائي من المحفوظ، من زرار التسميع أو من الإشعار.
+  Future<void> _startQuiz() async {
+    _pendingQuiz = false;
+    setState(() => _tab = 1);
+    final memorized = _plan.memorizedGlobalAyahs;
+    if (memorized.isEmpty) return _toast('سمّع ورد واحد الأول، وبعدها هنختبرك في اللي حفظته');
+    await _audio.stop();
+    await _open(() => QuizSource.pick(memorized, Random(), avoid: _shown.wird.globalAyahNumbers.first));
+  }
+
+  void _updateReminders() => unawaited(ReminderService.instance.update(_plan));
+
+  Future<void> _onRemindersChanged(WirdPlan updated) async {
+    setState(() => _plan = updated);
+    _updateReminders();
+    await _persist();
+  }
+
+  void _showMessage(String title, String body) {
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('تمام'))],
+      ),
+    );
   }
 
   // ===== الصوت: يشغّل الورد المعروض، ثم ينتقل للتالي ويعرضه =====
@@ -524,7 +569,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _loadCurrentSource() async {
+  /// [keepChoice]: التقدم وصل من الحساب، فلا نقفل اختباراً أو اختياراً مفتوحاً.
+  Future<void> _loadCurrentSource({bool keepChoice = false}) async {
     final seq = ++_loadSeq;
     if (_plan.mode == StartMode.shortSurahs) {
       const order = QuranApiService.shortSurahOrder;
@@ -542,9 +588,10 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       _loading = false;
       _chunks = chunks;
       if (chunks.isNotEmpty && _plan.chunkIdx >= chunks.length) _plan = _plan.copyWith(chunkIdx: 0);
-      _view = null;
+      if (!keepChoice || (_view?.isPlan ?? true)) _view = null;
     });
     if (chunks.isEmpty) return;
+    if (_pendingQuiz) unawaited(_startQuiz());
     await _sync.savePlan(_plan);
     if (_pendingAyah != 0) unawaited(_openPendingAyah());
     await _pushWidget();
@@ -567,6 +614,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
           (shown.idx + 1 >= shown.chunks.length || shown.chunks[shown.idx + 1].surahNumber != shown.wird.surahNumber);
       _plan = _plan.withRecited(shown.wird.globalAyahNumbers, DateTime.now(), guest: _isGuest, surahFinished: lastOfSurah);
       _announceNewTheme(previous);
+      _updateReminders();
       final uid = _sync.ownerUid;
       if (uid.isNotEmpty) {
         await _sync.setPendingPoints(uid, _sync.pendingPoints(uid) + 1);
@@ -578,7 +626,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         await _persist();
         if (!view.hasNext) {
           setState(() => _view = null);
-          _toast('ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم');
+          _toast(view.isQuiz ? 'ما شاء الله! حفظك ثابت، ورجعنا لورد اليوم' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم');
         } else {
           await _move(1);
         }
@@ -620,7 +668,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   WirdNavigation get _navigation {
     final shown = _shown;
     return WirdNavigation(
-      label: _view == null ? 'ورد اليوم' : shown.isPlan ? 'ورد تاني' : 'اختيارك',
+      label: _view == null ? 'ورد اليوم' : shown.isPlan ? 'ورد تاني' : shown.isQuiz ? 'اختبار مفاجئ' : 'اختيارك',
       place: shown.chunks.length > 1 ? '${shown.idx + 1} / ${shown.chunks.length}' : '',
       isToday: _view == null,
       onPrev: shown.hasPrev && !_moving ? () => _move(-1) : null,
@@ -653,6 +701,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         repeatOne: _sync.repeatOne,
         onRepeatOne: _setRepeatOne,
         onOpenRange: _openRange,
+        onQuiz: _startQuiz,
         onCompleted: _onRecitationCompleted,
       ),
       LeaderboardScreen(
@@ -679,6 +728,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         plan: _plan,
         signedIn: !_isGuest,
         onSavePlan: _onPlanChanged,
+        onSaveReminders: _onRemindersChanged,
       ),
     ];
 

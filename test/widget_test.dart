@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,7 @@ import 'package:sanad/screens/settings_screen.dart';
 import 'package:sanad/services/audio_service.dart';
 import 'package:sanad/services/audio_store.dart';
 import 'package:sanad/services/quran_api_service.dart';
+import 'package:sanad/services/reminders.dart';
 import 'package:sanad/services/sync_service.dart';
 import 'package:sanad/services/update_service.dart';
 import 'package:just_audio/just_audio.dart';
@@ -457,6 +459,7 @@ void main() {
 
   testWidgets('حفظ إعداد لا يعيد التقدم، وتغيير البداية يعيده', (t) async {
     await _boot(t, surah80.copyWith(chunkIdx: 2), [78, 80]);
+    t.view.physicalSize = const Size(1200, 7000);
     await t.tap(find.text('الإعدادات'));
     await _settle(t);
     await t.tap(find.byType(SwitchListTile).first);
@@ -531,5 +534,124 @@ void main() {
   test('السور المكتملة من الآيات الفعلية', () {
     expect(surahAyahCounts.fold<int>(0, (a, b) => a + b), 6236);
     expect(countCompletedSurahs([1, 2, 3, 4, 5, 6, 7, 6222, 6223, 6224, 6225, 6226]), 2);
+  });
+
+  group('notifications and surprise quiz', () {
+    const memorized = WirdPlan(memorizedGlobalAyahs: [6222, 6223, 6224, 6225]);
+    // الأربعاء ٢ ديسمبر ٢٠٢٦، ٩ الصبح
+    final now = DateTime(2026, 12, 2, 9);
+
+    test('quotes are copied from the Quran file, word for word', () {
+      final quran = jsonDecode(File('assets/quran/quran-v1.json').readAsStringSync())['surahs'] as List;
+      final messages = jsonDecode(File('assets/messages.json').readAsStringSync()) as Map<String, dynamic>;
+      const digits = '٠١٢٣٤٥٦٧٨٩';
+      var quotes = 0;
+      for (final m in messages.values.expand((l) => l as List)) {
+        expect((m['title'] as String).length, lessThan(40));
+        if (m['quote'] == null) continue;
+        quotes++;
+        final [surah as int, ayah as int] = m['at'] as List;
+        final text = (quran[surah - 1]['ayahs'][ayah - 1] as String).replaceAll('\u06E1', '\u0652');
+        expect(' $text ', contains(' ${m['quote']} '));
+        expect(m['ref'], endsWith(' ${ayah.toString().split('').map((d) => digits[int.parse(d)]).join()}'));
+      }
+      expect(quotes, greaterThanOrEqualTo(8));
+      expect([for (final k in ['remind', 'away', 'quiz']) (messages[k] as List).length], [5, 5, 3]);
+    });
+
+    test('daily reminder first, then encouragement further and further apart', () {
+      final plan = planReminders(now, const WirdPlan());
+      expect(plan.map((r) => r.at.difference(DateTime(2026, 12, 2, 19)).inDays), [0, 1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60]);
+      expect(plan.map((r) => r.kind), [...List.filled(3, 'remind'), ...List.filled(9, 'away')]);
+      expect(planReminders(now, const WirdPlan(lastWirdDate: '2026-12-02')).first.at.day, 3, reason: 'recited today');
+      expect(planReminders(now, const WirdPlan(remindHour: -1)), isEmpty);
+    });
+
+    test('quiz follows the chosen frequency, by day, and keeps its time', () {
+      List<Reminder> quizzes(String freq, [DateTime? at]) =>
+          planReminders(at ?? now, memorized.copyWith(quizFreq: freq, remindHour: -1));
+      expect(quizzes('off'), isEmpty);
+      expect(planReminders(now, const WirdPlan(remindHour: -1)), isEmpty, reason: 'nothing memorised yet');
+      expect(quizzes('daily').length, 8);
+      expect(quizzes('twice').length, 16);
+      for (final (freq, days) in [('every2', 2), ('weekly', 7)]) {
+        final list = quizzes(freq);
+        for (var i = 1; i < list.length; i++) {
+          expect(DateTime.utc(0, 1, list[i].at.day).difference(DateTime.utc(0, 1, list[i - 1].at.day)).inDays % days, isNonNegative);
+          expect((list[i].at.difference(list[i - 1].at).inHours / 24).round(), days);
+        }
+        // فتح التطبيق كل يوم لا يؤجل الاختبار
+        expect(quizzes(freq, now.add(const Duration(minutes: 30))).first.at, list.first.at);
+      }
+      for (final r in quizzes('twice')) {
+        expect(r.at.hour, inInclusiveRange(10, 19));
+      }
+    });
+
+    test('settings travel with the account; bad values fall back', () {
+      final cloud = planToCloud(const WirdPlan(remindHour: 22, quizFreq: 'weekly'));
+      final back = planFromCloud(cloud, const WirdPlan());
+      expect((back.remindHour, back.quizFreq), (22, 'weekly'));
+      final safe = planFromCloud({
+        ...cloud,
+        'settings': {'remindHour': 99, 'quizFreq': 'x'},
+      }, const WirdPlan());
+      expect((safe.remindHour, safe.quizFreq), (19, 'daily'));
+      final local = WirdPlan.fromMap(const WirdPlan(remindHour: -1, quizFreq: 'off').toMap());
+      expect((local.remindHour, local.quizFreq), (-1, 'off'));
+    });
+
+    testWidgets('quiz picks only memorised ayahs, all of them sooner or later', (t) async {
+      final known = [...List.generate(12, (i) => 300 + i), 6222, 6223, 6224, 6225];
+      final seen = <int>{};
+      await t.runAsync(() async {
+        for (var i = 0; i < 80; i++) {
+          final v = await QuizSource.pick(known, Random(i));
+          expect((v.isQuiz, v.hasNext, v.hasPrev), (true, false, false));
+          expect(known, containsAll(v.wird.globalAyahNumbers));
+          seen.addAll(v.wird.globalAyahNumbers);
+        }
+        for (var i = 0; i < 20; i++) {
+          expect((await QuizSource.pick(known, Random(i), avoid: 6222)).wird.globalAyahNumbers.first, isNot(6222));
+        }
+      });
+      expect(seen, known.toSet());
+    });
+
+    testWidgets('quiz button, notification tap, and settings reach the phone', (t) async {
+      final calls = <MethodCall>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('sanad/reminders'), (c) async {
+        calls.add(c);
+        return c.method == 'allowed' ? true : null;
+      });
+      addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('sanad/reminders'), null));
+      await _boot(t, const WirdPlan(), [112]);
+      List set() => jsonDecode(calls.lastWhere((c) => c.method == 'set').arguments as String) as List;
+      expect(set(), isNotEmpty);
+      expect(set().every((m) => m['uri'] == 'sanad://recite'), isTrue, reason: 'no quiz before memorising');
+
+      await t.tap(find.text('التسميع'));
+      await _settle(t);
+      await t.tap(find.text('ابدأ اختبار مفاجئ من محفوظك'));
+      await _settle(t);
+      expect(find.textContaining('سمّع ورد واحد الأول'), findsOneWidget);
+
+      await t.runAsync(() => t.widget<RecitationScreen>(find.byType(RecitationScreen)).onCompleted());
+      await _settle(t);
+      expect(set().any((m) => m['uri'] == 'sanad://quiz'), isTrue);
+
+      await t.tap(find.text('الإعدادات'));
+      await _settle(t);
+      await t.tap(find.text('كل يوم'));
+      await _settle(t);
+      await t.tap(find.text('من غير اختبار مفاجئ').last);
+      await _settle(t);
+      expect(set().any((m) => m['uri'] == 'sanad://quiz'), isFalse);
+      expect(SyncService.instance.loadPlan().quizFreq, 'off');
+      await t.ensureVisible(find.text('ابعتلي إشعار تجربة دلوقتي'));
+      await t.tap(find.text('ابعتلي إشعار تجربة دلوقتي'));
+      await _settle(t);
+      expect(calls.last.method, 'show');
+    });
   });
 }

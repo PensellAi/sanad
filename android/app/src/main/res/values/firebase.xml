@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- نفس قيم lib/firebase_options.dart: يحتاجها أندرويد ليستقبل الرسائل والتطبيق مغلق. معرّفات عامة وليست أسراراً. -->
+<resources>
+    <string name="google_app_id" translatable="false">1:745326629026:android:b0f62b9af4c970d28a07fb</string>
+    <string name="google_api_key" translatable="false">AIzaSyD1Qr84IY7tfu4LMA-Zxo3WK2eZz58KBVs</string>
+    <string name="gcm_defaultSenderId" translatable="false">745326629026</string>
+    <string name="project_id" translatable="false">sanadquran-c88e9</string>
+    <string name="google_storage_bucket" translatable="false">sanadquran-c88e9.firebasestorage.app</string>
+</resources>

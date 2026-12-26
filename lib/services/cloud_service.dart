@@ -71,6 +71,20 @@ class CloudService {
   /// هل الحساب بإيميل وكلمة مرور (وليس جوجل)؟
   bool get usesPassword => user?.providerData.any((p) => p.providerId == 'password') ?? false;
 
+  /// حساب صاحب التطبيق (نفس البريد في firestore.rules و index.html): يبعت إشعارات للمسجّلين.
+  static const ownerEmail = 'sanadquranapp@gmail.com';
+  bool get isOwner => user?.email == ownerEmail && user!.emailVerified;
+
+  /// tools/send_notifications.mjs يرسلها خلال دقائق.
+  Future<void> sendBroadcast(String title, String body) => _db
+      .collection('broadcasts')
+      .add({'title': title, 'body': body, 'sent': false, 'createdAt': FieldValue.serverTimestamp()});
+
+  Future<Map<String, dynamic>?> lastBroadcast() async {
+    final q = await _db.collection('broadcasts').orderBy('createdAt', descending: true).limit(1).get(_fromServer);
+    return q.docs.isEmpty ? null : q.docs.first.data();
+  }
+
   bool _deleting = false;
 
   /// يحذف الحساب وبياناته نهائياً. تأكيد الهوية أولاً: لو فشل، لا يُحذف أي شيء.
@@ -99,8 +113,8 @@ class CloudService {
   Future<void> deleteData(String uid) async {
     final codes = await _db.collection('ref_codes').where('uid', isEqualTo: uid).get(_fromServer);
     final batch = _db.batch()..delete(_userDoc(uid));
-    for (final code in codes.docs) {
-      batch.delete(code.reference);
+    for (final doc in [...codes.docs, ...await _webPushDocs(uid)]) {
+      batch.delete(doc.reference);
     }
     final now = DateTime.now().toUtc();
     for (var m = DateTime.utc(2026); !m.isAfter(now); m = DateTime.utc(m.year, m.month + 1)) {
@@ -110,6 +124,16 @@ class CloudService {
       }
     }
     await batch.commit();
+  }
+
+  /// إشعارات نسخة الويب لنفس الحساب.
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _webPushDocs(String uid) async {
+    try {
+      return (await _db.collection('push_tokens').where('uid', isEqualTo: uid).get(_fromServer)).docs;
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') return const []; // القواعد القديمة على السيرفر: لا يوجد منها شيء بعد
+      rethrow;
+    }
   }
 
   DocumentReference<Map<String, dynamic>> _userDoc(String uid) => _db.collection('users').doc(uid);

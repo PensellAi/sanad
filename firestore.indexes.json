@@ -7,6 +7,8 @@
     {"collectionGroup": "users", "fieldPath": "email", "indexes": []},
     {"collectionGroup": "users", "fieldPath": "settings", "indexes": []},
     {"collectionGroup": "users", "fieldPath": "stats", "indexes": []},
-    {"collectionGroup": "referral_claims", "fieldPath": "claimedAt", "indexes": []}
+    {"collectionGroup": "referral_claims", "fieldPath": "claimedAt", "indexes": []},
+    {"collectionGroup": "push_tokens", "fieldPath": "agenda", "indexes": []},
+    {"collectionGroup": "push_tokens", "fieldPath": "updatedAt", "indexes": []}
   ]
 }

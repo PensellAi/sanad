@@ -20,6 +20,33 @@ service cloud.firestore {
         && next().email == request.auth.token.get('email', '');
     }
 
+    // إشعارات نسخة الويب: كل جهاز يكتب مواعيده القادمة، و tools/send_notifications.mjs يرسلها.
+    // من يعرف رقم الجهاز هو الجهاز نفسه، فالحساب الجديد عليه يحل محل القديم.
+    match /push_tokens/{token} {
+      allow read, delete: if signedIn() && prev().uid == request.auth.uid;
+      allow create, update: if signedIn()
+        && next().keys().hasOnly(['uid', 'agenda', 'nextAt', 'updatedAt'])
+        && next().uid == request.auth.uid
+        && next().agenda is string && next().agenda.size() <= 3000
+        && (next().nextAt == null || next().nextAt is timestamp)
+        && next().updatedAt == request.time;
+    }
+
+    // رسالة لكل المسجّلين: يكتبها صاحب التطبيق فقط
+    match /broadcasts/{id} {
+      function isOwner() {
+        return signedIn() && request.auth.token.get('email', '') == 'sanadquranapp@gmail.com'
+          && request.auth.token.get('email_verified', false) == true;
+      }
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && next().keys().hasOnly(['title', 'body', 'sent', 'createdAt'])
+        && next().title is string && next().title.size() > 0 && next().title.size() <= 60
+        && next().body is string && next().body.size() > 0 && next().body.size() <= 300
+        && next().sent == false
+        && next().createdAt == request.time;
+    }
+
     // كود الدعوة -> صاحبه. لا يُعدّل، ولا يسرد أو يحذف المستخدم إلا أكواده
     match /ref_codes/{code} {
       allow get: if signedIn();

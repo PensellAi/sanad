@@ -1,13 +1,17 @@
 package com.sanad.app.sanad
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONObject
 import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
@@ -50,11 +54,25 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
-        if (!AppUpdate.fromStore(this)) {
-            UpdateCheckJob.schedule(this)
-            askForNotificationsOnce()
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sanad/reminders").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "set" -> Reminders.set(applicationContext, call.arguments as String)
+                "show" -> Reminders.show(applicationContext, JSONObject(call.arguments as String))
+                "allowed" -> return@setMethodCallHandler result.success(Reminders.allowed(this))
+                "openSettings" -> openNotificationSettings()
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
+            result.success(null)
         }
+        Reminders.createChannels(this)
+        askForNotificationsOnce()
+        if (!AppUpdate.fromStore(this)) UpdateCheckJob.schedule(this)
     }
+
+    private fun openNotificationSettings() = startActivity(
+        if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+    )
 
     private fun askForNotificationsOnce() {
         val prefs = getSharedPreferences("sanad_update", MODE_PRIVATE)

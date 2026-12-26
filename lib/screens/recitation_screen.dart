@@ -15,6 +15,7 @@ class RecitationScreen extends StatefulWidget {
   final bool repeatOne;
   final ValueChanged<bool> onRepeatOne;
   final Future<void> Function(RangesSource source, {required bool play}) onOpenRange;
+  final Future<void> Function() onQuiz;
   final Future<void> Function() onCompleted;
 
   const RecitationScreen({
@@ -26,6 +27,7 @@ class RecitationScreen extends StatefulWidget {
     required this.repeatOne,
     required this.onRepeatOne,
     required this.onOpenRange,
+    required this.onQuiz,
     required this.onCompleted,
   });
 
@@ -151,6 +153,16 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
       padding: const EdgeInsets.all(16),
       children: [
         widget.nav,
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF9C7B37), side: const BorderSide(color: Color(0xFFC5A059))),
+          onPressed: widget.loading ? null : () async {
+            await _stopListening();
+            await widget.onQuiz();
+          },
+          icon: const Icon(Icons.casino_outlined),
+          label: const Text('ابدأ اختبار مفاجئ من محفوظك', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+        const SizedBox(height: 10),
         LinearProgressIndicator(
           value: pct,
           minHeight: 8,

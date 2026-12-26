@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
 import '../models/wird_plan.dart';
+import '../services/cloud_service.dart';
 import '../services/quran_api_service.dart';
 import 'account_card.dart';
+import 'broadcast_card.dart';
 import 'offline_audio_card.dart';
+import 'reminders_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   final WirdPlan plan;
   final bool signedIn;
   final Future<void> Function(WirdPlan) onSavePlan;
+  final ValueChanged<WirdPlan> onSaveReminders;
 
   const SettingsScreen({
     super.key,
     required this.plan,
     required this.onSavePlan,
+    required this.onSaveReminders,
     this.signedIn = false,
   });
 
@@ -89,6 +94,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         AccountCard(signedIn: widget.signedIn),
         const SizedBox(height: 12),
+        if (widget.signedIn && CloudService.instance.isOwner) ...[const BroadcastCard(), const SizedBox(height: 12)],
+        RemindersCard(plan: widget.plan, onChanged: widget.onSaveReminders),
+        const Divider(height: 28),
         OfflineAudioCard(initialJuz: widget.plan.mode == StartMode.juz ? widget.plan.juzCursor : 30),
         const Text('نقطة بداية الحفظ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A))),
         const SizedBox(height: 8),

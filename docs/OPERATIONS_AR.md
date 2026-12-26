@@ -48,5 +48,14 @@ npx firebase-tools deploy --only firestore:indexes --project sanadquran-c88e9
 - المايك بدون نت يعتمد على وجود التعرف الصوتي العربي على الموبايل. لو غير موجود، تظهر رسالة أن الجهاز غير متصل، والمستخدم يتنقل بين الأوراد ويسمّع لما النت يرجع.
 - عند رجوع النت: محفوظ الجهاز والحساب يُجمعان (`mergeOffline`)، والنقاط المنتظرة تُرسل واحدة كل ٣١ ثانية لأن `firestore.rules` لا تقبل أسرع، وبحد أقصى ٢٠ في اليوم.
 
+## الإشعارات والاختبار المفاجئ
+- **النصوص** كلها في `assets/messages.json` (التطبيق والموقع والسيرفر). الآيات منسوخة من ملف المصحف، و `flutter test` يقارنها به كلمة كلمة.
+- **المواعيد** في `planReminders`: نسخة في `lib/services/reminders.dart` ونسخة في `index.html`، ولازم يفضلوا متطابقين.
+- **الأندرويد:** التذكير والاختبار يشتغلوا من الموبايل نفسه (`Reminders.kt`) وبدون نت. بعض الموبايلات (شاومي وأوبو وهواوي) توقف التطبيقات في الخلفية لتوفير البطارية، والحل من إعدادات البطارية: سند ← بدون قيود.
+- **الآيفون والويب:** الجهاز يكتب مواعيده في `push_tokens`، و `.github/workflows/notifications.yml` يشغّل `tools/send_notifications.mjs` كل ربع ساعة ويرسل ما حان وقته. GitHub ممكن يتأخر، وما فات عليه ٣ ساعات لا يُرسل. الآيفون يحتاج iOS 16.4 أو أحدث وسند مضاف للشاشة الرئيسية.
+- **رسالة لكل المسجّلين:** بطاقة في الإعدادات تظهر لحساب `sanadquranapp@gmail.com` فقط. لتغيير الحساب: `firestore.rules` و `CloudService.ownerEmail` و `OWNER_EMAIL` في `index.html`.
+- **المطلوب مرة واحدة:** نشر `firestore.rules`، ثم Firebase ← Project settings ← Service accounts ← Generate new private key، ونسخ محتوى الملف كله في GitHub ← Settings ← Secrets and variables ← Actions باسم `FIREBASE_SERVICE_ACCOUNT`. الملف ده سر: يتمسح من الجهاز بعد النسخ ولا يُرفع في المشروع. من غيره الإرسال يتخطى نفسه بدون خطأ.
+- GitHub يوقف الإرسال المجدول لو مفيش أي commit لمدة ٦٠ يوم، ويرجع بزرار Enable workflow.
+
 ## مصدر النص
 Tanzil (برواية حفص، الرسم العثماني)، رخصة CC BY 3.0 — https://tanzil.net
