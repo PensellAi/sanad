@@ -379,6 +379,10 @@
             </div>
             <span id="micStatus" class="text-xs font-bold text-muted">اضغط على المايك وابدأ التسميع</span>
           </div>
+          <div id="allowMic" class="hidden w-full rounded-2xl border border-gold-muted/50 bg-parchment p-3 space-y-2 text-center">
+            <p id="allowMicText" class="text-xs font-bold text-ink leading-relaxed"></p>
+            <button id="allowMicBtn" type="button" class="w-full py-2.5 rounded-2xl bg-emerald-deep text-white text-xs font-extrabold">🎤 اسمح بالمايك</button>
+          </div>
           <div id="offlineMic" class="hidden bg-gold-light border border-gold-muted/50 rounded-2xl p-3 space-y-2.5 text-center">
             <p class="text-sm font-bold text-ink leading-relaxed">جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.<br>تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.</p>
             <button type="button" data-move="1" class="px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">الورد اللي بعده</button>
@@ -1239,6 +1243,7 @@
 
     function switchTab(tab) {
       state.activeTab = tab;
+      if (tab === 'recite') renderAllowMic();
       stopDemo(); stopListening();
       if (tab !== 'recite' && isQuiz()) showView(null); // الخروج من الاختبار يقفله، فلا يظهر نصه في صفحة الورد
       ['homeView', 'reciteView', 'boardView', 'insightsView', 'settingsView'].forEach(id => document.getElementById(id).classList.add('hidden'));
@@ -1794,6 +1799,7 @@
       document.getElementById('micContainer').classList.remove('mic-listening');
       document.getElementById('transcriptBox').classList.add('hidden');
       document.getElementById('micStatus').textContent = 'اضغط على المايك وابدأ التسميع';
+      renderAllowMic();
       document.getElementById('micReportBtn').classList.toggle('hidden', !appleSpeech || !micLog.length);
       if (!state.demoTimer) { document.getElementById('waveBars').classList.remove('listening-active'); document.getElementById('waveBars').classList.add('opacity-30'); }
     }
@@ -2071,6 +2077,7 @@
       rec.lang = mic.lang; rec.continuous = !appleSpeech; rec.interimResults = true; rec.maxAlternatives = 3;
       rec.onstart = () => {
         noteMic('start', rec.lang);
+        micDenied = false; renderAllowMic();
         if (!current()) return;
         mic.lastEvent = Date.now();
         document.getElementById('micStatus').textContent = 'جاري الاستماع...';
@@ -2081,6 +2088,7 @@
         const last = e.results[e.results.length - 1], final = !!last.isFinal;
         noteMic(final ? 'final' : 'heard', last[0].transcript);
         mic.lastEvent = Date.now(); mic.failures = 0; mic.heard = mic.everHeard = mic.sessionHeard = true; mic.unheard = 0;
+        if (mic.sessions === 1) { try { localStorage.setItem(MIC_OK, '1'); } catch (x) {} renderAllowMic(); }
         if (appleSpeech) showDeafMic(false);
         matchTranscript([0, 1, 2].filter(n => last[n]).map(n => fullTranscript(e.results, n)), !appleSpeech || !final ? 0 : state.revealedCount === mic.stuckAt ? 2 : 1);
         if (final) mic.stuckAt = state.revealedCount;
@@ -2097,7 +2105,7 @@
         // العربية السعودية هي المدعومة رسمياً على الآيفون. لو الجهاز رفضها نجرب المصرية
         if (mic.lang === 'ar-SA' && !mic.everHeard && ['service-not-allowed', 'language-not-supported'].includes(e.error)) { mic.lang = rec.lang = 'ar-EG'; mic.failures = -1; return; }
         // لو سمع قبل كده يبقى الإذن موجود، والرفض مؤقت: نحاول من جديد
-        if (e.error === 'not-allowed' && !mic.everHeard) { stopListening(); showToast('اسمح للموقع باستخدام المايك من إعدادات المتصفح'); }
+        if (e.error === 'not-allowed' && !mic.everHeard) { micDenied = true; stopListening(); }
       };
       rec.onend = () => {
         noteMic('end');
@@ -2116,6 +2124,22 @@
       };
       return rec;
     }
+    // الموقع لا يستطيع فتح إعدادات الموبايل: نطلب الإذن من هنا، ولو مرفوض نفتح الصفحة من جديد ليسأل المتصفح مرة أخرى
+    const MIC_OK = 'sanad_mic_ok';
+    let micDenied = false;
+    function renderAllowMic() {
+      let ok = false;
+      try { ok = !!localStorage.getItem(MIC_OK); } catch (e) {}
+      const canHear = window.SpeechRecognition || window.webkitSpeechRecognition;
+      document.getElementById('allowMic').classList.toggle('hidden', !canHear || state.speechBlocked || (!micDenied && (ok || state.isListening)));
+      document.getElementById('allowMicText').textContent = !micDenied
+        ? 'سند محتاج إذن المايك عشان يسمع تسميعك. اضغط الزرار، ولما يسألك المتصفح اختار «سماح».'
+        : !mic.reloaded ? 'المايك مرفوض لسند. اضغط الزرار، وبعدها اضغط على المايك واختار «سماح».'
+          : appleSpeech ? 'المايك لسه مرفوض. الآيفون بيسمح بيه من الإعدادات بس: الإعدادات ← التطبيقات ← Safari ← الميكروفون ← سماح. واتأكد كمان من: الخصوصية والأمن ← التعرف على الكلام.'
+            : 'المايك لسه مرفوض. اضغط على علامة القفل جنب عنوان الموقع فوق ← الأذونات ← الميكروفون ← سماح.';
+    }
+    document.getElementById('allowMicBtn').addEventListener('click', () => { if (micDenied) reopenPage(); else if (!state.isListening) toggleListening(); });
+
     // نفس رسالة _offline في recitation_screen.dart
     const showOfflineMic = on => document.getElementById('offlineMic').classList.toggle('hidden', !on);
     window.addEventListener('online', () => {

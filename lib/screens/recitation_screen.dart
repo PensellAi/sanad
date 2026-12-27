@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/wird_plan.dart';
 import '../models/wird_source.dart';
 import '../services/audio_service.dart';
+import '../services/mic_permission.dart';
 import '../services/recitation_listener.dart';
 import '../services/recitation_matcher.dart';
 import 'range_picker.dart';
@@ -64,6 +65,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   bool _usedHint = false; // تبقى حتى مع الإعادة: الكلمة اتشافت خلاص
   bool _listening = false;
   bool _offline = false; // ضغط على المايك بدون نت، ولا يوجد تعرف صوتي عربي على الموبايل
+  bool _micAllowed = true;
   late RecitationProgress _progress = _newProgress();
 
   RecitationProgress _newProgress() => RecitationProgress(widget.wird.allWords, basmalah: widget.wird.showBasmalah);
@@ -72,11 +74,24 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _checkMic();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) _stopListening();
+    if (state == AppLifecycleState.resumed) _checkMic(); // قد يكون راجعاً من الإعدادات
+  }
+
+  Future<void> _checkMic() async {
+    final allowed = await MicPermission.allowed();
+    if (mounted && allowed != _micAllowed) setState(() => _micAllowed = allowed);
+  }
+
+  Future<bool> _askMic() async {
+    final allowed = await MicPermission.ask();
+    if (mounted) setState(() => _micAllowed = allowed);
+    return allowed;
   }
 
   @override
@@ -98,6 +113,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   Future<void> _toggleListen() async {
     if (_listening) return _stopListening();
     if (_progress.done) return;
+    if (!_micAllowed && !await _askMic() || !mounted) return;
     setState(() {
       _listening = true;
       _offline = false;
@@ -107,9 +123,9 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     if (!mounted || !_listening) return;
     if (await _mic.start() || !mounted) return;
     setState(() => _listening = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تعذّر تشغيل المايك — تأكد من إعطاء صلاحية المايك للتطبيق')),
-    );
+    await _checkMic();
+    if (!mounted || !_micAllowed) return; // كارت الإذن يظهر تحت المايك
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('المايك ما اشتغلش. جرّب تاني')));
   }
 
   Future<void> _stopListening() async {
@@ -301,6 +317,37 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             ),
           ],
         ),
+        if (!_micAllowed) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F1E3),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0x55C5A059)),
+            ),
+            child: Column(children: [
+              const Text(
+                'سند محتاج إذن المايك عشان يسمع تسميعك. صوتك بيتحوّل لكلام بس، وسند مش بيسجله.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF1F2D27), fontSize: 13, fontWeight: FontWeight.w700, height: 1.6),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1B5E4A)),
+                onPressed: _askMic,
+                icon: const Icon(Icons.mic),
+                label: const Text('اسمح بالمايك', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'لو فتحتلك صفحة الإعدادات: الأذونات ← الميكروفون ← السماح',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11.5, color: Color(0xFF5F7069)),
+              ),
+            ]),
+          ),
+        ],
         if (_offline) ...[
           const SizedBox(height: 14),
           Container(

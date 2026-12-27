@@ -596,6 +596,40 @@ void main() {
     expect(find.textContaining('اكتب إيميلك الأول'), findsOneWidget);
   });
 
+  testWidgets('كارت إذن المايك: يظهر بدون إذن، ويختفي بعد السماح أو الرجوع من الإعدادات', (t) async {
+    var allowed = false, grant = false, asked = 0;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('sanad/mic'), (c) async {
+      if (c.method == 'ask') {
+        asked++;
+        allowed = grant;
+      }
+      return allowed;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('sanad/mic'), null));
+    await _boot(t, const WirdPlan(), [112]);
+    await t.tap(find.text('التسميع'));
+    await _settle(t);
+    final card = find.text('اسمح بالمايك');
+    expect(card, findsOneWidget);
+    await t.tap(find.byIcon(Icons.mic).first); // زر المايك نفسه يسأل أيضاً
+    await _settle(t);
+    expect([asked, card.evaluate().length], [1, 1]);
+    allowed = true; // سمح من الإعدادات ورجع
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      t.binding.handleAppLifecycleStateChanged(s);
+    }
+    await _settle(t);
+    expect(card, findsNothing);
+    allowed = false;
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _settle(t);
+    grant = true;
+    await t.tap(card);
+    await _settle(t);
+    expect(card, findsNothing);
+  });
+
   testWidgets('الاختبار: تلميح واحد، ٣ نقط من غيره وواحدة معه، والخروج يقفله', (t) async {
     await _boot(t, WirdPlan(memorizedGlobalAyahs: [6222, 6223, 6224, 6225], totalCompletedAyahs: 4), [112]);
     int points() => t.widget<HomeScreen>(find.byType(HomeScreen)).plan.guestPoints;

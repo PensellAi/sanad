@@ -17,6 +17,7 @@ import kotlin.concurrent.thread
 class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var downloading = false
+    private val mic = MicPermission(this)
 
     /** تحديث التطبيق من داخله (المقابل: lib/services/update_service.dart). */
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -64,9 +65,21 @@ class MainActivity : FlutterActivity() {
             }
             result.success(null)
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sanad/mic").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "allowed" -> result.success(mic.allowed())
+                "ask" -> mic.ask(result::success)
+                else -> result.notImplemented()
+            }
+        }
         Reminders.createChannels(this)
         askForNotificationsOnce()
         if (!AppUpdate.fromStore(this)) UpdateCheckJob.schedule(this)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        mic.onResult(requestCode, grantResults)
     }
 
     private fun openNotificationSettings() = startActivity(
