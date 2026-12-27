@@ -5,6 +5,7 @@ import '../services/quran_api_service.dart';
 import 'account_card.dart';
 import 'broadcast_card.dart';
 import 'offline_audio_card.dart';
+import 'pin_widget_button.dart';
 import 'reciter_card.dart';
 import 'reminders_card.dart';
 
@@ -99,6 +100,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         RemindersCard(plan: widget.plan, onChanged: widget.onQuickSetting),
         const Divider(height: 28),
         ReciterCard(plan: widget.plan, onChanged: widget.onQuickSetting),
+        const Divider(height: 28),
+        const PinWidgetButton(),
         const Divider(height: 28),
         OfflineAudioCard(initialJuz: widget.plan.mode == StartMode.juz ? widget.plan.juzCursor : 30),
         const Text('نقطة بداية الحفظ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A))),

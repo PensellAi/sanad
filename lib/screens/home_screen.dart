@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:home_widget/home_widget.dart';
 import '../models/widget_theme.dart';
 import '../models/wird_plan.dart';
 import '../services/audio_service.dart';
 import '../services/sync_service.dart';
+import 'pin_widget_button.dart';
 import 'wird_navigation.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -33,27 +33,6 @@ class HomeScreen extends StatelessWidget {
     this.loading = false,
     this.isMemorizedWird = false,
   });
-
-  Future<void> _pinWidget(BuildContext context) async {
-    try {
-      final supported = await HomeWidget.isRequestPinWidgetSupported();
-      if (supported == true) {
-        await HomeWidget.requestPinWidget(
-          qualifiedAndroidName: 'com.sanad.app.sanad.SanadWidgetProvider',
-        );
-      } else if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('اضغط ضغطة طويلة على الشاشة الرئيسية ← Widgets ← سند')),
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('لإضافة الودجت: ضغطة طويلة على الشاشة الرئيسية ← Widgets ← سند')),
-        );
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -187,6 +166,8 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         RepeatOneSwitch(value: repeatOne, onChanged: onRepeatOne),
+        const PinWidgetButton(),
+        const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
@@ -227,12 +208,6 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 10),
-        FilledButton.tonalIcon(
-          onPressed: () => _pinWidget(context),
-          icon: const Icon(Icons.add_to_home_screen),
-          label: const Text('تثبيت الودجت على الشاشة الرئيسية'),
         ),
       ],
     );

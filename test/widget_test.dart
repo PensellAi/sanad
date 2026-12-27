@@ -564,6 +564,23 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  testWidgets('زرار تثبيت الودجت ظاهر في صفحة الورد فوق الأشكال، وفي الإعدادات', (t) async {
+    await _boot(t, const WirdPlan(), [112]);
+    final pin = find.text('تثبيت الودجت على الشاشة الرئيسية');
+    expect(t.getTopLeft(pin).dy, lessThan(t.getTopLeft(find.textContaining('إجمالي نقاطك')).dy));
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (c) async {
+      calls.add(c.method);
+      return true;
+    });
+    await t.tap(pin);
+    await _settle(t);
+    expect(calls, contains('requestPinWidget'));
+    await t.tap(find.text('الإعدادات'));
+    await _settle(t);
+    await t.scrollUntilVisible(pin, 200, scrollable: find.byType(Scrollable).last);
+  });
+
   testWidgets('الاختبار: تلميح واحد، ٣ نقط من غيره وواحدة معه، والخروج يقفله', (t) async {
     await _boot(t, WirdPlan(memorizedGlobalAyahs: [6222, 6223, 6224, 6225], totalCompletedAyahs: 4), [112]);
     int points() => t.widget<HomeScreen>(find.byType(HomeScreen)).plan.guestPoints;
