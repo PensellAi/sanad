@@ -48,9 +48,19 @@ class CloudService {
       await GoogleSignIn.instance.initialize(serverClientId: SanadFirebase.googleServerClientId);
       _googleReady = true;
     }
+    await _forgetGoogleChoice();
     final account = await GoogleSignIn.instance.authenticate();
     return GoogleAuthProvider.credential(idToken: account.authentication.idToken);
   }
+
+  /// أندرويد يتذكر آخر حساب ويدخل به مباشرة. ننساه أولاً حتى يسأل المستخدم في كل مرة.
+  Future<void> _forgetGoogleChoice() async {
+    try {
+      await GoogleSignIn.instance.signOut().timeout(const Duration(seconds: 3));
+    } catch (_) {}
+  }
+
+  Future<void> resetPassword(String email) => _auth.sendPasswordResetEmail(email: email);
 
   Future<void> signInWithGoogle() async => _auth.signInWithCredential(await _googleCredential());
 
@@ -62,11 +72,7 @@ class CloudService {
 
   Future<void> signOut() async {
     await _auth.signOut();
-    if (_googleReady) {
-      try {
-        await GoogleSignIn.instance.signOut();
-      } catch (_) {}
-    }
+    if (_googleReady) await _forgetGoogleChoice();
   }
 
   /// هل الحساب بإيميل وكلمة مرور (وليس جوجل)؟

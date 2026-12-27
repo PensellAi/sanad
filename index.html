@@ -566,13 +566,18 @@
             <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-extrabold shadow-sm active:scale-95">
               تسجيل الدخول بـ Google
             </button>
+            <button id="emailFormBtn" type="button" class="w-full py-2 text-xs font-bold text-emerald-deep underline">أو ادخل بإيميل وكلمة مرور</button>
+            <div id="emailForm" class="hidden space-y-2.5">
+            <p class="text-xs font-bold leading-relaxed" style="color:#9C7B37">دي كلمة مرور خاصة بسند، مش كلمة مرور الجيميل بتاعك.<br>أول مرة؟ اختار كلمة جديدة واضغط «إنشاء حساب جديد».</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input id="authEmail" type="email" placeholder="البريد الإلكتروني" class="rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2 text-xs font-bold text-ink">
-              <input id="authPassword" type="password" placeholder="كلمة المرور (٦ أحرف+)" class="rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2 text-xs font-bold text-ink">
+              <input id="authPassword" type="password" placeholder="كلمة مرور سند (٦ أحرف+)" class="rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2 text-xs font-bold text-ink">
             </div>
             <div class="flex gap-2">
               <button id="emailSignInBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-cream hover:bg-[#e8e1d2] border border-gold-muted/35 text-ink text-xs font-bold">دخول بالإيميل</button>
               <button id="emailSignUpBtn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-gold-light hover:bg-[#efe6d0] border border-gold-muted/50 text-emerald-deep text-xs font-bold">إنشاء حساب جديد</button>
+            </div>
+            <button id="forgotPasswordBtn" type="button" class="w-full py-2 text-xs font-bold text-muted underline">نسيت كلمة المرور؟</button>
             </div>
           </div>
           <div id="signedInPanel" class="hidden flex flex-wrap items-center justify-between gap-2 bg-emerald-soft border border-emerald-deep/20 rounded-2xl p-3">
@@ -2578,11 +2583,26 @@
       if (!fbAuth) { showToast('تعذّر تحميل Firebase'); return; }
       try {
         const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' }); // يسأل بأنهي حساب، بدل ما يدخل بآخر واحد
         await fbAuth.signInWithPopup(provider);
         showToast('تم تسجيل الدخول بحساب Google بنجاح!');
       } catch (e) {
-        showToast('تعذّر الدخول بـ Google: تأكد من إضافة pensellai.github.io في Authorized domains');
+        if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) return;
+        reportError('google sign-in', e);
+        showToast(e.code === 'auth/popup-blocked' ? 'المتصفح منع نافذة جوجل. اسمح بالنوافذ المنبثقة وجرّب تاني'
+          : e.code === 'auth/network-request-failed' ? 'مفيش اتصال بالإنترنت' : 'الدخول بجوجل ما اكتملش، جرّب تاني');
       }
+    });
+
+    document.getElementById('emailFormBtn').addEventListener('click', () => document.getElementById('emailForm').classList.toggle('hidden'));
+    document.getElementById('forgotPasswordBtn').addEventListener('click', async () => {
+      const email = document.getElementById('authEmail').value.trim();
+      if (!email) { showToast('اكتب إيميلك الأول، وبعدها اضغط «نسيت كلمة المرور»'); return; }
+      try { await fbAuth.sendPasswordResetEmail(email); }
+      catch (e) {
+        if (e.code !== 'auth/user-not-found') { showToast(e.code === 'auth/invalid-email' ? 'اكتب إيميل صحيح' : 'الرسالة ما اتبعتتش، جرّب تاني'); return; }
+      }
+      showToast('لو الإيميل ده ليه حساب، هيوصلك رابط تختار منه كلمة مرور جديدة. بص في الـ Spam كمان');
     });
 
     document.getElementById('emailSignInBtn').addEventListener('click', async () => {
@@ -2593,7 +2613,7 @@
         await fbAuth.signInWithEmailAndPassword(email, pass);
         showToast('تم تسجيل الدخول بنجاح!');
       } catch (e) {
-        showToast('البريد أو كلمة المرور غير صحيحة');
+        showToast('البريد أو كلمة المرور مش صح. لو حسابك بجوجل، ادخل من زرار جوجل');
       }
     });
 
@@ -2605,7 +2625,7 @@
         await fbAuth.createUserWithEmailAndPassword(email, pass);
         showToast('تم إنشاء حسابك وحفظ تقدمك في السحابة!');
       } catch (e) {
-        showToast('تعذّر إنشاء الحساب — ربما البريد مسجّل بالفعل');
+        showToast(e.code === 'auth/email-already-in-use' ? 'الإيميل ده ليه حساب بالفعل. لو دخلت بيه قبل كده بجوجل، ادخل من زرار جوجل' : 'تعذّر إنشاء الحساب، جرّب تاني');
       }
     });
 

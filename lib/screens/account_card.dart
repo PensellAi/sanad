@@ -19,7 +19,7 @@ class _AccountCardState extends State<AccountCard> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _invite = TextEditingController();
-  bool _busy = false;
+  bool _busy = false, _emailForm = false;
 
   @override
   void dispose() {
@@ -39,11 +39,11 @@ class _AccountCardState extends State<AccountCard> {
     if (e is FirebaseAuthException) {
       return switch (e.code) {
         'network-request-failed' => 'مفيش اتصال بالإنترنت.',
-        'email-already-in-use' => 'الإيميل ده مسجّل بالفعل. اضغط «دخول».',
+        'email-already-in-use' => 'الإيميل ده ليه حساب بالفعل. لو دخلت بيه قبل كده بجوجل، ادخل من زرار جوجل.',
         'weak-password' => 'كلمة المرور لازم تكون ٦ أحرف على الأقل.',
         'invalid-email' => 'اكتب إيميل صحيح.',
         'too-many-requests' => 'محاولات كتير. استنى شوية وجرّب تاني.',
-        'wrong-password' || 'user-not-found' || 'invalid-credential' => 'الإيميل أو كلمة المرور غير صحيحة.',
+        'wrong-password' || 'user-not-found' || 'invalid-credential' => 'الإيميل أو كلمة المرور مش صح. لو حسابك بجوجل، ادخل من زرار جوجل.',
         _ => 'تعذّر الدخول (${e.code}).',
       };
     }
@@ -118,6 +118,18 @@ class _AccountCardState extends State<AccountCard> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _forgotPassword() async {
+    final messenger = ScaffoldMessenger.of(context), email = _email.text.trim();
+    if (email.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('اكتب إيميلك الأول، وبعدها اضغط «نسيت كلمة المرور»')));
+      return;
+    }
+    await _run(() async {
+      await CloudService.instance.resetPassword(email);
+      messenger.showSnackBar(const SnackBar(content: Text('لو الإيميل ده ليه حساب، هيوصلك رابط تختار منه كلمة مرور جديدة. بص في الـ Spam كمان.')));
+    });
+  }
+
   Future<void> _withEmail(Future<void> Function(String, String) action) async {
     final email = _email.text.trim(), password = _password.text;
     if (email.isEmpty || password.isEmpty) {
@@ -165,7 +177,15 @@ class _AccountCardState extends State<AccountCard> {
               onPressed: _busy ? null : () => _run(cloud.signInWithGoogle),
               child: const Text('الدخول بحساب جوجل'),
             ),
-            const SizedBox(height: 10),
+            TextButton(
+              onPressed: () => setState(() => _emailForm = !_emailForm),
+              child: const Text('أو ادخل بإيميل وكلمة مرور'),
+            ),
+            if (_emailForm) ...[
+            const Text(
+              'دي كلمة مرور خاصة بسند، مش كلمة مرور الجيميل بتاعك.\nأول مرة؟ اختار كلمة جديدة واضغط «حساب جديد».',
+              style: TextStyle(fontSize: 12.5, height: 1.6, color: Color(0xFF9C7B37), fontWeight: FontWeight.w700),
+            ),
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
@@ -176,7 +196,7 @@ class _AccountCardState extends State<AccountCard> {
               controller: _password,
               obscureText: true,
               textDirection: TextDirection.ltr,
-              decoration: const InputDecoration(labelText: 'كلمة المرور (٦ أحرف على الأقل)', isDense: true),
+              decoration: const InputDecoration(labelText: 'كلمة مرور سند (٦ أحرف على الأقل)', isDense: true),
             ),
             const SizedBox(height: 8),
             Row(children: [
@@ -184,6 +204,8 @@ class _AccountCardState extends State<AccountCard> {
               const SizedBox(width: 8),
               Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _withEmail(cloud.signUpWithEmail), child: const Text('حساب جديد'))),
             ]),
+            TextButton(onPressed: _busy ? null : _forgotPassword, child: const Text('نسيت كلمة المرور؟')),
+            ],
             TextField(
               controller: _invite,
               textDirection: TextDirection.ltr,

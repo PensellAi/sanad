@@ -14,12 +14,14 @@ import 'package:sanad/models/reciter.dart';
 import 'package:sanad/models/widget_theme.dart';
 import 'package:sanad/models/wird_plan.dart';
 import 'package:sanad/models/wird_source.dart';
+import 'package:sanad/screens/account_card.dart';
 import 'package:sanad/screens/home_screen.dart';
 import 'package:sanad/screens/load_error_view.dart';
 import 'package:sanad/screens/recitation_screen.dart';
 import 'package:sanad/screens/settings_screen.dart';
 import 'package:sanad/services/audio_service.dart';
 import 'package:sanad/services/audio_store.dart';
+import 'package:sanad/services/cloud_service.dart';
 import 'package:sanad/services/quran_api_service.dart';
 import 'package:sanad/services/reminders.dart';
 import 'package:sanad/services/sync_service.dart';
@@ -579,6 +581,19 @@ void main() {
     await t.tap(find.text('الإعدادات'));
     await _settle(t);
     await t.scrollUntilVisible(pin, 200, scrollable: find.byType(Scrollable).last);
+  });
+
+  testWidgets('الدخول بالإيميل مقفول لحد ما يتطلب، وبيوضح إنها كلمة مرور سند', (t) async {
+    CloudService.instance.available = true;
+    addTearDown(() => CloudService.instance.available = false);
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: AccountCard(signedIn: false)))));
+    expect(find.textContaining('كلمة مرور خاصة بسند'), findsNothing);
+    await t.tap(find.text('أو ادخل بإيميل وكلمة مرور'));
+    await t.pump();
+    expect(find.textContaining('كلمة مرور خاصة بسند'), findsOneWidget);
+    await t.tap(find.text('نسيت كلمة المرور؟'));
+    await t.pump();
+    expect(find.textContaining('اكتب إيميلك الأول'), findsOneWidget);
   });
 
   testWidgets('الاختبار: تلميح واحد، ٣ نقط من غيره وواحدة معه، والخروج يقفله', (t) async {
