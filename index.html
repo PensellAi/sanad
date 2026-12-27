@@ -385,6 +385,10 @@
           </div>
           <div id="unsureNote" class="hidden text-xs font-semibold text-gold-dark" style="color:#9C7B37">الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك</div>
           <div id="transcriptBox" class="hidden text-xs font-semibold text-emerald-deep bg-emerald-soft px-3.5 py-1.5 rounded-full border border-emerald-deep/15 max-w-full truncate"></div>
+          <div id="deafMic" class="hidden w-full rounded-2xl border border-gold-muted/50 bg-parchment p-3 space-y-2 text-center">
+            <p id="deafMicText" class="text-xs font-bold text-ink leading-relaxed"></p>
+            <button id="deafMicBtn" type="button" class="w-full py-2.5 rounded-2xl bg-emerald-deep text-white text-xs font-extrabold">افتح السمع من جديد</button>
+          </div>
           <button id="micReportBtn" type="button" class="hidden text-xs font-bold text-muted underline">التسميع مش بيسمعك كويس؟ ابعتلنا تقرير</button>
         </div>
       </div>
@@ -1751,7 +1755,7 @@
     function playShown() {
       state.audioQueue = [...(getCurrentChunk().globalAyahNumbers || [])];
       if (!state.audioQueue.length) return;
-      stopDemo(); if (state.isListening) stopListening();
+      stopDemo(); if (state.isListening) stopListening(true);
       setAudioSession('auto'); loadSavedAudio();
       if (!state.isPlayingAudio) audioFailures = 0;
       state.isPlayingAudio = true; state.audioCursor = 0;
@@ -1780,10 +1784,13 @@
       })) playShown();
     }
 
-    function stopListening() {
-      state.isListening = false;
+    // cut: سنشغّل صوتاً أو نغادر، فلا ننتظر
+    function stopListening(cut) {
+      state.isListening = false; mic.stale = true; mic.priming = 0;
+      if (window.speechSynthesis && appleSpeech) speechSynthesis.cancel();
+      showDeafMic(false);
       clearTimeout(mic.reopen); clearInterval(mic.watchdog);
-      closeRecognition(); setAudioSession('auto');
+      closeRecognition(appleSpeech && !cut ? 4000 : 0); setAudioSession('auto');
       document.getElementById('micContainer').classList.remove('mic-listening');
       document.getElementById('transcriptBox').classList.add('hidden');
       document.getElementById('micStatus').textContent = 'اضغط على المايك وابدأ التسميع';
@@ -1970,30 +1977,88 @@
     // المتصفح يقفل المايك بعد كل جملة أو سكوت، وأحياناً بدون إشعار: نفتحه تلقائياً حتى يوقفه المستخدم.
     // سفاري (الآيفون) لا يسمع لو فتحنا جلسة قبل انتهاء التي قبلها، أو بكائن جديد كل مرة:
     // لذلك نستخدم كائناً واحداً، وننتظر onend قبل الفتح من جديد.
-    // سفاري يسمع أول جملة، وبعد نتيجتها النهائية كثيراً ما يسكت والمايك مفتوح بدون أي إشعار (survives = false):
-    // المستخدم يكمل ولا شيء يظهر، فيعيد الجملة. لذلك نفتح جلسة جديدة بعد كل جملة، إلا لو أثبت الجهاز أنه يكمل.
+    // عيب في سفاري (آيفون ٢٦ و٢٧، webkit.org/b/321436): لو قفلنا جلسة تعرف بأيدينا، كل جلسة بعدها تفتح المايك ولا تسمع شيئاً.
+    // لذلك على أجهزة أبل: لا نقفل الجلسة، نتركها تنتهي وحدها مع نهاية الجملة (continuous = false)، وقبل كل جلسة بعد الأولى
+    // ينطق الجهاز كلمة قصيرة: هذا هو الحل الوحيد المجرّب. لو بقي لا يسمع، نعرض إعادة فتح الصفحة مع حفظ المكان.
     const appleSpeech = /Apple/.test(navigator.vendor || '');
     const micLog = []; // آخر ما حدث للمايك، يرسله المستخدم بنفسه لو التسميع صعب
-    function noteMic(what, text = '') { micLog.push(`${(Date.now() % 1e6 / 1000).toFixed(1)} ${what} ${text}`.trim()); if (micLog.length > 120) micLog.shift(); }
-    const mic = { lang: appleSpeech ? 'ar-SA' : 'ar-EG', survives: null, afterFinal: 0, unfinished: false, sessionHeard: false, idle: null, closing: null, closeTimer: 0, reopen: 0, watchdog: 0, lastEvent: 0, openedAt: 0, failures: 0, failed: '', heard: false, everHeard: false };
+    function noteMic(what, text = '') { micLog.push(`${(Date.now() % 1e6 / 1000).toFixed(1)} ${what} ${text}`.trim()); if (micLog.length > 160) micLog.shift(); }
+    const mic = { lang: appleSpeech ? 'ar-SA' : 'ar-EG', sessions: 0, primed: false, stale: false, priming: 0, unheard: 0, sessionHeard: false, idle: null, closing: null, closeTimer: 0, reopen: 0, watchdog: 0, lastEvent: 0, openedAt: 0, failures: 0, failed: '', heard: false, everHeard: false };
     // الآيفون يترك المايك صامتاً بعد تشغيل صوت، ما لم نطلب التسجيل والتشغيل معاً
     function setAudioSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
-    // now: لا ننتظر نتيجة لما قيل (سفاري يقفل أسرع)
-    function closeRecognition(now) {
+    // wait: كم ننتظر أن تنتهي الجلسة وحدها قبل أن نقفلها (أبل فقط)
+    function closeRecognition(wait = 0) {
       const rec = state.recognition;
-      clearTimeout(mic.afterFinal);
       if (!rec) return;
       state.recognition = null; mic.closing = rec;
-      try { if (now) rec.abort(); else rec.stop(); } catch (e) {}
-      mic.closeTimer = setTimeout(() => { // لم يصل onend: نتركه ونبدأ بكائن جديد
-        try { rec.abort(); } catch (e) {}
-        recognitionClosed(rec, null);
-      }, now ? 700 : 1500);
+      const close = () => {
+        if (mic.closing !== rec) return;
+        if (wait) noteMic('cut');
+        try { rec.stop(); } catch (e) {}
+        mic.closeTimer = setTimeout(() => { // لم يصل onend: نتركه ونبدأ بكائن جديد
+          try { rec.abort(); } catch (e) {}
+          recognitionClosed(rec, null);
+        }, 1500);
+      };
+      if (wait) mic.closeTimer = setTimeout(close, wait); else close();
+    }
+    // الجهاز ينطق كلمة قصيرة، وبعدها بلحظة يفتح المايك. false: المتصفح منع النطق لأنه يحتاج لمسة من المستخدم
+    function primeSpeech() {
+      return new Promise(resolve => {
+        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { resolve(true); return; }
+        const u = mic.utterance = new SpeechSynthesisUtterance('كمّل'); // المرجع يمنع سفاري من نسيانها قبل onend
+        let over = false, started = false;
+        const done = ok => { if (over) return; over = true; noteMic('spoke', ok ? 'yes' : 'blocked'); setTimeout(() => resolve(ok), ok ? 400 : 0); };
+        u.lang = 'ar-SA'; u.volume = 0.5; u.rate = 1.1;
+        u.onstart = () => { started = true; };
+        u.onend = () => done(true);
+        u.onerror = () => done(started);
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+        setTimeout(() => { if (!started) done(false); }, 1500);
+        setTimeout(() => done(true), 4000);
+      });
+    }
+    // أول لمسة في الصفحة (غير زر المايك) تسمح لنا بالنطق بعدها بدون لمسة
+    if (appleSpeech && window.speechSynthesis) document.addEventListener('click', e => {
+      if (e.target.closest('#micBtn')) return;
+      try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); speechSynthesis.cancel(); } catch (x) {}
+    }, { once: true, capture: true });
+    // المايك مفتوح ولا يصل شيء. لا نقفله: قد يكون المستخدم ساكتاً فقط
+    function showDeafMic(on) {
+      document.getElementById('deafMic').classList.toggle('hidden', !on);
+      if (on) document.getElementById('transcriptBox').textContent = 'مستني أسمعك…';
+      document.getElementById('deafMicText').textContent = mic.reloaded
+        ? 'لسه مش سامعك؟ اقفل سند خالص: اسحبه لفوق من التطبيقات المفتوحة، وافتحه تاني. ده عطل في الآيفون نفسه، وحفظك ونقاطك محفوظين.'
+        : 'بتسمّع ومفيش كلام بيظهر؟ ساعات الآيفون بيقفل السمع. افتح الصفحة من جديد وهتكمل من نفس المكان.';
+      document.getElementById('deafMicBtn').classList.toggle('hidden', !!mic.reloaded);
+    }
+    const micPlace = () => { const c = getCurrentChunk(); return `${c.surahNumber}|${(c.globalAyahNumbers || []).join()}`; };
+    function reopenPage() {
+      noteMic('reload');
+      try {
+        sessionStorage.setItem('sanad_mic_resume', JSON.stringify({ place: micPlace(), words: state.revealedCount, hints: state.hintsLeft,
+          usedHint: state.usedHint, self: state.selfRevealed, unsure: [...hearing.unsure], log: micLog }));
+      } catch (e) {}
+      location.reload();
+    }
+    // بعد إعادة الفتح: نرجع لنفس الورد ونفس الكلمة
+    function resumeRecitation() {
+      let saved = null;
+      try { saved = JSON.parse(sessionStorage.getItem('sanad_mic_resume')); sessionStorage.removeItem('sanad_mic_resume'); } catch (e) {}
+      if (!saved) return;
+      mic.reloaded = true; micLog.push(...saved.log);
+      switchTab('recite');
+      if (saved.place === micPlace()) {
+        state.revealedCount = saved.words; state.hintsLeft = saved.hints; state.usedHint = saved.usedHint; state.selfRevealed = saved.self;
+        saved.unsure.forEach(w => hearing.unsure.add(w));
+        renderAll();
+      }
+      document.getElementById('micStatus').textContent = 'اضغط على المايك وكمّل من مكانك';
     }
     function recognitionClosed(rec, reusable) {
       if (mic.closing !== rec) return;
       clearTimeout(mic.closeTimer);
-      mic.closing = null; mic.idle = reusable;
+      mic.closing = null; mic.idle = appleSpeech ? null : reusable;
       if (state.isListening) reopenMic(50);
     }
     function reopenMic(delay) {
@@ -2003,24 +2068,25 @@
     function newRecognition() {
       const rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
       const current = () => state.recognition === rec && state.isListening;
-      rec.lang = mic.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
-      rec.onstart = () => { noteMic('start', rec.lang); if (current()) mic.lastEvent = Date.now(); };
+      rec.lang = mic.lang; rec.continuous = !appleSpeech; rec.interimResults = true; rec.maxAlternatives = 3;
+      rec.onstart = () => {
+        noteMic('start', rec.lang);
+        if (!current()) return;
+        mic.lastEvent = Date.now();
+        document.getElementById('micStatus').textContent = 'جاري الاستماع...';
+      };
       rec.onresult = e => {
         // جلسة بتتقفل وفيها كلام لسه بيوصل: نحسبه بدل ما يضيع
-        if (!current() && !(mic.closing === rec && state.isListening)) return;
+        if (!current() && !(mic.closing === rec && state.isListening && !mic.stale)) return;
         const last = e.results[e.results.length - 1], final = !!last.isFinal;
         noteMic(final ? 'final' : 'heard', last[0].transcript);
-        mic.lastEvent = Date.now(); mic.failures = 0; mic.heard = mic.everHeard = mic.sessionHeard = true; mic.unfinished = !final;
-        if (!final && mic.finalSeen) mic.survives = true;
-        clearTimeout(mic.afterFinal);
+        mic.lastEvent = Date.now(); mic.failures = 0; mic.heard = mic.everHeard = mic.sessionHeard = true; mic.unheard = 0;
+        if (appleSpeech) showDeafMic(false);
         matchTranscript([0, 1, 2].filter(n => last[n]).map(n => fullTranscript(e.results, n)), !appleSpeech || !final ? 0 : state.revealedCount === mic.stuckAt ? 2 : 1);
         if (final) mic.stuckAt = state.revealedCount;
         noteMic('words', `${state.revealedCount}`);
-        if (!final || !appleSpeech || !current()) return;
-        mic.finalSeen = true;
-        if (mic.survives) return;
-        const reopen = () => { if (current()) { mic.survives = false; closeRecognition(true); } };
-        if (mic.survives === false) reopen(); else mic.afterFinal = setTimeout(reopen, 1200);
+        // الجلسة تنتهي وحدها بعد الجملة. لو علّقت نقفلها
+        if (final && appleSpeech && current()) closeRecognition(2500);
       };
       rec.onerror = e => {
         noteMic('error', `${e.error} ${e.message || ''}`);
@@ -2037,8 +2103,9 @@
         noteMic('end');
         if (mic.closing === rec) { recognitionClosed(rec, rec); return; }
         if (state.recognition !== rec) return;
-        state.recognition = null; mic.idle = rec;
+        state.recognition = null; mic.idle = appleSpeech ? null : rec;
         if (!state.isListening) return;
+        if (appleSpeech && !mic.sessionHeard && !mic.failed && ++mic.unheard >= 2) { stopListening(); showDeafMic(true); return; }
         // جلسة عاشت فترة ثم انتهت ليست عطلاً متكرراً
         if (Date.now() - mic.openedAt > 3000) mic.failures = 0; else mic.failures++;
         if (mic.failures >= 3 && mic.failed === 'service-not-allowed' && !mic.everHeard) {
@@ -2073,8 +2140,22 @@
       clearTimeout(mic.reopen);
       if (!state.isListening || mic.closing) return; // recognitionClosed سيفتحه
       if (state.recognition) { closeRecognition(); return; }
+      if (appleSpeech && mic.sessions && !mic.primed) {
+        if (mic.priming) return;
+        const run = mic.priming = Date.now();
+        document.getElementById('micStatus').textContent = 'لحظة واحدة…';
+        primeSpeech().then(ok => {
+          if (mic.priming !== run) return;
+          mic.priming = 0;
+          if (!state.isListening) return;
+          if (!ok) { stopListening(); document.getElementById('micStatus').textContent = 'اضغط على المايك وكمّل من مكانك'; return; }
+          mic.primed = true; openRecognition();
+        });
+        return;
+      }
+      mic.primed = mic.stale = false; mic.sessions++;
       hearingFrom(state.revealedCount, 0); hearing.last = [];
-      mic.lastEvent = mic.openedAt = Date.now(); mic.failed = ''; mic.sessionHeard = mic.unfinished = mic.finalSeen = false;
+      mic.lastEvent = mic.openedAt = Date.now(); mic.failed = ''; mic.sessionHeard = false;
       const rec = mic.idle || newRecognition();
       mic.idle = null; state.recognition = rec;
       try { rec.start(); }
@@ -2096,7 +2177,7 @@
       showOfflineMic(false); checkInternet();
       stopDemo(); stopAudio();
       try { player.removeAttribute('src'); player.load(); } catch (e) {} // الآيفون: يحرر الصوت للمايك
-      state.isListening = true; hearing.resumed = false; mic.failures = 0; mic.heard = false; mic.stuckAt = -1; setAudioSession('play-and-record');
+      state.isListening = true; hearing.resumed = false; mic.failures = 0; mic.heard = false; mic.unheard = 0; mic.stuckAt = -1; setAudioSession('play-and-record');
       document.getElementById('micContainer').classList.add('mic-listening');
       document.getElementById('waveBars').classList.add('listening-active'); document.getElementById('waveBars').classList.remove('opacity-30');
       document.getElementById('micStatus').textContent = 'جاري الاستماع...';
@@ -2105,13 +2186,14 @@
       mic.watchdog = setInterval(() => {
         const quiet = Date.now() - mic.lastEvent;
         if (!appleSpeech) { if (quiet > (mic.heard ? 15000 : 8000)) openRecognition(); return; }
-        if (quiet < (mic.sessionHeard ? 5000 : 8000) || !state.recognition) { if (!state.recognition && quiet > 8000) openRecognition(); return; }
-        noteMic('quiet');
-        if (mic.finalSeen && !mic.unfinished) mic.survives = false; // سكت بعد جملة
-        closeRecognition(!mic.unfinished);
+        if (mic.priming || mic.closing) return;
+        if (!state.recognition) { if (quiet > 8000) openRecognition(); return; }
+        if (mic.sessionHeard) { if (quiet > 12000) closeRecognition(1); return; } // سكت من غير ما ينهي الجملة
+        if (quiet > 45000) { noteMic('gave up'); stopListening(); showDeafMic(true); }
+        else if (quiet > 9000 && document.getElementById('deafMic').classList.contains('hidden')) { noteMic('quiet'); showDeafMic(true); }
       }, 1000);
     }
-    document.addEventListener('visibilitychange', () => { if (document.hidden && state.isListening) stopListening(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && state.isListening) stopListening(true); });
 
     // Event wiring
     document.getElementById('tabHomeBtn').addEventListener('click', () => switchTab('home'));
@@ -2206,8 +2288,9 @@
       }
     });
     document.getElementById('micBtn').addEventListener('click', toggleListening);
+    document.getElementById('deafMicBtn').addEventListener('click', reopenPage);
     document.getElementById('micReportBtn').addEventListener('click', async () => {
-      const text = [`تقرير تسميع سند ${APP_BUILD.slice(0, 7)}`, navigator.userAgent, `lang ${mic.lang} survives ${mic.survives}`,
+      const text = [`تقرير تسميع سند ${APP_BUILD.slice(0, 7)}`, navigator.userAgent, `lang ${mic.lang} app ${navigator.standalone === true} sessions ${mic.sessions} reloaded ${!!mic.reloaded}`,
         getCurrentChunk().surahTitle + ' ' + (getCurrentChunk().globalAyahNumbers || []).join(','), ...micLog].join('\n');
       try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); showToast('التقرير اتنسخ. الصقه في رسالة وابعته'); } }
       catch (e) { if (e.name !== 'AbortError') showToast('التقرير ما اتبعتش، جرّب تاني'); }
@@ -2875,7 +2958,7 @@
 
     renderAll();
     loadSurahList().then(fillRangeNumbers);
-    loadCurrentSource();
+    loadCurrentSource().then(resumeRecitation);
 
     // ===== تحديث جديد =====
     const updateBanner = document.getElementById('updateBanner');
