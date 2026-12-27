@@ -8,6 +8,7 @@ import 'wird_navigation.dart';
 
 class HomeScreen extends StatelessWidget {
   final WirdPlan plan;
+  final String pointsNote;
   final DailyWird wird;
   final bool loading;
   final bool isMemorizedWird;
@@ -21,6 +22,7 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.plan,
+    this.pointsNote = '',
     required this.wird,
     required this.onOpenRecitation,
     required this.onPickTheme,
@@ -201,6 +203,8 @@ class HomeScreen extends StatelessWidget {
                     : 'إجمالي نقاطك ${plan.totalPoints} — باقي ${nextTheme.requiredPoints - plan.totalPoints} نقطة وتفتح شكل «${nextTheme.label}»',
                 style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF1B5E4A)),
               ),
+              if (pointsNote.isNotEmpty)
+                Text(pointsNote, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF9C7B37))),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,

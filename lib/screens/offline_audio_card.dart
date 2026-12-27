@@ -70,7 +70,7 @@ class _OfflineAudioCardState extends State<OfflineAudioCard> {
                   const Text('التشغيل من غير نت', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A))),
                   const SizedBox(height: 4),
                   Text(
-                    'أورادك الجاية بتنزل لوحدها. ولو عايز أكتر، نزّل جزء كامل. على موبايلك دلوقتي ${_store.savedCount.value} آية.',
+                    'أورادك الجاية بتنزل لوحدها. ولو عايز أكتر، نزّل جزء كامل. على موبايلك دلوقتي ${_store.savedCount.value} آية بصوت الشيخ ${_store.reciter.name}.',
                     style: const TextStyle(fontSize: 12, color: Color(0xFF5F7069)),
                   ),
                   const SizedBox(height: 10),
@@ -90,8 +90,8 @@ class _OfflineAudioCardState extends State<OfflineAudioCard> {
                       initialValue: _choice,
                       isExpanded: true,
                       items: [
-                        for (var j = 30; j >= 1; j--) DropdownMenuItem(value: j, child: Text('الجزء $j (حوالي 30 ميجا)')),
-                        const DropdownMenuItem(value: _wholeQuran, child: Text('المصحف كله (حوالي 860 ميجا)')),
+                        for (var j = 30; j >= 1; j--) DropdownMenuItem(value: j, child: Text('الجزء $j (حوالي ${30 * _store.reciter.saveBitrate ~/ 64} ميجا)')),
+                        DropdownMenuItem(value: _wholeQuran, child: Text('المصحف كله (حوالي ${860 * _store.reciter.saveBitrate ~/ 64} ميجا)')),
                       ],
                       onChanged: (v) => setState(() => _choice = v!),
                     ),

@@ -125,6 +125,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 children: [
                   _RuleChip(text: 'فتح يومي: +١ نقطة'),
                   _RuleChip(text: 'حفظ ورد: +١ نقطة'),
+                  _RuleChip(text: 'اختبار مفاجئ من غير تلميح: +٣'),
                   _RuleChip(text: 'صديق يسجّل من رابطك: +١٠'),
                 ],
               ),

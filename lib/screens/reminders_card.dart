@@ -61,7 +61,7 @@ class _RemindersCardState extends State<RemindersCard> with WidgetsBindingObserv
           isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'نختبرك في محفوظك كل قد إيه؟',
-            helperText: 'إشعار في وقت مفاجئ بالنهار، تضغط عليه وتسمّع ورد عشوائي من اللي حفظته',
+            helperText: 'إشعار في وقت مفاجئ بالنهار، تضغط عليه وتسمّع حاجة عشوائية من اللي حفظته',
             helperMaxLines: 2,
           ),
           items: [for (final e in WirdPlan.quizFreqs.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],

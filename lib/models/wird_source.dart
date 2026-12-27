@@ -78,7 +78,7 @@ class RangesSource extends WirdSource {
   Future<List<DailyWird>> load(int pos) => QuranApiService.instance.fetchRange(ranges[pos]);
 }
 
-/// اختبار مفاجئ: ورد واحد عشوائي من المحفوظ.
+/// اختبار مفاجئ: ورد أو وردان متتاليان (أو سورة صغيرة كاملة) من المحفوظ.
 class QuizSource extends WirdSource {
   final DailyWird wird;
   const QuizSource(this.wird);
@@ -95,10 +95,13 @@ class QuizSource extends WirdSource {
         ayah -= ranges.ranges[pos].to - ranges.ranges[pos].from + 1;
         pos++;
       }
-      for (wird in await ranges.load(pos)) {
-        if (ayah < wird.globalAyahNumbers.length) break;
-        ayah -= wird.globalAyahNumbers.length;
+      final wirds = await ranges.load(pos);
+      var i = 0;
+      while (ayah >= wirds[i].globalAyahNumbers.length) {
+        ayah -= wirds[i++].globalAyahNumbers.length;
       }
+      wird = wirds[i];
+      if (i + 1 < wirds.length && random.nextBool()) wird = wird.joined(wirds[i + 1]);
       if (wird.globalAyahNumbers.first != avoid) break;
     }
     return WirdView(QuizSource(wird), 0, [wird], 0);

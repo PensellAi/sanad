@@ -192,28 +192,79 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
 
   bool _sendingPoints = false, _pointRefused = false;
 
-  /// نقطة عن كل ورد لم يُحتسب بعد. السيرفر يقبل واحدة كل ٣٠ ثانية، فالباقي ينتظر دوره.
+  /// السيرفر يقبل دفعة كل ٣٠ ثانية، و٥٠ ورد في اليوم. ما لم يُقبل يبقى محفوظاً وينتظر دوره، ولا يضيع.
   Future<void> _sendPoints() async {
     final uid = _syncUid;
-    if (uid.isEmpty || _sendingPoints || _sync.pendingPoints(uid) == 0 || DateTime.now().isBefore(_sync.nextPointAt(uid))) return;
+    if (uid.isEmpty || _sendingPoints) return;
     _sendingPoints = true;
     try {
-      await _countPoints(uid, () => _cloud.recordWird(uid, _publicName));
-      _pointRefused = false;
-      await _sync.setPendingPoints(uid, _sync.pendingPoints(uid) - 1);
-      await _sync.setNextPointAt(uid, DateTime.now().add(const Duration(seconds: 31)));
-    } catch (e) {
-      if (e is FirebaseException && e.code == 'permission-denied') {
-        // أول رفض: غالباً جهاز آخر سجّل نقطة الآن. رفض ثانٍ: وصل لحد اليوم.
-        if (_pointRefused) await _sync.setPendingPoints(uid, 0);
-        _pointRefused = !_pointRefused;
-        await _sync.setNextPointAt(uid, DateTime.now().add(const Duration(seconds: 31)));
-      } else {
-        reportError('wird point waiting', e);
-      }
+      await _sendWirds(uid);
+      await _sendQuiz(uid);
     } finally {
       _sendingPoints = false;
     }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _sendWirds(String uid) async {
+    final waiting = _sync.pendingPoints(uid);
+    if (waiting == 0 || DateTime.now().isBefore(_sync.nextPointAt(uid))) return;
+    var wait = const Duration(seconds: 31);
+    try {
+      var added = 0;
+      // بعد رفض: واحدة واحدة، لأن القواعد القديمة لا تقبل أكثر
+      await _countPoints(uid, () async {
+        final r = await _cloud.recordWirds(uid, _publicName, _pointRefused ? 1 : waiting);
+        added = r.added;
+        return r.points;
+      });
+      _pointRefused = false;
+      await _sync.setPendingPoints(uid, _sync.pendingPoints(uid) - added);
+      if (added == 0) wait = _untilTomorrow();
+    } catch (e) {
+      if (!_refused(e)) return reportError('wird point waiting', e);
+      // أول رفض: غالباً جهاز آخر سجّل نقطة الآن. رفض ثانٍ: وصل لحد اليوم.
+      if (_pointRefused) wait = const Duration(minutes: 10);
+      _pointRefused = true;
+    }
+    await _sync.setNextPointAt(uid, DateTime.now().add(wait));
+  }
+
+  DateTime _nextQuizAt = DateTime(2000);
+
+  Future<void> _sendQuiz(String uid) async {
+    if (_sync.pendingQuizzes(uid) == 0 || DateTime.now().isBefore(_nextQuizAt)) return;
+    try {
+      var added = 0;
+      await _countPoints(uid, () async {
+        final r = await _cloud.recordQuiz(uid, _publicName);
+        added = r.added;
+        return r.points;
+      });
+      await _sync.setPendingQuizzes(uid, added == 0 ? 0 : _sync.pendingQuizzes(uid) - 1);
+      _nextQuizAt = DateTime.now().add(const Duration(seconds: 31));
+    } catch (e) {
+      if (!_refused(e)) return reportError('quiz points waiting', e);
+      _nextQuizAt = DateTime.now().add(const Duration(minutes: 10));
+    }
+  }
+
+  static bool _refused(Object e) => e is FirebaseException && e.code == 'permission-denied';
+
+  static Duration _untilTomorrow() {
+    final now = DateTime.now().toUtc(); // يوم السيرفر
+    return DateTime.utc(now.year, now.month, now.day + 1, 0, 1).difference(now);
+  }
+
+  /// نقاط اتكسبت ولسه ما اتسجلتش على السيرفر.
+  String get _pointsNote {
+    final uid = _sync.ownerUid;
+    if (uid.isEmpty) return '';
+    final n = _sync.pendingPoints(uid) + _sync.pendingQuizzes(uid) * CloudService.quizPoints;
+    if (n == 0) return '';
+    return _sync.nextPointAt(uid).difference(DateTime.now()) > const Duration(minutes: 11)
+        ? 'وصلت لحد النهارده (${CloudService.wirdsPerDay} ورد). ليك $n نقطة هتتسجل بكرة'
+        : 'ليك $n نقطة في الطريق، بتتسجل لوحدها خلال دقايق';
   }
 
   String _syncUid = ''; // لا كتابة في السحابة قبل اكتمال تحميل بيانات هذا الحساب بالذات
@@ -295,7 +346,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       if (_sync.dirty) unawaited(_push());
       setState(() {});
       if (_plan.mode != before.mode || _plan.currentSurah != before.currentSurah || _plan.juzCursor != before.juzCursor ||
-          _plan.shortOrderIdx != before.shortOrderIdx || _plan.chunkIdx != before.chunkIdx || _plan.widgetTheme != before.widgetTheme) {
+          _plan.reciter != before.reciter || _plan.shortOrderIdx != before.shortOrderIdx || _plan.chunkIdx != before.chunkIdx || _plan.widgetTheme != before.widgetTheme) {
         await _loadCurrentSource(keepChoice: true);
       }
     } catch (e) {
@@ -469,7 +520,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     if (await _open(() => WirdView.first(source)) && play && !_audio.isPlaying.value) await _play();
   }
 
-  /// اختبار مفاجئ: ورد عشوائي من المحفوظ، من زرار التسميع أو من الإشعار.
+  /// اختبار مفاجئ: جزء عشوائي من المحفوظ، من زرار التسميع أو من الإشعار.
   Future<void> _startQuiz() async {
     _pendingQuiz = false;
     setState(() => _tab = 1);
@@ -481,10 +532,14 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
 
   void _updateReminders() => unawaited(ReminderService.instance.update(_plan));
 
-  Future<void> _onRemindersChanged(WirdPlan updated) async {
+  /// إعدادات تُحفظ فوراً: التذكير والاختبار والقارئ.
+  Future<void> _onQuickSetting(WirdPlan updated) async {
+    final newReciter = updated.reciter != _plan.reciter;
     setState(() => _plan = updated);
     _updateReminders();
+    if (newReciter) await _audio.stop();
     await _persist();
+    if (newReciter) await _pushWidget(); // وينزّل أوراد اليوم بالصوت الجديد
   }
 
   void _showMessage(String title, String body) {
@@ -604,20 +659,25 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   }
 
   /// لا يُستدعى إلا بعد إتمام التسميع الفعلي!
-  Future<void> _onRecitationCompleted() async {
+  Future<void> _onRecitationCompleted({bool usedHint = false}) async {
     if (_completing || _loading || _chunks.isEmpty) return;
     _completing = true;
     try {
       final view = _view, shown = _shown;
-      final previous = _plan;
+      final previous = _plan, quizWon = shown.isQuiz && !usedHint;
       final lastOfSurah = shown.isPlan &&
           (shown.idx + 1 >= shown.chunks.length || shown.chunks[shown.idx + 1].surahNumber != shown.wird.surahNumber);
-      _plan = _plan.withRecited(shown.wird.globalAyahNumbers, DateTime.now(), guest: _isGuest, surahFinished: lastOfSurah);
+      _plan = _plan.withRecited(shown.wird.globalAyahNumbers, DateTime.now(), guest: _isGuest,
+          surahFinished: lastOfSurah, points: quizWon ? CloudService.quizPoints : 1);
       _announceNewTheme(previous);
       _updateReminders();
       final uid = _sync.ownerUid;
       if (uid.isNotEmpty) {
-        await _sync.setPendingPoints(uid, _sync.pendingPoints(uid) + 1);
+        if (quizWon) {
+          await _sync.setPendingQuizzes(uid, _sync.pendingQuizzes(uid) + 1);
+        } else {
+          await _sync.setPendingPoints(uid, _sync.pendingPoints(uid) + 1);
+        }
         unawaited(_sendPoints());
       }
 
@@ -626,7 +686,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         await _persist();
         if (!view.hasNext) {
           setState(() => _view = null);
-          _toast(view.isQuiz ? 'ما شاء الله! حفظك ثابت، ورجعنا لورد اليوم' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم');
+          _toast(quizWon ? 'ما شاء الله! عدّيت الاختبار من غير تلميح: +٣ نقط' : view.isQuiz ? 'أحسنت! +١ نقطة. المرة الجاية من غير تلميح وتاخد ٣' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم');
         } else {
           await _move(1);
         }
@@ -683,6 +743,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     final pages = [
       _chunks.isEmpty ? unavailable : HomeScreen(
         plan: _plan,
+        pointsNote: _pointsNote,
         wird: _shown.wird,
         loading: _loading || _moving,
         isMemorizedWird: _shown.wird.globalAyahNumbers.every((id) => _plan.memorizedGlobalAyahs.contains(id)),
@@ -702,6 +763,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         onRepeatOne: _setRepeatOne,
         onOpenRange: _openRange,
         onQuiz: _startQuiz,
+        isQuiz: _shown.isQuiz,
         onCompleted: _onRecitationCompleted,
       ),
       LeaderboardScreen(
@@ -719,7 +781,12 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       InsightsScreen(
         ayahsMemorized: _plan.totalCompletedAyahs,
         surahsCompleted: max(countCompletedSurahs(_plan.memorizedGlobalAyahs), (_plan.sharedStats['surahsCompleted'] as num?)?.toInt() ?? 0),
-        linesCompleted: _plan.totalCompletedAyahs * 2,
+        linesCompleted: (_plan.sharedStats['linesCompleted'] as num?)?.toInt() ?? 0,
+        weekWirds: _plan.weekWirds(DateTime.now()),
+        monthPoints: _isGuest ? _plan.guestPoints : _plan.points[LeaderboardService.currentMonthKey()] ?? 0,
+        totalPoints: _plan.totalPoints,
+        pointsNote: _pointsNote,
+        refCode: _plan.refCode,
         streakDays: _plan.currentStreak(DateTime.now()),
         monthAyahs: _plan.monthAyahs,
         sharesCount: _plan.verifiedReferrals,
@@ -728,7 +795,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         plan: _plan,
         signedIn: !_isGuest,
         onSavePlan: _onPlanChanged,
-        onSaveReminders: _onRemindersChanged,
+        onQuickSetting: _onQuickSetting,
       ),
     ];
 
@@ -762,7 +829,10 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         selectedIndex: _tab,
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFFE8F2EE),
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) => setState(() {
+          _tab = i;
+          if (i != 1 && (_view?.isQuiz ?? false)) _view = null; // الخروج من الاختبار يقفله، فلا يظهر نصه في صفحة الورد
+        }),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.widgets_outlined), selectedIcon: Icon(Icons.widgets, color: Color(0xFF1B5E4A)), label: 'ورد اليوم'),
           NavigationDestination(icon: Icon(Icons.mic_none), selectedIcon: Icon(Icons.mic, color: Color(0xFF1B5E4A)), label: 'التسميع'),

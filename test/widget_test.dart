@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sanad/main.dart';
 import 'package:sanad/models/cloud_progress.dart';
 import 'package:sanad/models/quran_meta.dart';
+import 'package:sanad/models/reciter.dart';
 import 'package:sanad/models/widget_theme.dart';
 import 'package:sanad/models/wird_plan.dart';
 import 'package:sanad/models/wird_source.dart';
@@ -311,7 +312,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     }
     expect([player.urls.length, audio.isPlaying.value], [6, false]);
-      expect([otherAudioSource(1), otherAudioSource(262), otherAudioSource(6236)].map((u) => u.split('/').last), ['001001.mp3', '002255.mp3', '114006.mp3']);
+      expect([1, 262, 6236].map((a) => otherAudioSource(Reciter.all.first, a)).map((u) => u.split('/').last), ['001001.mp3', '002255.mp3', '114006.mp3']);
   });
 
   test('التلاوة تنزل على الجهاز، وتكمل من مكانها بعد انقطاع النت', () async {
@@ -319,7 +320,8 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     var online = true;
     final asked = <int>[];
-    AudioStore make() => AudioStore(directory: dir, fetch: (ayah, to) async {
+    AudioStore make() => AudioStore(directory: dir, fetch: (url, to) async {
+          final ayah = int.parse(url.split('/').last.replaceFirst('.mp3', ''));
           asked.add(ayah);
           await to.writeAsString('half');
           if (!online) throw const SocketException('offline');
@@ -422,14 +424,16 @@ void main() {
     expect(mergeOffline(phone, phone).toMap(), phone.toMap());
   });
 
-  test('النقاط المنتظرة محفوظة لكل حساب، وبحد أقصى ٢٠', () async {
+  test('النقاط المنتظرة محفوظة لكل حساب', () async {
     SharedPreferences.setMockInitialValues({});
     final sync = SyncService.instance;
     await sync.init();
-    await sync.setPendingPoints('a', 25);
-    expect([sync.pendingPoints('a'), sync.pendingPoints('b')], [20, 0]);
+    await sync.setPendingPoints('a', 250);
+    await sync.setPendingQuizzes('a', 9);
+    expect([sync.pendingQuizzes('a'), sync.pendingQuizzes('b')], [3, 0]);
+    expect([sync.pendingPoints('a'), sync.pendingPoints('b')], [100, 0]);
     await sync.forget('a');
-    expect(sync.pendingPoints('a'), 0);
+    expect([sync.pendingPoints('a'), sync.pendingQuizzes('a')], [0, 0]);
   });
 
   test('نص المصحف المرفق كامل، والسور والأجزاء مقسومة صح', () async {
@@ -534,6 +538,70 @@ void main() {
   test('السور المكتملة من الآيات الفعلية', () {
     expect(surahAyahCounts.fold<int>(0, (a, b) => a + b), 6236);
     expect(countCompletedSurahs([1, 2, 3, 4, 5, 6, 7, 6222, 6223, 6224, 6225, 6226]), 2);
+  });
+
+  test('لكل قارئ ملفاته، والرجوع لقارئ سابق يجدها، والمسح يمسح الكل', () async {
+    final dir = await Directory.systemTemp.createTemp('reciters');
+    final urls = <String>[];
+    final store = AudioStore(directory: dir, fetch: (url, to) async {
+      urls.add(url);
+      await to.writeAsString('x');
+    });
+    await store.init();
+    await store.downloadAll([1, 2]);
+    final husary = Reciter.of('ar.husary');
+    await store.useReciter(husary);
+    expect([store.savedCount.value, store.has(1)], [0, false]);
+    await store.downloadAll([2]);
+    expect(store.pathOf(2), '${dir.path}/ar.husary/2.mp3');
+    expect(urls.last, 'https://cdn.islamic.network/quran/audio/64/ar.husary/2.mp3');
+    expect(await store.sizeInBytes(), 3);
+    await store.useReciter(Reciter.of('مش موجود'));
+    expect([store.savedCount.value, store.pathOf(1)], [2, '${dir.path}/1.mp3']);
+    await store.deleteAll();
+    expect(await store.sizeInBytes(), 0);
+    expect(planFromCloud(planToCloud(WirdPlan(reciter: husary.id)), const WirdPlan()).reciter, husary.id);
+    await dir.delete(recursive: true);
+  });
+
+  testWidgets('الاختبار: تلميح واحد، ٣ نقط من غيره وواحدة معه، والخروج يقفله', (t) async {
+    await _boot(t, WirdPlan(memorizedGlobalAyahs: [6222, 6223, 6224, 6225], totalCompletedAyahs: 4), [112]);
+    int points() => t.widget<HomeScreen>(find.byType(HomeScreen)).plan.guestPoints;
+    final start = points();
+    Future<void> quiz() async {
+      await t.tap(find.text('التسميع'));
+      await _settle(t);
+      await t.tap(find.text('ابدأ اختبار مفاجئ من محفوظك'));
+      await _settle(t);
+      expect(find.text('اختبار مفاجئ'), findsOneWidget);
+      expect(find.textContaining('من غير تلميح: +٣ نقط (لحد'), findsOneWidget);
+    }
+
+    for (final (hint, more) in [(false, 3), (true, 4)]) {
+      await quiz();
+      expect(find.text('تلميح (1)'), findsOneWidget);
+      if (hint) {
+        await t.tap(find.text('تلميح (1)'));
+        await t.pump();
+        await t.tap(find.text('إعادة'));
+        await t.pump();
+        expect(find.text('تلميح (1)'), findsOneWidget);
+      }
+      await t.runAsync(() => t.widget<RecitationScreen>(find.byType(RecitationScreen)).onCompleted(usedHint: hint));
+      await _settle(t);
+      await t.tap(find.text('ورد اليوم').last);
+      await _settle(t);
+      expect(points() - start, more);
+    }
+    await quiz();
+    await t.tap(find.text('ورد اليوم').last);
+    await _settle(t);
+    expect(t.widget<HomeScreen>(find.byType(HomeScreen)).nav.isToday, isTrue);
+    await t.tap(find.text('تقاريري'));
+    await _settle(t);
+    for (final x in ['نقاطك', 'إنجاز الأسبوع', 'إنجاز الشهر', 'شارك سند مع عيلتك وأصحابك']) {
+      await t.scrollUntilVisible(find.text(x), 200, scrollable: find.byType(Scrollable).last);
+    }
   });
 
   group('notifications and surprise quiz', () {

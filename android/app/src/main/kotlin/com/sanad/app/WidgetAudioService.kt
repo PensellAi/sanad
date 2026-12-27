@@ -164,7 +164,9 @@ class WidgetAudioService : Service() {
 
     /** نفس الملفات التي ينزّلها التطبيق (audio_store.dart) للتشغيل بدون إنترنت. */
     private fun savedFile(url: String): String? =
-        File(filesDir, "quran_audio/${url.substringAfterLast('/')}").takeIf { it.exists() }?.path
+        url.split('/').takeLast(2).let { (reciter, file) ->
+            File(filesDir, if (reciter == "ar.alafasy") "quran_audio/$file" else "quran_audio/$reciter/$file")
+        }.takeIf { it.exists() }?.path
 
     private fun playNext() {
         if (index + 1 >= playlist.size) return playNextWird()

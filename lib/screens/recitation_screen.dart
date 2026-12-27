@@ -16,7 +16,8 @@ class RecitationScreen extends StatefulWidget {
   final ValueChanged<bool> onRepeatOne;
   final Future<void> Function(RangesSource source, {required bool play}) onOpenRange;
   final Future<void> Function() onQuiz;
-  final Future<void> Function() onCompleted;
+  final bool isQuiz;
+  final Future<void> Function({bool usedHint}) onCompleted;
 
   const RecitationScreen({
     super.key,
@@ -28,6 +29,7 @@ class RecitationScreen extends StatefulWidget {
     required this.onRepeatOne,
     required this.onOpenRange,
     required this.onQuiz,
+    this.isQuiz = false,
     required this.onCompleted,
   });
 
@@ -57,7 +59,9 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     },
   );
 
-  int _hintsLeft = 3;
+  int get _hints => widget.isQuiz ? 1 : 3;
+  late int _hintsLeft = _hints;
+  bool _usedHint = false; // تبقى حتى مع الإعادة: الكلمة اتشافت خلاص
   bool _listening = false;
   bool _offline = false; // ضغط على المايك بدون نت، ولا يوجد تعرف صوتي عربي على الموبايل
   late RecitationProgress _progress = _newProgress();
@@ -79,11 +83,13 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   void didUpdateWidget(covariant RecitationScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.wird.globalAyahNumbers.first != widget.wird.globalAyahNumbers.first ||
-        oldWidget.wird.displayText != widget.wird.displayText) {
+        oldWidget.wird.displayText != widget.wird.displayText ||
+        oldWidget.isQuiz != widget.isQuiz) {
       _stopListening();
       setState(() {
         _progress = _newProgress();
-        _hintsLeft = 3;
+        _hintsLeft = _hints;
+        _usedHint = false;
         _offline = false;
       });
     }
@@ -122,7 +128,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
       _stopListening();
       setState(() {
         _progress.reset();
-        _hintsLeft = 3;
+        _hintsLeft = _hints;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('استنفدت التلميحات — نعيد الورد من البداية لتثبيت الحفظ')),
@@ -131,6 +137,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     }
     setState(() {
       _hintsLeft -= 1;
+      _usedHint = true;
       _progress.hint(); // تتحط الكلمة وتثبت حتى لو المستخدم ما نطقهاش
     });
     if (_progress.done) _stopListening();
@@ -162,6 +169,14 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
           icon: const Icon(Icons.casino_outlined),
           label: const Text('ابدأ اختبار مفاجئ من محفوظك', style: TextStyle(fontWeight: FontWeight.bold)),
         ),
+        if (widget.isQuiz) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'من غير تلميح: +٣ نقط (لحد ٣ اختبارات في اليوم).\nمعاك تلميح واحد، ولو استخدمته تاخد نقطة واحدة.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF9C7B37), fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.6),
+          ),
+        ],
         const SizedBox(height: 10),
         LinearProgressIndicator(
           value: pct,
@@ -259,7 +274,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            ValueListenableBuilder<bool>(
+            if (!widget.isQuiz) ValueListenableBuilder<bool>(
               valueListenable: SanadAudioService.instance.isPlaying,
               builder: (_, playing, __) {
                 return IconButton.filledTonal(
@@ -312,7 +327,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
               backgroundColor: const Color(0xFF1B5E4A),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
-            onPressed: widget.onCompleted,
+            onPressed: () => widget.onCompleted(usedHint: _usedHint),
             icon: const Icon(Icons.check_circle_outline),
             label: Text(
               !widget.nav.isToday && widget.nav.onNext == null ? 'ما شاء الله! خلصت، ارجع لورد اليوم' : 'ما شاء الله! ادخل على الورد اللي بعده',
@@ -321,7 +336,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
           ),
         ],
         const SizedBox(height: 10),
-        RepeatOneSwitch(value: widget.repeatOne, onChanged: widget.onRepeatOne),
+        if (!widget.isQuiz) RepeatOneSwitch(value: widget.repeatOne, onChanged: widget.onRepeatOne),
         const SizedBox(height: 10),
         RangePicker(loading: widget.loading, onOpen: (source, {required play}) async {
           await _stopListening();

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'reciter.dart';
 import 'widget_theme.dart';
 
 enum StartMode {
@@ -40,6 +41,7 @@ class WirdPlan {
   final Map<String, dynamic> sharedStats;
   final WidgetTheme widgetTheme;
   final int remindHour; // ساعة تذكير الورد، و -1 من غير تذكير
+  final String reciter;
   final String quizFreq; // twice | daily | every2 | weekly | off
 
   const WirdPlan({
@@ -71,6 +73,7 @@ class WirdPlan {
     this.widgetTheme = WidgetTheme.classic,
     this.remindHour = 19,
     this.quizFreq = 'daily',
+    this.reciter = Reciter.defaultId,
   });
 
   WirdPlan copyWith({
@@ -102,6 +105,7 @@ class WirdPlan {
     WidgetTheme? widgetTheme,
     int? remindHour,
     String? quizFreq,
+    String? reciter,
   }) {
     return WirdPlan(
       mode: mode ?? this.mode,
@@ -132,6 +136,7 @@ class WirdPlan {
       widgetTheme: widgetTheme ?? this.widgetTheme,
       remindHour: remindHour ?? this.remindHour,
       quizFreq: quizFreq ?? this.quizFreq,
+      reciter: reciter ?? this.reciter,
     );
   }
 
@@ -173,8 +178,8 @@ class WirdPlan {
       : this;
 
   /// نقطة على الجهاز لمن لم يسجّل دخوله (للأشكال فقط، لا تدخل الترتيب).
-  WirdPlan _withGuestPoint() =>
-      copyWith(monthlyPoints: monthlyPoints + 1, guestPoints: guestPoints + 1)._withNewTheme();
+  WirdPlan _withGuestPoint([int n = 1]) =>
+      copyWith(monthlyPoints: monthlyPoints + n, guestPoints: guestPoints + n)._withNewTheme();
 
   /// نقاط الشهر كما أكدها السيرفر لحساب مسجّل.
   WirdPlan withServerPoints(String month, int value) =>
@@ -188,20 +193,14 @@ class WirdPlan {
   }
 
   /// إضافة ورد تم تسميعه (بدون تحريك علامة الحفظ).
-  WirdPlan withRecited(List<int> ayahs, DateTime now, {bool guest = true, bool surahFinished = false}) {
+  WirdPlan withRecited(List<int> ayahs, DateTime now, {bool guest = true, bool surahFinished = false, int points = 1}) {
     final p = _forMonth(now), today = dayKey(now);
     final merged = {...p.memorizedGlobalAyahs, ...ayahs}.toList()..sort();
     final added = merged.length - p.memorizedGlobalAyahs.length;
-    // أسبوع الويب يبدأ السبت
-    final dayIndex = (now.weekday + 1) % 7;
-    final week = dayKey(DateTime(now.year, now.month, now.day - dayIndex));
-    final raw = p.sharedStats['weekWirds'];
-    final days = p.sharedStats['weekKey'] == week && raw is List && raw.length == 7
-        ? [for (final v in raw) (v as num).toInt()]
-        : List.filled(7, 0);
-    days[dayIndex]++;
+    final week = _weekKey(now), days = p.weekWirds(now);
+    days[_weekDay(now)]++;
     int stat(String k) => (p.sharedStats[k] as num?)?.toInt() ?? 0;
-    return (guest ? p._withGuestPoint() : p).copyWith(
+    return (guest ? p._withGuestPoint(points) : p).copyWith(
       memorizedGlobalAyahs: merged,
       totalCompletedAyahs: p.totalCompletedAyahs + added,
       monthAyahs: p.monthAyahs + added,
@@ -218,6 +217,18 @@ class WirdPlan {
         'weekWirds': days,
       },
     );
+  }
+
+  // الأسبوع يبدأ السبت
+  static int _weekDay(DateTime now) => (now.weekday + 1) % 7;
+  static String _weekKey(DateTime now) => dayKey(DateTime(now.year, now.month, now.day - _weekDay(now)));
+
+  /// أوراد كل يوم في الأسبوع الحالي، من السبت للجمعة.
+  List<int> weekWirds(DateTime now) {
+    final raw = sharedStats['weekWirds'];
+    return sharedStats['weekKey'] == _weekKey(now) && raw is List && raw.length == 7
+        ? [for (final v in raw) (v as num).toInt()]
+        : List.filled(7, 0);
   }
 
   /// السلسلة تنقطع لو مر يوم كامل بدون ورد.
@@ -253,6 +264,7 @@ class WirdPlan {
         'widgetTheme': widgetTheme.name,
         'remindHour': remindHour,
         'quizFreq': quizFreq,
+        'reciter': reciter,
       };
 
   /// نفس الاختيارات في index.html (REMIND_HOURS و QUIZ_FREQS).
@@ -318,6 +330,7 @@ class WirdPlan {
       widgetTheme: WidgetTheme.values.asNameMap()[map['widgetTheme']] ?? WidgetTheme.classic,
       remindHour: validHour(map['remindHour']),
       quizFreq: validFreq(map['quizFreq']),
+      reciter: Reciter.of(map['reciter']).id,
     );
   }
 }
@@ -347,6 +360,17 @@ class DailyWird {
     required this.globalAyahNumbers,
     required this.tokens,
   });
+
+  /// هذا الورد ومعه الذي بعده في نفس السورة.
+  DailyWird joined(DailyWird next) => DailyWird(
+        surahTitle: surahTitle,
+        surahNumber: surahNumber,
+        pageNumber: pageNumber,
+        juzNumber: juzNumber,
+        showBasmalah: showBasmalah,
+        globalAyahNumbers: [...globalAyahNumbers, ...next.globalAyahNumbers],
+        tokens: [...tokens, ...next.tokens],
+      );
 
   String get displayText =>
       tokens.map((t) => t.word ?? '(${t.ayahNumber})').join(' ');

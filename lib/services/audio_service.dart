@@ -3,16 +3,18 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import '../models/quran_meta.dart';
+import '../models/reciter.dart';
 import 'audio_store.dart';
 import 'error_reporter.dart';
 
-/// نفس ملفات العفاسي على سيرفر تاني، لو الأول واقف.
-String otherAudioSource(int ayah) {
+/// نفس التلاوة على سيرفر تاني، لو الأول واقف.
+String otherAudioSource(Reciter reciter, int ayah) {
+  if (reciter.folder == null) return reciter.saveUrl(ayah);
   var surah = 0, n = ayah;
   while (n > surahAyahCounts[surah]) {
     n -= surahAyahCounts[surah++];
   }
-  return 'https://verses.quran.com/Alafasy/mp3/${'${surah + 1}'.padLeft(3, '0')}${'$n'.padLeft(3, '0')}.mp3';
+  return 'https://verses.quran.com/${reciter.folder}/mp3/${'${surah + 1}'.padLeft(3, '0')}${'$n'.padLeft(3, '0')}.mp3';
 }
 
 /// مشغّل واحد لكل التطبيق. صوت الودجت يعمل في خدمة منفصلة (WidgetAudioService.kt)،
@@ -69,7 +71,7 @@ class SanadAudioService {
     try {
       await (saved != null
               ? _player.setFilePath(saved)
-              : _player.setUrl(_failures.isOdd ? otherAudioSource(ayah) : 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$ayah.mp3'))
+              : _player.setUrl(_failures.isOdd ? otherAudioSource(store.reciter, ayah) : store.reciter.url(ayah)))
           .timeout(const Duration(seconds: 20));
       if (run != _run) return;
       _started = true;

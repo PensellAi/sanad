@@ -20,7 +20,15 @@ await t('no free points', async () => { await setDoc(B(a, 'a'), first); await no
 await t('daily open next day', async () => { await admin(d => setDoc(B(d, 'a'), { ...first, lastOpenAt: ago(864e5) })); await yes(updateDoc(B(a, 'a'), { monthlyPoints: 2, lastOpenAt: now() })); });
 const w = (p, c, k) => ({ monthlyPoints: p, completedWirds: c, wirdsToday: k, lastWirdAt: now() });
 await t('wird once then throttled', async () => { await setDoc(B(a, 'a'), first); await no(updateDoc(B(a, 'a'), w(3, 2, 1))); await yes(updateDoc(B(a, 'a'), w(2, 1, 1))); await no(updateDoc(B(a, 'a'), w(3, 2, 2))); });
-await t('wird daily cap', async () => { const s = n => admin(d => setDoc(B(d, 'a'), { ...first, monthlyPoints: 20, completedWirds: n, wirdsToday: n, lastWirdAt: ago(31e3) })); await s(19); await yes(updateDoc(B(a, 'a'), w(21, 20, 20))); await s(20); await no(updateDoc(B(a, 'a'), w(21, 21, 21))); });
+await t('wird daily cap', async () => { const s = n => admin(d => setDoc(B(d, 'a'), { ...first, monthlyPoints: 20, completedWirds: n, wirdsToday: n, lastWirdAt: ago(31e3) })); await s(49); await no(updateDoc(B(a, 'a'), w(22, 51, 51))); await yes(updateDoc(B(a, 'a'), w(21, 50, 50))); await s(50); await no(updateDoc(B(a, 'a'), w(21, 51, 51))); });
+await t('waiting wirds together', async () => { await setDoc(B(a, 'a'), first); await no(updateDoc(B(a, 'a'), w(12, 11, 11))); await no(updateDoc(B(a, 'a'), w(10, 5, 5))); await no(updateDoc(B(a, 'a'), w(1, 0, 0))); await yes(updateDoc(B(a, 'a'), w(6, 5, 5))); await no(updateDoc(B(a, 'a'), w(7, 6, 6))); });
+const q = (p, k) => ({ monthlyPoints: p, quizzesToday: k, lastQuizAt: now() });
+await t('quiz +3, three a day', async () => {
+  await setDoc(B(a, 'a'), first); await no(updateDoc(B(a, 'a'), q(5, 1))); await no(updateDoc(B(a, 'a'), q(4, 0))); await no(updateDoc(B(b, 'a'), q(4, 1))); await no(updateDoc(B(a, 'a'), { ...q(4, 1), completedWirds: 9 }));
+  await yes(updateDoc(B(a, 'a'), q(4, 1))); await no(updateDoc(B(a, 'a'), q(7, 2)));
+  const s = (n, ms) => admin(d => setDoc(B(d, 'a'), { ...first, monthlyPoints: 10, quizzesToday: n, lastQuizAt: ago(ms) }));
+  await s(2, 31e3); await yes(updateDoc(B(a, 'a'), q(13, 3))); await s(3, 31e3); await no(updateDoc(B(a, 'a'), q(13, 4))); await s(3, 864e5); await yes(updateDoc(B(a, 'a'), q(13, 1)));
+});
 await t('ref code ownership', async () => { await yes(setDoc(doc(a, 'ref_codes/SANAD-AAAA'), { uid: 'a' })); await no(setDoc(doc(b, 'ref_codes/SANAD-AAAA'), { uid: 'b' })); await no(setDoc(doc(b, 'ref_codes/SANAD-BBBB'), { uid: 'a' })); await yes(getDoc(doc(b, 'ref_codes/SANAD-AAAA'))); await no(getDocs(collection(b, 'ref_codes'))); });
 const claim = (d, u, by, extra = {}) => { const x = writeBatch(d); x.set(doc(d, 'users', u), prof(u)); x.set(doc(d, 'referral_claims', u), { inviterUid: by, credited: false, claimedAt: now(), ...extra }); return x.commit(); };
 const credit = (d, u, id, p, r) => { const x = writeBatch(d); x.update(doc(d, 'referral_claims', id), { credited: true }); x.update(B(d, u), { monthlyPoints: p, verifiedReferrals: r, lastClaim: id }); return x.commit(); };

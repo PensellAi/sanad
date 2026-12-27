@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/reciter.dart';
 import '../models/widget_theme.dart';
 import '../models/wird_plan.dart';
+import 'audio_store.dart';
 import 'error_reporter.dart';
 import 'quran_api_service.dart';
 
@@ -52,11 +54,14 @@ class SyncService {
 
   WirdPlan loadPlan() => readPlan(ownerUid) ?? WirdPlan(refCode: WirdPlan.newRefCode());
 
-  Future<void> savePlan(WirdPlan plan) => _prefs.setString(_keyFor(ownerUid), jsonEncode(plan.toMap()));
+  Future<void> savePlan(WirdPlan plan) async {
+    await _prefs.setString(_keyFor(ownerUid), jsonEncode(plan.toMap()));
+    await AudioStore.instance.useReciter(Reciter.of(plan.reciter));
+  }
 
   /// بعد حذف الحساب: لا يبقى منه شيء على الجهاز.
   Future<void> forget(String uid) async {
-    for (final key in [_keyFor(uid), 'sanad_dirty:$uid', 'sanad_provisional:$uid', 'sanad_pending_points:$uid', 'sanad_next_point:$uid']) {
+    for (final key in [_keyFor(uid), 'sanad_dirty:$uid', 'sanad_provisional:$uid', 'sanad_pending_points:$uid', 'sanad_pending_quizzes:$uid', 'sanad_next_point:$uid']) {
       await _prefs.remove(key);
     }
   }
@@ -84,9 +89,13 @@ class SyncService {
   bool get dirty => _prefs.getBool('sanad_dirty:$ownerUid') ?? false;
   Future<void> setDirty(bool v) => _prefs.setBool('sanad_dirty:$ownerUid', v);
 
-  /// أوراد سُمّعت ولم تُحتسب نقطتها على السيرفر بعد (بدون إنترنت مثلاً). السيرفر يقبل ٢٠ في اليوم.
+  /// أوراد سُمّعت ولم تُحتسب نقطتها على السيرفر بعد (بدون إنترنت مثلاً). السيرفر يقبل ٥٠ في اليوم، والباقي ينتظر بكرة.
   int pendingPoints(String uid) => _prefs.getInt('sanad_pending_points:$uid') ?? 0;
-  Future<void> setPendingPoints(String uid, int n) => _prefs.setInt('sanad_pending_points:$uid', n.clamp(0, 20));
+  Future<void> setPendingPoints(String uid, int n) => _prefs.setInt('sanad_pending_points:$uid', n.clamp(0, 100));
+
+  /// اختبارات مفاجئة عدّاها ولم تُحتسب بعد. منفصلة: رفضها لا يوقف نقاط الأوراد.
+  int pendingQuizzes(String uid) => _prefs.getInt('sanad_pending_quizzes:$uid') ?? 0;
+  Future<void> setPendingQuizzes(String uid, int n) => _prefs.setInt('sanad_pending_quizzes:$uid', n.clamp(0, 3));
 
   /// السيرفر يقبل نقطة كل ٣٠ ثانية.
   DateTime nextPointAt(String uid) => DateTime.fromMillisecondsSinceEpoch(_prefs.getInt('sanad_next_point:$uid') ?? 0);
@@ -121,8 +130,7 @@ class SyncService {
 
   static String _header(DailyWird w) => 'سند · ${w.surahTitle}';
   static String _basmalah(DailyWird w) => w.showBasmalah ? WirdRepository.basmalahText : '';
-  static String _urls(DailyWird w) =>
-      w.globalAyahNumbers.map((id) => 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/$id.mp3').join(',');
+  static String _urls(DailyWird w) => w.globalAyahNumbers.map(AudioStore.instance.reciter.url).join(',');
 
   /// الودجت يستخدم خط النظام، وقد لا يدعم رموز التنوين المتتابع: نكتبها تنويناً عادياً.
   static String _forSystemFont(String s) => s

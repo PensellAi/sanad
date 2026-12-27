@@ -336,6 +336,7 @@
       </div>
 
       <button id="quizBtn" type="button" class="w-full py-2.5 px-4 rounded-2xl bg-gold-light border border-gold-muted/50 text-emerald-deep text-sm font-extrabold">ابدأ اختبار مفاجئ من محفوظك</button>
+      <p id="quizNote" class="hidden text-xs font-bold text-center leading-relaxed" style="color:#9C7B37">من غير تلميح: +٣ نقط (لحد ٣ اختبارات في اليوم).<br>معاك تلميح واحد، ولو استخدمته تاخد نقطة واحدة.</p>
 
       <div class="mushaf-card rounded-3xl px-5 py-5 sm:px-7 sm:py-6 islamic-pattern">
         <svg class="corner-ornament corner-tl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
@@ -355,7 +356,7 @@
 
       <div class="flex flex-wrap items-center justify-between gap-2.5 bg-white/85 rounded-2xl border border-gold-muted/25 p-3">
         <button type="button" class="play-btn px-4 py-2 rounded-full bg-gold-light border border-gold-muted/50 text-ink text-xs font-bold"></button>
-        <label class="flex items-center gap-2 text-xs font-bold text-ink"><input type="checkbox" class="repeat-one"> كرّر نفس الورد</label>
+        <label class="repeat-row flex items-center gap-2 text-xs font-bold text-ink"><input type="checkbox" class="repeat-one"> كرّر نفس الورد</label>
         <div class="flex items-center gap-2">
           <button id="hintBtn" type="button" class="px-3 py-2 rounded-full bg-cream hover:bg-[#eae4d6] border border-gold-muted/30 text-ink text-xs font-bold">تلميح (٣)</button>
           
@@ -384,6 +385,7 @@
           </div>
           <div id="unsureNote" class="hidden text-xs font-semibold text-gold-dark" style="color:#9C7B37">الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك</div>
           <div id="transcriptBox" class="hidden text-xs font-semibold text-emerald-deep bg-emerald-soft px-3.5 py-1.5 rounded-full border border-emerald-deep/15 max-w-full truncate"></div>
+          <button id="micReportBtn" type="button" class="hidden text-xs font-bold text-muted underline">التسميع مش بيسمعك كويس؟ ابعتلنا تقرير</button>
         </div>
       </div>
       <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm space-y-2.5">
@@ -417,6 +419,8 @@
           <div class="rounded-2xl p-2" style="background:rgba(255,255,255,.12)">حفظ ورد<br>+١</div>
           <div class="rounded-2xl p-2" style="background:rgba(255,255,255,.12)">صديق يسجّل<br>+١٠</div>
         </div>
+        <p class="text-[11px] font-bold mb-2">اختبار مفاجئ من غير تلميح: +٣</p>
+        <p class="points-note hidden text-xs font-bold mb-2" style="color:#F7F1E3"></p>
         <p id="boardThemeText" class="text-xs font-bold"></p>
         <div class="h-2 rounded-full mt-2 overflow-hidden" style="background:rgba(255,255,255,.2)"><div id="boardThemeBar" class="h-full rounded-full" style="width:0;background:#C5A059"></div></div>
       </div>
@@ -479,6 +483,15 @@
         </div>
       </div>
 
+      <div class="bg-white rounded-2xl border border-gold-muted/25 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-1">
+          <h3 class="text-sm font-extrabold text-emerald-deep">نقاطك</h3>
+          <span id="insMonthPoints" class="text-xs font-extrabold text-gold-dark bg-gold-light px-2.5 py-0.5 rounded-full"></span>
+        </div>
+        <p id="insTotalPoints" class="text-xs text-muted"></p>
+        <p class="points-note hidden text-xs font-bold mt-1" style="color:#9C7B37"></p>
+      </div>
+
       <!-- Weekly & Monthly Summary -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="bg-white rounded-2xl border border-gold-muted/25 p-4 shadow-sm">
@@ -497,10 +510,6 @@
             </div>
             <p class="text-xs text-muted leading-relaxed">لو كملت بمعدل <strong>وردك اليومي</strong>، تقدر تختم حوالي <strong>١٠٠–١٢٠ سطر</strong> كل شهر بثبات من غير ضغط.</p>
           </div>
-          <div class="mt-3 pt-3 border-t border-gold-muted/20 flex items-center justify-between text-xs font-bold">
-            <span class="text-muted">تذاكر إتمام حفظ ورد</span>
-            <span id="insFreezeCount" class="text-emerald-deep bg-emerald-soft px-2.5 py-0.5 rounded-full">١ تذكرة</span>
-          </div>
         </div>
       </div>
 
@@ -509,7 +518,7 @@
         <div class="flex items-start justify-between gap-3 mb-2">
           <div>
             <h3 class="text-base font-extrabold text-emerald-deep">شارك سند مع عيلتك وأصحابك</h3>
-            <p class="text-xs text-muted mt-0.5 leading-relaxed">«الدال على الخير كفاعله» — كل ما تستخدم التطبيق وتتقدم في الحفظ ترتيبك بيعلى خلال الشهر (+١ فتح يومي · +١ حفظ ورد · +١٠ لكل صديق يدخل عبر رابطك).</p>
+            <p class="text-xs text-muted mt-0.5 leading-relaxed">«الدال على الخير كفاعله» — كل ما تستخدم التطبيق وتتقدم في الحفظ ترتيبك بيعلى خلال الشهر (+١ فتح يومي · +١ حفظ ورد · +٣ اختبار مفاجئ من غير تلميح · +١٠ لكل صديق يدخل عبر رابطك).</p>
           </div>
           <span id="shareCountBadge" class="text-xs font-extrabold text-gold-dark bg-white border border-gold-muted/40 px-2.5 py-1 rounded-full shrink-0">٠ مشاركة</span>
         </div>
@@ -599,9 +608,16 @@
         <h3 class="text-sm font-extrabold text-emerald-deep">الإشعارات والاختبار المفاجئ</h3>
         <label class="block text-xs font-bold text-muted">نفكّرك بوردك إمتى؟<select id="remindHour" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select></label>
         <label class="block text-xs font-bold text-muted">نختبرك في محفوظك كل قد إيه؟<select id="quizFreq" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select></label>
-        <p class="text-xs text-muted leading-relaxed">إشعار في وقت مفاجئ بالنهار، تضغط عليه وتسمّع ورد عشوائي من اللي حفظته.</p>
+        <p class="text-xs text-muted leading-relaxed">إشعار في وقت مفاجئ بالنهار، تضغط عليه وتسمّع حاجة عشوائية من اللي حفظته.</p>
         <p id="pushStatus" class="text-xs font-bold text-emerald-deep leading-relaxed"></p>
         <button id="pushBtn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-emerald-deep text-white text-xs font-bold"></button>
+      </div>
+
+      <!-- القارئ (المقابل: reciter_card.dart) -->
+      <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm space-y-2.5">
+        <h3 class="text-sm font-extrabold text-emerald-deep">صوت القارئ</h3>
+        <label class="block text-xs font-bold text-muted">تحب تسمع مين؟<select id="reciterSelect" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select></label>
+        <p class="text-xs text-muted leading-relaxed">كلهم مرتّل برواية حفص عن عاصم.</p>
       </div>
 
       <!-- Offline recitation audio -->
@@ -696,6 +712,18 @@
       ]
     };
 
+    // نفس القائمة في lib/models/reciter.dart. folder: التلاوة على verses.quran.com، وهو وحده يسمح للمتصفح بحفظ الملفات.
+    const RECITERS = [
+      { id: 'ar.alafasy', name: 'مشاري العفاسي', rate: 128, folder: 'Alafasy' },
+      { id: 'ar.husary', name: 'محمود خليل الحصري', rate: 128 },
+      { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', rate: 128, folder: 'Minshawi/Murattal' },
+      { id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد', rate: 64, folder: 'AbdulBaset/Murattal' },
+      { id: 'ar.mahermuaiqly', name: 'ماهر المعيقلي', rate: 128 },
+      { id: 'ar.abdurrahmaansudais', name: 'عبد الرحمن السديس', rate: 64, folder: 'Sudais' },
+      { id: 'ar.shaatree', name: 'أبو بكر الشاطري', rate: 128, folder: 'Shatri' }
+    ];
+    const reciter = () => RECITERS.find(r => r.id === state.settings.reciter) || RECITERS[0];
+
     const SHORT_SURAH_ORDER = [
       112, 113, 114, 111, 110, 109, 108, 107, 106, 105, 104, 103, 102, 101, 100,
       99, 98, 97, 96, 95, 94, 93, 92, 91, 90, 89, 88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78
@@ -770,9 +798,11 @@
       { id: 'turquoise', name: 'الفيروز' }, { id: 'night', name: 'الليل الملكي' }
     ];
 
+    const WIRDS_PER_DAY = 50, QUIZZES_PER_DAY = 3, QUIZ_POINTS = 3; // كما في firestore.rules
+
     const state = {
       activeTab: 'home',
-      settings: { mode: 'shortSurahs', startJuz: 30, startSurah: 112, remindHour: 19, quizFreq: 'daily', widgetTheme: 'classic' },
+      settings: { mode: 'shortSurahs', startJuz: 30, startSurah: 112, remindHour: 19, quizFreq: 'daily', reciter: 'ar.alafasy', widgetTheme: 'classic' },
       draftSettings: null,
       account: { signedIn: false, email: '' },
       stats: {
@@ -783,7 +813,6 @@
         weekWirds: [0, 0, 0, 0, 0, 0, 0], // Sat..Fri
         monthAyahs: 0,
         sharesCount: 0,
-        streakFreezes: 1,
         points: {},      // نقاط الحساب لكل شهر كما أكدها السيرفر
         guestPoints: 0,  // نقاط الزائر على الجهاز (للثيمات فقط، لا تدخل الترتيب)
         guestOpenDate: '',
@@ -828,7 +857,7 @@
       state.shortOrderIdx = r.shortOrderIdx || 0;
       state.chunkIdx = r.chunkIdx || 0;
       state.juzCursor = r.juzCursor || d.juzCursor;
-      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.selfRevealed = false;
+      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.usedHint = state.selfRevealed = false;
     }
     function writeLocal() {
       try {
@@ -1091,11 +1120,13 @@
       const chunks = pos === v.pos ? v.chunks : await v.source.load(pos);
       return { ...v, pos, chunks, idx: dir > 0 ? 0 : chunks.length - 1 };
     }
+    // الاختبار فيه تلميح واحد، ومن غيره ياخد ٣ نقط
+    const isQuiz = () => !!view && !!view.source.quiz, hintsAllowed = () => isQuiz() ? 1 : 3;
     function showView(v) {
       if (state.isListening) stopListening();
       const today = v && v.source.plan && v.pos === planPos() && v.idx === state.chunkIdx;
       view = today ? null : v;
-      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.selfRevealed = false; hearing.unsure.clear();
+      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = hintsAllowed(); state.usedHint = state.selfRevealed = false; hearing.unsure.clear();
       showOfflineMic(false); renderAll();
     }
     // كل مجموعة آيات محفوظة متتالية داخل سورة واحدة (المقابل: RangesSource.memorized)
@@ -1109,13 +1140,15 @@
       });
       return out;
     }
-    // اختبار مفاجئ: ورد واحد عشوائي من المحفوظ (المقابل: QuizSource.pick)
+    // اختبار مفاجئ: ورد أو وردان متتاليان (أو سورة صغيرة كاملة) من المحفوظ (المقابل: QuizSource.pick)
     async function pickQuiz() {
       const ranges = await memorizedRanges(), known = ranges.flat(), avoid = (getCurrentChunk().globalAyahNumbers || [])[0];
       let chunk;
       for (let i = 0; i < 6; i++) {
         const ayah = known[Math.floor(Math.random() * known.length)];
-        chunk = buildFourLineChunks(ranges.find(r => r.includes(ayah)), '', 0).find(c => c.globalAyahNumbers.includes(ayah.number));
+        const chunks = buildFourLineChunks(ranges.find(r => r.includes(ayah)), '', 0), at = chunks.findIndex(c => c.globalAyahNumbers.includes(ayah.number));
+        const more = Math.random() < 0.5 && chunks[at + 1];
+        chunk = !more ? chunks[at] : { ...chunks[at], globalAyahNumbers: [...chunks[at].globalAyahNumbers, ...more.globalAyahNumbers], lines: [...chunks[at].lines, ...more.lines] };
         if (chunk.globalAyahNumbers[0] !== avoid) break;
       }
       return { source: { quiz: true, length: 1, load: async () => [chunk] }, pos: 0, chunks: [chunk], idx: 0 };
@@ -1151,6 +1184,8 @@
         el.disabled = !ok || (el.dataset.move === '1' ? v.idx + 1 >= v.chunks.length && v.pos + 1 >= v.source.length : v.idx === 0 && v.pos === 0);
         el.style.opacity = el.disabled ? '0.4' : '1';
       });
+      document.querySelectorAll('#reciteView .play-btn, #reciteView .repeat-row').forEach(el => el.classList.toggle('hidden', isQuiz()));
+      document.getElementById('quizNote').classList.toggle('hidden', !isQuiz());
       document.querySelectorAll('.play-btn').forEach(el => { el.textContent = state.isPlayingAudio ? '⏹ إيقاف الصوت' : '▶ تشغيل الصوت'; });
     }
     function escapeHtml(t) {
@@ -1196,6 +1231,7 @@
     function switchTab(tab) {
       state.activeTab = tab;
       stopDemo(); stopListening();
+      if (tab !== 'recite' && isQuiz()) showView(null); // الخروج من الاختبار يقفله، فلا يظهر نصه في صفحة الورد
       ['homeView', 'reciteView', 'boardView', 'insightsView', 'settingsView'].forEach(id => document.getElementById(id).classList.add('hidden'));
       ['tabHomeBtn', 'tabReciteBtn', 'tabBoardBtn', 'tabInsightsBtn', 'tabSettingsBtn'].forEach(id => {
         const b = document.getElementById(id);
@@ -1294,7 +1330,9 @@
       document.getElementById('insJuz').textContent = toAr(juzDone);
       document.getElementById('insLines').textContent = toAr(state.stats.linesCompleted);
       document.getElementById('insMonthCount').textContent = `${toAr(state.stats.monthAyahs)} آية`;
-      document.getElementById('insFreezeCount').textContent = `${toAr(state.stats.streakFreezes)} تذكرة`;
+      document.getElementById('insMonthPoints').textContent = `${toAr(ownerUid ? state.stats.points[monthKey()] || 0 : state.stats.guestPoints)} الشهر ده`;
+      document.getElementById('insTotalPoints').textContent = `إجمالي نقاطك من أول ما بدأت: ${toAr(totalPoints())}`;
+      renderPointsNote();
       document.getElementById('shareCountBadge').textContent = `${toAr(state.stats.sharesCount)} مشاركة`;
 
       const weekSum = state.stats.weekWirds.reduce((a, b) => a + b, 0);
@@ -1337,6 +1375,7 @@
       document.getElementById('surahPickerWrap').classList.toggle('hidden', s.mode !== 'surah');
       document.getElementById('juzSelect').value = s.startJuz;
       document.getElementById('surahSelect').value = s.startSurah;
+      document.getElementById('reciterSelect').value = reciter().id;
       document.getElementById('remindHour').value = remindHour();
       document.getElementById('quizFreq').value = quizFreq();
       document.querySelectorAll('[name=audioMode]').forEach(b => { b.checked = b.value === audioMode(); });
@@ -1378,8 +1417,8 @@
       state.stats.points[month] = points;
       celebrateTheme(); saveState(); renderAll();
     }
-    function addGuestPoint() {
-      state.stats.guestPoints += 1;
+    function addGuestPoint(n = 1) {
+      state.stats.guestPoints += n;
       celebrateTheme(); saveState(); renderAll();
     }
     function guestDailyOpen() {
@@ -1487,7 +1526,8 @@
       if (!wordTotal || state.revealedCount < wordTotal) {
         switchTab('recite'); showToast('سمّع الورد الأول عشان يتحسب في محفوظك'); return;
       }
-      if (!state.selfRevealed) { if (ownerUid) recordWirdPoint(); else addGuestPoint(); }
+      const quizWon = isQuiz() && !state.usedHint && !state.selfRevealed;
+      if (!state.selfRevealed) { if (ownerUid) recordWirdPoint(quizWon); else addGuestPoint(quizWon ? QUIZ_POINTS : 1); }
       refreshStats();
       const merged = addAyahRanges(state.stats.memorized, chunk.globalAyahNumbers || []);
       const ayahCount = countAyahs(merged) - countAyahs(state.stats.memorized); // مراجعة المحفوظ لا تزيد العدد
@@ -1502,12 +1542,12 @@
       if (shown.source.plan && (!next || next.surahNumber !== chunk.surahNumber)) state.stats.surahsCompleted += 1;
       state.quoteIdx += 1; setTimeout(savePushPlan, 0);
 
-      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.selfRevealed = false;
+      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.usedHint = state.selfRevealed = false;
       if (view) { // مراجعة أو اختيار المستخدم لا يحرّك علامة الحفظ: نكمل بالذي بعده في نفس الصفحة
         saveState();
         const more = shown.idx + 1 < shown.chunks.length || shown.pos + 1 < shown.source.length;
         if (more) { await openView(() => stepView(shown, 1)); renderAll(); }
-        else { showView(null); showToast(shown.source.quiz ? 'ما شاء الله! حفظك ثابت، ورجعنا لورد اليوم' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم'); }
+        else { showView(null); showToast(quizWon ? 'ما شاء الله! عدّيت الاختبار من غير تلميح: +٣ نقط' : shown.source.quiz ? 'أحسنت! المرة الجاية من غير تلميح وتاخد ٣ نقط' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم'); }
         return true;
       }
       if (state.chunkIdx + 1 < state.currentChunks.length) {
@@ -1579,45 +1619,66 @@
         player.src = src;
         Promise.resolve(player.play()).catch(e => audioFailed(run, e));
       };
-      const remote = `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${ayah}.mp3`;
-      if (!savedAudio.has(ayah)) { if (audioFailures % 2) otherAudioSource(ayah).then(start, () => start(remote)); else start(remote); }
+      const remote = `https://cdn.islamic.network/quran/audio/${reciter().rate}/${reciter().id}/${ayah}.mp3`;
+      if (!savedAudio.has(ayah)) { if (audioFailures % 2 && reciter().folder) otherAudioSource(ayah).then(start, () => start(remote)); else start(remote); }
       else if (audioUrls.has(ayah)) start(audioUrls.get(ayah));
       else savedAudioUrl(ayah).then(url => start(url || remote));
     }
 
     // ===== التلاوة المحفوظة على الجهاز، للتشغيل بدون إنترنت (المقابل: audio_store.dart) =====
     const AUDIO_CACHE = 'sanad-audio-v1'; // sw.js لا يحذفه مع التحديثات
-    const audioKey = ayah => `./saved-audio/${ayah}`;
+    const audioKey = (ayah, r = reciter()) => r === RECITERS[0] ? `./saved-audio/${ayah}` : `./saved-audio/${r.id}/${ayah}`;
     const savedAudio = new Set();
     const audioUrls = new Map(); // روابط جاهزة لملفات محفوظة، الأحدث آخراً
+    // القارئ تغيّر، هنا أو من جهاز آخر على نفس الحساب: لكل قارئ ملفاته
+    let audioReciter = null;
+    async function loadSavedAudio() {
+      const r = reciter();
+      if (audioReciter === r) return;
+      audioReciter = r; audioJob++; savedAudio.clear();
+      audioUrls.forEach(url => URL.revokeObjectURL(url)); audioUrls.clear();
+      try {
+        if (window.caches && await caches.has(AUDIO_CACHE)) {
+          const base = new URL(audioKey(0, r), location.href).href.slice(0, -1);
+          for (const k of await (await caches.open(AUDIO_CACHE)).keys()) {
+            const ayah = k.url.startsWith(base) ? k.url.slice(base.length) : '';
+            if (/^\d+$/.test(ayah) && audioReciter === r) savedAudio.add(+ayah);
+          }
+        }
+      } catch (e) { reportError('saved audio', e); }
+      if (audioReciter === r) { renderOffline(); keepAudioReady(); }
+    }
     async function savedAudioUrl(ayah) {
       if (audioUrls.has(ayah)) return audioUrls.get(ayah);
       try {
-        const hit = await (await caches.open(AUDIO_CACHE)).match(audioKey(ayah));
+        const r = reciter(), hit = await (await caches.open(AUDIO_CACHE)).match(audioKey(ayah));
         if (!hit) { savedAudio.delete(ayah); return null; } // المتصفح حذفه لتوفير المساحة
         const url = URL.createObjectURL(await hit.blob());
+        if (r !== reciter()) return null;
         audioUrls.set(ayah, url);
         if (audioUrls.size > 30) { const [old, oldUrl] = audioUrls.entries().next().value; audioUrls.delete(old); URL.revokeObjectURL(oldUrl); }
         return url;
       } catch (e) { return null; }
     }
-    // نفس ملفات العفاسي على سيرفر تاني: بديل لو الأول واقف، ويسمح للمتصفح بحفظ الملفات (الأول لا يسمح).
+    // نفس التلاوة على سيرفر تاني: بديل لو الأول واقف، ويسمح للمتصفح بحفظ الملفات (الأول لا يسمح).
     async function otherAudioSource(ayah) {
       const a = (await loadQuran())[ayah - 1], pad = n => String(n).padStart(3, '0');
-      return `https://verses.quran.com/Alafasy/mp3/${pad(a.surah.number)}${pad(a.numberInSurah)}.mp3`;
+      return `https://verses.quran.com/${reciter().folder}/mp3/${pad(a.surah.number)}${pad(a.numberInSurah)}.mp3`;
     }
     let audioJob = 0, audioDownload = null; // { done, total } لتنزيل طلبه المستخدم
     async function saveAudio(ayahs, workers, onProgress = () => {}) {
       const job = ++audioJob, all = [...new Set(ayahs)], queue = all.filter(a => !savedAudio.has(a));
       let next = 0, failures = 0, done = all.length - queue.length;
       onProgress(done);
-      const cache = await caches.open(AUDIO_CACHE);
+      const cache = await caches.open(AUDIO_CACHE), r = reciter();
+      if (!r.folder) return false;
       const worker = async () => {
         while (job === audioJob && next < queue.length && failures < 3) {
           const ayah = queue[next++];
           try {
             const blob = await (await fetchRetry(await otherAudioSource(ayah), {}, { tries: 2, timeout: 30000 })).blob();
-            await cache.put(audioKey(ayah), new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } }));
+            await cache.put(audioKey(ayah, r), new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } }));
+            if (r !== reciter()) return; // المستخدم غيّر القارئ أثناء التنزيل
             savedAudio.add(ayah); failures = 0; done++;
             if (job === audioJob) onProgress(done);
           } catch (e) { failures++; }
@@ -1635,7 +1696,7 @@
       keepTimer = setTimeout(async () => {
         // زائر يتفرج على الموقع أول مرة: لا نستهلك باقته
         if (!ownerUid && !state.stats.ayahsMemorized && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) return;
-        if (!window.caches || audioDownload || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
+        if (!window.caches || !reciter().folder || audioDownload || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
         const chunk = state.currentChunks[state.chunkIdx];
         if (!chunk || state.loadFailed) return;
         try {
@@ -1647,8 +1708,11 @@
       }, 3000);
     }
     function renderOffline() {
-      document.getElementById('offlineText').textContent = `أورادك الجاية بتنزل لوحدها. ولو عايز أكتر، نزّل جزء كامل. على جهازك دلوقتي ${toAr(savedAudio.size)} آية.`;
-      document.getElementById('offlineForm').classList.toggle('hidden', !!audioDownload);
+      const r = reciter();
+      document.getElementById('offlineText').textContent = r.folder
+        ? `أورادك الجاية بتنزل لوحدها. ولو عايز أكتر، نزّل جزء كامل. على جهازك دلوقتي ${toAr(savedAudio.size)} آية بصوت الشيخ ${r.name}.`
+        : `صوت الشيخ ${r.name} بيشتغل هنا بالنت بس. لو عايز تسمع من غير نت، اختار شيخ تاني من فوق.`;
+      document.getElementById('offlineForm').classList.toggle('hidden', !!audioDownload || !r.folder);
       document.getElementById('offlineProgress').classList.toggle('hidden', !audioDownload);
       document.getElementById('offlineDeleteBtn').classList.toggle('hidden', !savedAudio.size);
       if (!audioDownload) return;
@@ -1677,18 +1741,13 @@
       document.getElementById('offlineBtn').addEventListener('click', downloadJuz);
       document.getElementById('offlineDeleteBtn').addEventListener('click', deleteAudio);
       document.getElementById('offlineStopBtn').addEventListener('click', () => { if (audioDownload) audioDownload.stopped = true; audioJob++; });
-      try {
-        if (window.caches && await caches.has(AUDIO_CACHE)) {
-          for (const k of await (await caches.open(AUDIO_CACHE)).keys()) savedAudio.add(+k.url.split('/').pop());
-        }
-      } catch (e) { reportError('saved audio', e); }
-      renderOffline(); keepAudioReady();
+      loadSavedAudio();
     })();
     function playShown() {
       state.audioQueue = [...(getCurrentChunk().globalAyahNumbers || [])];
       if (!state.audioQueue.length) return;
       stopDemo(); if (state.isListening) stopListening();
-      setAudioSession('auto');
+      setAudioSession('auto'); loadSavedAudio();
       if (!state.isPlayingAudio) audioFailures = 0;
       state.isPlayingAudio = true; state.audioCursor = 0;
       renderNav(); playNextAyahAudio();
@@ -1723,6 +1782,7 @@
       document.getElementById('micContainer').classList.remove('mic-listening');
       document.getElementById('transcriptBox').classList.add('hidden');
       document.getElementById('micStatus').textContent = 'اضغط على المايك وابدأ التسميع';
+      document.getElementById('micReportBtn').classList.toggle('hidden', !appleSpeech || !micLog.length);
       if (!state.demoTimer) { document.getElementById('waveBars').classList.remove('listening-active'); document.getElementById('waveBars').classList.add('opacity-30'); }
     }
     // مطابقة ما سمعه المايك (إملاء عادي) مع كلمات المصحف (رسم عثماني): «الكافرون» ← ٱلْكَٰفِرُونَ ، «يا أيها» ← يَٰٓأَيُّهَا
@@ -1776,8 +1836,17 @@
       let x = a.length, y = b.length; while (x > i && y > i && a[x - 1] === b[y - 1]) { x--; y--; }
       return x - i <= 1 && y - i <= 1;
     }
+    function editDistance(a, b) {
+      let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= a.length; i++) {
+        const next = [i];
+        for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        row = next;
+      }
+      return row[b.length];
+    }
     // [كلمات مسموعة، كلمات مصحف، غير مؤكدة؟] أو null
-    function matchWord(words, spoken, i, cur) {
+    function matchWord(words, spoken, i, cur, loose) {
       const w = words[cur]; let joined = '';
       for (let n = 1; n <= 5 && i + n <= spoken.length; n++) {
         joined += spoken[i + n - 1];
@@ -1785,6 +1854,11 @@
       }
       if (words[cur + 1] && new RegExp(`^(?:${w.pattern})(?:${words[cur + 1].pattern})$`).test(spoken[i])) return [1, 2, false];
       const t = spoken[i];
+      if (loose && w.forms.some(f => {
+        const n = Math.min(t.length, f.length);
+        // المحاولة الثانية لنفس الكلمة (loose = 2): يكفي أن يكون نصها قريباً
+        return loose === 2 ? n >= 3 && editDistance(t, f) <= Math.max(t.length, f.length) / 2 : n >= 4 && editDistance(t, f) <= (n >= 9 ? 3 : n >= 6 ? 2 : 1);
+      })) return [1, 1, true];
       const close = (t.length >= 5 && w.forms.some(f => f.length >= 5 && withinOneEdit(t, f))) ||
         (t.length >= 3 && w.forms.some(f => soundOf(f) === soundOf(t)));
       return close ? [1, 1, true] : null;
@@ -1808,10 +1882,11 @@
       if (gap) for (let n = 1; n <= 4; n++) if (follows(words, spoken, i, cur + n, n <= 2 ? 3 : 4)) return [0, n];
       return null;
     }
-    function advanceRecitation(words, spoken, from, resumed = false) {
+    // loose (الآيفون فقط): جملة انتهت وكلمة منها قريبة من الصح. تنكشف ذهبية بدل أن يعيد المستخدم الجملة
+    function advanceRecitation(words, spoken, from, resumed = false, loose = false) {
       let cur = from, i = 0, used = 0; const unsure = [];
       while (i < spoken.length && cur < words.length) {
-        const step = matchWord(words, spoken, i, cur);
+        const step = matchWord(words, spoken, i, cur, loose);
         if (step) { if (step[2]) unsure.push(cur); i += step[0]; cur += step[1]; used = i; continue; }
         const skip = recoverWord(words, spoken, i, cur, resumed && cur === from && i <= 1);
         if (!skip) { i++; continue; }
@@ -1841,9 +1916,9 @@
       if (last.length >= 2 && ![0, 1, 2].some(i => i < now.length && now[i] === last[i])) return true;
       return state.revealedCount > baseWord && from(now, baseWord, baseToken).words <= baseWord;
     }
-    function matchTranscript(texts) {
+    function matchTranscript(texts, loose) {
       const chunk = getCurrentChunk(), target = getChunkWords(chunk).map(compileWord);
-      const from = (tokens, word, token) => advanceRecitation(target, tokens.slice(token), word, hearing.resumed && !token);
+      const from = (tokens, word, token, near) => advanceRecitation(target, tokens.slice(token), word, hearing.resumed && !token, near);
       const options = texts.map(text => {
         const raw = text.split(/\s+/).filter(w => normalizeSpoken(w)), spoken = raw.map(normalizeSpoken);
         const preface = prefaceLength(spoken, chunk.showBasmalah);
@@ -1859,9 +1934,10 @@
         hearing.resumed = true;
       }
       hearing.last = now;
-      let best = null, pending = '';
+      let best = null, pending = '', guessed = false;
       options.forEach(o => {
-        const heard = from(o.tokens, hearing.baseWord, hearing.baseToken);
+        let heard = from(o.tokens, hearing.baseWord, hearing.baseToken);
+        if (loose) { const near = from(o.tokens, hearing.baseWord, hearing.baseToken, loose); if (near.words > heard.words) { heard = near; guessed = true; } }
         if (best && heard.words <= best.words) return;
         best = heard; pending = o.raw.slice(hearing.baseToken + heard.used).slice(-10).join(' ');
       });
@@ -1870,7 +1946,8 @@
       hearing.resumed = true;
       if (best.words < state.revealedCount) return;
       const grew = best.words > state.revealedCount;
-      for (const w of hearing.unsure) if (w >= hearing.baseWord) hearing.unsure.delete(w);
+      if (guessed) { hearing.baseWord = best.words; hearing.baseToken = now.length; } // الجملة انتهت: نكمل مما بعدها
+      if (!guessed) for (const w of hearing.unsure) if (w >= hearing.baseWord) hearing.unsure.delete(w);
       best.unsure.forEach(w => hearing.unsure.add(w));
       if (!grew) return;
       state.revealedCount = best.words; renderAll(best.words - 1);
@@ -1888,18 +1965,25 @@
     // المتصفح يقفل المايك بعد كل جملة أو سكوت، وأحياناً بدون إشعار: نفتحه تلقائياً حتى يوقفه المستخدم.
     // سفاري (الآيفون) لا يسمع لو فتحنا جلسة قبل انتهاء التي قبلها، أو بكائن جديد كل مرة:
     // لذلك نستخدم كائناً واحداً، وننتظر onend قبل الفتح من جديد.
-    const mic = { idle: null, closing: null, closeTimer: 0, reopen: 0, watchdog: 0, lastEvent: 0, openedAt: 0, failures: 0, failed: '', heard: false, everHeard: false };
+    // سفاري يسمع أول جملة، وبعد نتيجتها النهائية كثيراً ما يسكت والمايك مفتوح بدون أي إشعار (survives = false):
+    // المستخدم يكمل ولا شيء يظهر، فيعيد الجملة. لذلك نفتح جلسة جديدة بعد كل جملة، إلا لو أثبت الجهاز أنه يكمل.
+    const appleSpeech = /Apple/.test(navigator.vendor || '');
+    const micLog = []; // آخر ما حدث للمايك، يرسله المستخدم بنفسه لو التسميع صعب
+    function noteMic(what, text = '') { micLog.push(`${(Date.now() % 1e6 / 1000).toFixed(1)} ${what} ${text}`.trim()); if (micLog.length > 120) micLog.shift(); }
+    const mic = { lang: appleSpeech ? 'ar-SA' : 'ar-EG', survives: null, afterFinal: 0, unfinished: false, sessionHeard: false, idle: null, closing: null, closeTimer: 0, reopen: 0, watchdog: 0, lastEvent: 0, openedAt: 0, failures: 0, failed: '', heard: false, everHeard: false };
     // الآيفون يترك المايك صامتاً بعد تشغيل صوت، ما لم نطلب التسجيل والتشغيل معاً
     function setAudioSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
-    function closeRecognition() {
+    // now: لا ننتظر نتيجة لما قيل (سفاري يقفل أسرع)
+    function closeRecognition(now) {
       const rec = state.recognition;
+      clearTimeout(mic.afterFinal);
       if (!rec) return;
       state.recognition = null; mic.closing = rec;
-      try { rec.stop(); } catch (e) {}
+      try { if (now) rec.abort(); else rec.stop(); } catch (e) {}
       mic.closeTimer = setTimeout(() => { // لم يصل onend: نتركه ونبدأ بكائن جديد
         try { rec.abort(); } catch (e) {}
         recognitionClosed(rec, null);
-      }, 1500);
+      }, now ? 700 : 1500);
     }
     function recognitionClosed(rec, reusable) {
       if (mic.closing !== rec) return;
@@ -1914,21 +1998,38 @@
     function newRecognition() {
       const rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
       const current = () => state.recognition === rec && state.isListening;
-      rec.lang = 'ar-EG'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
-      rec.onstart = () => { if (current()) mic.lastEvent = Date.now(); };
+      rec.lang = mic.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+      rec.onstart = () => { noteMic('start', rec.lang); if (current()) mic.lastEvent = Date.now(); };
       rec.onresult = e => {
-        if (!current()) return;
-        mic.lastEvent = Date.now(); mic.failures = 0; mic.heard = mic.everHeard = true;
-        const last = e.results[e.results.length - 1];
-        matchTranscript([0, 1, 2].filter(n => last[n]).map(n => fullTranscript(e.results, n)));
+        // جلسة بتتقفل وفيها كلام لسه بيوصل: نحسبه بدل ما يضيع
+        if (!current() && !(mic.closing === rec && state.isListening)) return;
+        const last = e.results[e.results.length - 1], final = !!last.isFinal;
+        noteMic(final ? 'final' : 'heard', last[0].transcript);
+        mic.lastEvent = Date.now(); mic.failures = 0; mic.heard = mic.everHeard = mic.sessionHeard = true; mic.unfinished = !final;
+        if (!final && mic.finalSeen) mic.survives = true;
+        clearTimeout(mic.afterFinal);
+        matchTranscript([0, 1, 2].filter(n => last[n]).map(n => fullTranscript(e.results, n)), !appleSpeech || !final ? 0 : state.revealedCount === mic.stuckAt ? 2 : 1);
+        if (final) mic.stuckAt = state.revealedCount;
+        noteMic('words', `${state.revealedCount}`);
+        if (!final || !appleSpeech || !current()) return;
+        mic.finalSeen = true;
+        if (mic.survives) return;
+        const reopen = () => { if (current()) { mic.survives = false; closeRecognition(true); } };
+        if (mic.survives === false) reopen(); else mic.afterFinal = setTimeout(reopen, 1200);
       };
       rec.onerror = e => {
+        noteMic('error', `${e.error} ${e.message || ''}`);
         if (!current() || e.error === 'no-speech') return;
         mic.failed = e.error;
+        // سفاري قد لا يرسل onend بعد الخطأ
+        if (appleSpeech) setTimeout(() => { if (state.recognition === rec && mic.failed) rec.onend(); }, 400);
+        // العربية السعودية هي المدعومة رسمياً على الآيفون. لو الجهاز رفضها نجرب المصرية
+        if (mic.lang === 'ar-SA' && !mic.everHeard && ['service-not-allowed', 'language-not-supported'].includes(e.error)) { mic.lang = rec.lang = 'ar-EG'; mic.failures = -1; return; }
         // لو سمع قبل كده يبقى الإذن موجود، والرفض مؤقت: نحاول من جديد
         if (e.error === 'not-allowed' && !mic.everHeard) { stopListening(); showToast('اسمح للموقع باستخدام المايك من إعدادات المتصفح'); }
       };
       rec.onend = () => {
+        noteMic('end');
         if (mic.closing === rec) { recognitionClosed(rec, rec); return; }
         if (state.recognition !== rec) return;
         state.recognition = null; mic.idle = rec;
@@ -1968,7 +2069,7 @@
       if (!state.isListening || mic.closing) return; // recognitionClosed سيفتحه
       if (state.recognition) { closeRecognition(); return; }
       hearingFrom(state.revealedCount, 0); hearing.last = [];
-      mic.lastEvent = mic.openedAt = Date.now(); mic.failed = '';
+      mic.lastEvent = mic.openedAt = Date.now(); mic.failed = ''; mic.sessionHeard = mic.unfinished = mic.finalSeen = false;
       const rec = mic.idle || newRecognition();
       mic.idle = null; state.recognition = rec;
       try { rec.start(); }
@@ -1990,13 +2091,20 @@
       showOfflineMic(false); checkInternet();
       stopDemo(); stopAudio();
       try { player.removeAttribute('src'); player.load(); } catch (e) {} // الآيفون: يحرر الصوت للمايك
-      state.isListening = true; hearing.resumed = false; mic.failures = 0; mic.heard = false; setAudioSession('play-and-record');
+      state.isListening = true; hearing.resumed = false; mic.failures = 0; mic.heard = false; mic.stuckAt = -1; setAudioSession('play-and-record');
       document.getElementById('micContainer').classList.add('mic-listening');
       document.getElementById('waveBars').classList.add('listening-active'); document.getElementById('waveBars').classList.remove('opacity-30');
       document.getElementById('micStatus').textContent = 'جاري الاستماع...';
       const box = document.getElementById('transcriptBox'); box.textContent = 'سامعك… كمّل'; box.classList.remove('hidden');
       openRecognition();
-      mic.watchdog = setInterval(() => { if (Date.now() - mic.lastEvent > (mic.heard ? 15000 : 8000)) openRecognition(); }, 2000);
+      mic.watchdog = setInterval(() => {
+        const quiet = Date.now() - mic.lastEvent;
+        if (!appleSpeech) { if (quiet > (mic.heard ? 15000 : 8000)) openRecognition(); return; }
+        if (quiet < (mic.sessionHeard ? 5000 : 8000) || !state.recognition) { if (!state.recognition && quiet > 8000) openRecognition(); return; }
+        noteMic('quiet');
+        if (mic.finalSeen && !mic.unfinished) mic.survives = false; // سكت بعد جملة
+        closeRecognition(!mic.unfinished);
+      }, 1000);
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden && state.isListening) stopListening(); });
 
@@ -2076,10 +2184,10 @@
       if (state.revealedCount >= total) return;
       clearTimeout(state.peekTimer);
       if (state.hintsLeft <= 0) {
-        stopDemo(); stopListening(); state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3;
-        renderAll(); showToast('استنفدت الـ ٣ تلميحات — نعيد الورد لتثبيت الحفظ'); return;
+        stopDemo(); stopListening(); state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = hintsAllowed();
+        renderAll(); showToast('استنفدت التلميحات — نعيد الورد لتثبيت الحفظ'); return;
       }
-      state.hintsLeft -= 1;
+      state.hintsLeft -= 1; state.usedHint = true;
       const idx = state.revealedCount;
       state.revealedCount += 1;
       state.peekIndex = null;
@@ -2093,17 +2201,18 @@
       }
     });
     document.getElementById('micBtn').addEventListener('click', toggleListening);
+    document.getElementById('micReportBtn').addEventListener('click', async () => {
+      const text = [`تقرير تسميع سند ${APP_BUILD.slice(0, 7)}`, navigator.userAgent, `lang ${mic.lang} survives ${mic.survives}`,
+        getCurrentChunk().surahTitle + ' ' + (getCurrentChunk().globalAyahNumbers || []).join(','), ...micLog].join('\n');
+      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); showToast('التقرير اتنسخ. الصقه في رسالة وابعته'); } }
+      catch (e) { if (e.name !== 'AbortError') showToast('التقرير ما اتبعتش، جرّب تاني'); }
+    });
     document.getElementById('quizBtn').addEventListener('click', startQuiz);
 
     // Referral / Share rewards (non-blocking!)
     function recordShareReward() {
       state.stats.sharesCount += 1;
-      if (state.stats.sharesCount === 2) {
-        state.stats.streakFreezes += 1;
-        showToast('مبارك! كسبت تذكرة إتمام حفظ ورد');
-      } else {
-        showToast('جزاك الله خيراً! هتاخد ١٠ نقط لما صاحبك يسجّل من رابطك');
-      }
+      showToast('جزاك الله خيراً! هتاخد ١٠ نقط لما صاحبك يسجّل من رابطك');
       saveState(); renderAll();
     }
 
@@ -2224,46 +2333,84 @@
       setMonthPoints(uid, month, points);
     }
 
-    // نقطة عن كل ورد. بدون إنترنت تبقى محفوظة على الجهاز حتى يرجع. السيرفر يقبل نقطة كل ٣٠ ثانية، و٢٠ في اليوم.
+    // نقطة عن كل ورد، و٣ عن الاختبار المفاجئ. السيرفر يقبل دفعة كل ٣٠ ثانية، و٥٠ ورد و٣ اختبارات في اليوم (firestore.rules).
+    // ما لم يُقبل يبقى محفوظاً على الجهاز وينتظر دوره، ولا يضيع. المقابل: _sendPoints في main.dart
     const pendingKey = uid => `sanad_pending_points:${uid}`;
     function pendingPoints(uid) {
-      try { return { count: 0, at: 0, ...JSON.parse(localStorage.getItem(pendingKey(uid)) || '{}') }; } catch (e) { return { count: 0, at: 0 }; }
+      const none = { count: 0, at: 0, quizzes: 0, quizAt: 0 };
+      try { return { ...none, ...JSON.parse(localStorage.getItem(pendingKey(uid)) || '{}') }; } catch (e) { return none; }
     }
     function setPendingPoints(uid, change) {
       const next = { ...pendingPoints(uid), ...change };
-      next.count = Math.max(0, Math.min(20, next.count));
+      next.count = Math.max(0, Math.min(100, next.count)); next.quizzes = Math.max(0, Math.min(3, next.quizzes));
       try { localStorage.setItem(pendingKey(uid), JSON.stringify(next)); } catch (e) {}
+      renderPointsNote();
     }
-    function recordWirdPoint() {
-      setPendingPoints(ownerUid, { count: pendingPoints(ownerUid).count + 1 });
+    function renderPointsNote() {
+      const p = ownerUid ? pendingPoints(ownerUid) : { count: 0, quizzes: 0 }, n = p.count + p.quizzes * QUIZ_POINTS;
+      document.querySelectorAll('.points-note').forEach(el => {
+        el.classList.toggle('hidden', !n);
+        el.textContent = p.at - Date.now() > 11 * 60000
+          ? `وصلت لحد النهارده (${toAr(WIRDS_PER_DAY)} ورد). ليك ${toAr(n)} نقطة هتتسجل بكرة`
+          : `ليك ${toAr(n)} نقطة في الطريق، بتتسجل لوحدها خلال دقايق`;
+      });
+    }
+    function recordWirdPoint(quizWon) {
+      const p = pendingPoints(ownerUid);
+      setPendingPoints(ownerUid, quizWon ? { quizzes: p.quizzes + 1 } : { count: p.count + 1 });
       return sendPoints();
+    }
+    // change(سجل الشهر) يرجع [النقاط، الحقول]، أو null لو وصل لحد اليوم
+    async function addPoints(uid, change) {
+      await recordDailyOpen(uid);
+      const ref = boardRef(uid), month = monthKey();
+      const [points, added] = await fbDb.runTransaction(async tx => {
+        const d = (await tx.get(ref)).data(), more = change(d);
+        if (!more) return [d.monthlyPoints, 0];
+        tx.update(ref, { monthlyPoints: d.monthlyPoints + more[0], ...more[1] });
+        return [d.monthlyPoints + more[0], more[0]];
+      });
+      setMonthPoints(uid, month, points);
+      return added;
     }
     let sendingPoints = false, pointRefused = false;
     async function sendPoints() {
       const uid = syncUid;
-      if (!uid || !fbDb || sendingPoints || !pendingPoints(uid).count || Date.now() < pendingPoints(uid).at) return;
+      if (!uid || !fbDb || sendingPoints) return;
       sendingPoints = true;
+      try { await sendWirds(uid); await sendQuiz(uid); } finally { sendingPoints = false; }
+    }
+    async function sendWirds(uid) {
+      const { count, at } = pendingPoints(uid);
+      if (!count || Date.now() < at) return;
       try {
-        await recordDailyOpen(uid);
-        const ref = boardRef(uid), month = monthKey();
-        const points = await fbDb.runTransaction(async tx => {
-          const d = (await tx.get(ref)).data();
-          tx.update(ref, {
-            monthlyPoints: d.monthlyPoints + 1, completedWirds: d.completedWirds + 1,
-            wirdsToday: sameUtcDay(d.lastWirdAt, new Date()) ? d.wirdsToday + 1 : 1, lastWirdAt: serverNow()
-          });
-          return d.monthlyPoints + 1;
+        const added = await addPoints(uid, d => {
+          const today = sameUtcDay(d.lastWirdAt, new Date()) ? d.wirdsToday : 0;
+          const n = Math.min(pointRefused ? 1 : 10, count, WIRDS_PER_DAY - today); // بعد رفض: واحدة واحدة، لأن القواعد القديمة لا تقبل أكثر
+          return n > 0 ? [n, { completedWirds: d.completedWirds + n, wirdsToday: today + n, lastWirdAt: serverNow() }] : null;
         });
         pointRefused = false;
-        setPendingPoints(uid, { count: pendingPoints(uid).count - 1, at: Date.now() + 31000 });
-        setMonthPoints(uid, month, points);
+        setPendingPoints(uid, { count: pendingPoints(uid).count - added, at: added ? Date.now() + 31000 : new Date().setUTCHours(24, 1, 0, 0) });
       } catch (e) {
-        if (e.code === 'permission-denied') {
-          // أول رفض: غالباً جهاز آخر سجّل نقطة الآن. رفض ثانٍ: وصل لحد اليوم.
-          setPendingPoints(uid, pointRefused ? { count: 0, at: Date.now() + 31000 } : { at: Date.now() + 31000 });
-          pointRefused = !pointRefused;
-        } else reportError('wird point waiting', e);
-      } finally { sendingPoints = false; }
+        if (e.code !== 'permission-denied') { reportError('wird point waiting', e); return; }
+        // أول رفض: غالباً جهاز آخر سجّل نقطة الآن. رفض ثانٍ: وصل لحد اليوم.
+        setPendingPoints(uid, { at: Date.now() + (pointRefused ? 600000 : 31000) });
+        pointRefused = true;
+      }
+    }
+    async function sendQuiz(uid) {
+      const { quizzes, quizAt } = pendingPoints(uid);
+      if (!quizzes || Date.now() < quizAt) return;
+      try {
+        const added = await addPoints(uid, d => {
+          const today = sameUtcDay(d.lastQuizAt, new Date()) ? d.quizzesToday : 0;
+          return today < QUIZZES_PER_DAY ? [QUIZ_POINTS, { quizzesToday: today + 1, lastQuizAt: serverNow() }] : null;
+        });
+        setPendingPoints(uid, { quizzes: added ? pendingPoints(uid).quizzes - 1 : 0, quizAt: Date.now() + 31000 });
+      } catch (e) {
+        if (e.code === 'permission-denied') setPendingPoints(uid, { quizAt: Date.now() + 600000 });
+        else reportError('quiz points waiting', e);
+      }
     }
     // النت رجع: نكمل ما لم يصل السيرفر أثناء انقطاعه
     let pulling = false;
@@ -2379,7 +2526,7 @@
         if (dirty) pushToFirestore();
         if (view && view === shown && !view.source.plan) { state.revealedCount = revealed; state.hintsLeft = hints; }
         await loadCurrentSource(true);
-        savePushPlan();
+        savePushPlan(); loadSavedAudio();
       } catch (e) { reportError('cloud load failed', e); return; }
       finally { pulling = false; }
       for (const step of [registerRefCode, recordDailyOpen, settleReferrals]) {
@@ -2685,9 +2832,13 @@
     document.querySelectorAll('.mode-option').forEach(btn => { btn.addEventListener('click', () => { state.draftSettings.mode = btn.dataset.mode; renderSettingsForm(); }); });
     document.getElementById('juzSelect').addEventListener('change', e => state.draftSettings.startJuz = Number(e.target.value));
     document.getElementById('surahSelect').addEventListener('change', e => state.draftSettings.startSurah = Number(e.target.value));
+    document.getElementById('reciterSelect').replaceChildren(...RECITERS.map(r => new Option(`الشيخ ${r.name}`, r.id)));
+    document.getElementById('reciterSelect').addEventListener('change', e => {
+      stopAudio(); state.settings.reciter = e.target.value; saveState(); loadSavedAudio();
+    });
     document.querySelectorAll('[name=audioMode]').forEach(b => b.addEventListener('change', () => { try { localStorage.setItem('sanad_audio_mode', b.value); } catch (e) {} }));
     document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
-      const old = state.settings, next = { ...state.draftSettings, remindHour: old.remindHour, quizFreq: old.quizFreq };
+      const old = state.settings, next = { ...state.draftSettings, remindHour: old.remindHour, quizFreq: old.quizFreq, reciter: old.reciter };
       const restart = next.mode !== old.mode || (next.mode === 'juz' && next.startJuz !== old.startJuz) || (next.mode === 'surah' && next.startSurah !== old.startSurah);
       state.settings = next;
       if (restart) { // تغيير التذكير مثلاً لا يُرجع المستخدم للبداية

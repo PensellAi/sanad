@@ -2,20 +2,23 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import '../models/reciter.dart';
 import 'error_reporter.dart';
 
 typedef AudioDownload = ({int done, int total});
 
 /// التلاوة المحفوظة على الجهاز، للتشغيل بدون إنترنت.
-/// WidgetAudioService.kt يقرأ نفس الملفات: quran_audio/<رقم الآية>.mp3 داخل ملفات التطبيق.
+/// WidgetAudioService.kt يقرأ نفس الملفات: quran_audio/<رقم الآية>.mp3 للعفاسي، و quran_audio/<القارئ>/ لغيره.
 class AudioStore {
-  AudioStore({Directory? directory, this.fetch = _httpFetch}) : _dir = directory;
+  AudioStore({Directory? directory, this.fetch = _httpFetch}) : _root = directory;
   static final AudioStore instance = AudioStore();
 
   /// ينزّل آية إلى ملف. يرمي خطأ لو لم يكتمل.
-  final Future<void> Function(int ayah, File to) fetch;
+  final Future<void> Function(String url, File to) fetch;
 
-  Directory? _dir;
+  Directory? _root; // كل القرّاء
+  Directory? _dir; // القارئ المختار
+  Reciter reciter = Reciter.all.first;
   final Set<int> _saved = {};
 
   /// التنزيل الذي طلبه المستخدم، أو null.
@@ -26,18 +29,41 @@ class AudioStore {
 
   Future<void> init() async {
     try {
-      final dir = _dir ?? Directory('${(await getApplicationSupportDirectory()).path}/quran_audio');
+      _root ??= Directory('${(await getApplicationSupportDirectory()).path}/quran_audio');
+      await _scan();
+    } catch (e) {
+      reportError('audio folder', e);
+    }
+  }
+
+  /// كل قارئ له ملفاته: الرجوع لقارئ سابق يجدها كما هي.
+  Future<void> useReciter(Reciter next) async {
+    if (next.id == reciter.id) return;
+    cancel();
+    reciter = next;
+    if (_root != null) await _scan();
+  }
+
+  Future<void> _scan() async {
+    final wanted = reciter, found = <int>{};
+    _dir = null;
+    _saved.clear();
+    savedCount.value = 0;
+    try {
+      final dir = wanted.id == Reciter.defaultId ? _root! : Directory('${_root!.path}/${wanted.id}');
       await dir.create(recursive: true);
       await for (final f in dir.list()) {
         final name = f.uri.pathSegments.last;
         final ayah = int.tryParse(name.replaceFirst('.mp3', ''));
         if (name.endsWith('.mp3') && ayah != null) {
-          _saved.add(ayah);
+          found.add(ayah);
         } else if (name.endsWith('.part')) {
           await f.delete(); // تنزيل انقطع في مرة سابقة
         }
       }
+      if (wanted.id != reciter.id) return;
       _dir = dir;
+      _saved.addAll(found);
       savedCount.value = _saved.length;
     } catch (e) {
       _dir = null;
@@ -48,11 +74,10 @@ class AudioStore {
   bool has(int ayah) => _saved.contains(ayah);
   String? pathOf(int ayah) => has(ayah) ? '${_dir!.path}/$ayah.mp3' : null;
 
-  static Future<void> _httpFetch(int ayah, File to) async {
+  static Future<void> _httpFetch(String url, File to) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
-      // ٦٤ كيلوبت: نصف الحجم، والفرق لا يكاد يُسمع في التلاوة
-      final req = await client.getUrl(Uri.parse('https://cdn.islamic.network/quran/audio/64/ar.alafasy/$ayah.mp3'));
+      final req = await client.getUrl(Uri.parse(url));
       final res = await req.close().timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');
       await res.timeout(const Duration(seconds: 20)).pipe(to.openWrite());
@@ -63,14 +88,17 @@ class AudioStore {
   }
 
   Future<void> _save(int ayah) async {
-    final part = File('${_dir!.path}/$ayah.part');
+    final dir = _dir;
+    if (dir == null) throw const FileSystemException('no audio folder');
+    final part = File('${dir.path}/$ayah.part');
     try {
-      await fetch(ayah, part);
-      await part.rename('${_dir!.path}/$ayah.mp3');
+      await fetch(reciter.saveUrl(ayah), part);
+      await part.rename('${dir.path}/$ayah.mp3');
     } catch (_) {
       if (await part.exists()) await part.delete();
       rethrow;
     }
+    if (dir != _dir) return; // المستخدم غيّر القارئ أثناء التنزيل
     _saved.add(ayah);
     savedCount.value = _saved.length;
   }
@@ -129,8 +157,8 @@ class AudioStore {
 
   Future<int> sizeInBytes() async {
     var sum = 0;
-    if (_dir != null) {
-      await for (final f in _dir!.list()) {
+    if (_root != null) {
+      await for (final f in _root!.list(recursive: true)) {
         if (f is File) sum += await f.length();
       }
     }
@@ -139,10 +167,11 @@ class AudioStore {
 
   Future<void> deleteAll() async {
     cancel();
-    for (final ayah in _saved.toList()) {
-      _saved.remove(ayah);
-      final f = File('${_dir!.path}/$ayah.mp3');
-      if (await f.exists()) await f.delete();
+    _saved.clear();
+    if (_root != null) {
+      await for (final f in _root!.list(recursive: true)) {
+        if (f is File) await f.delete();
+      }
     }
     savedCount.value = 0;
   }

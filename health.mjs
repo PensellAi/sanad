@@ -31,6 +31,13 @@ export const checks = [
     const res = await get('https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3', inBrowser ? { mode: 'no-cors' } : { method: 'HEAD' });
     must(res.ok || res.type === 'opaque', `HTTP ${res.status}`);
   }],
+  ['أصوات باقي القرّاء', async () => {
+    const all = ['128/ar.husary', '128/ar.minshawi', '64/ar.abdulbasitmurattal', '128/ar.mahermuaiqly', '64/ar.abdurrahmaansudais', '128/ar.shaatree'];
+    await Promise.all(all.map(async r => {
+      const res = await get(`https://cdn.islamic.network/quran/audio/${r}/1.mp3`, inBrowser ? { mode: 'no-cors' } : { method: 'HEAD' });
+      must(res.ok || res.type === 'opaque', `${r} HTTP ${res.status}`);
+    }));
+  }],
   ['صوت التلاوة (السيرفر البديل)', async () => {
     const res = await get('https://verses.quran.com/Alafasy/mp3/001001.mp3', { method: 'HEAD' });
     must(res.ok, `HTTP ${res.status}`);

@@ -1,3 +1,4 @@
+import 'reciter.dart';
 import 'widget_theme.dart';
 import 'wird_plan.dart';
 
@@ -34,6 +35,7 @@ Map<String, dynamic> planToCloud(WirdPlan p) => {
         'widgetTheme': p.widgetTheme.name,
         'remindHour': p.remindHour,
         'quizFreq': p.quizFreq,
+        'reciter': p.reciter,
       },
       'stats': {
         ...p.sharedStats,
@@ -70,6 +72,7 @@ WirdPlan planFromCloud(Map<String, dynamic> doc, WirdPlan local) {
     widgetTheme: WidgetTheme.values.asNameMap()[settings['widgetTheme']] ?? WidgetTheme.classic,
     remindHour: WirdPlan.validHour(_int(settings['remindHour'], local.remindHour)),
     quizFreq: WirdPlan.validFreq(settings['quizFreq'] ?? local.quizFreq),
+    reciter: Reciter.of(settings['reciter'] ?? local.reciter).id,
     currentSurah: _int(doc['currentSurah'], 112),
     shortOrderIdx: _int(doc['shortOrderIdx']),
     chunkIdx: _int(doc['chunkIdx']),

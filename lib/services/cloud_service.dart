@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -219,19 +220,35 @@ class CloudService {
         return points + 1;
       });
 
-  Future<int> recordWird(String uid, String name) async {
+  static const wirdsPerDay = 50, quizzesPerDay = 3, quizPoints = 3; // كما في firestore.rules
+
+  /// يحتسب حتى [waiting] ورد مرة واحدة. added = 0: وصل لحد اليوم.
+  Future<({int points, int added})> recordWirds(String uid, String name, int waiting) => _addPoints(uid, name, (d) {
+        final today = _sameUtcDay(d['lastWirdAt'], DateTime.now()) ? (d['wirdsToday'] as num).toInt() : 0;
+        final n = min(min(waiting, 10), wirdsPerDay - today);
+        return n <= 0 ? null : (n, {
+          'completedWirds': (d['completedWirds'] as num).toInt() + n,
+          'wirdsToday': today + n,
+          'lastWirdAt': FieldValue.serverTimestamp(),
+        });
+      });
+
+  /// اختبار مفاجئ عدّاه بدون تلميح.
+  Future<({int points, int added})> recordQuiz(String uid, String name) => _addPoints(uid, name, (d) {
+        final today = _sameUtcDay(d['lastQuizAt'], DateTime.now()) ? (d['quizzesToday'] as num).toInt() : 0;
+        return today >= quizzesPerDay ? null : (quizPoints, {'quizzesToday': today + 1, 'lastQuizAt': FieldValue.serverTimestamp()});
+      });
+
+  Future<({int points, int added})> _addPoints(
+      String uid, String name, (int, Map<String, dynamic>)? Function(Map<String, dynamic>) change) async {
     // الفتح اليومي مسجّل بالفعل في أغلب الأحوال: لا نقرأه مرة أخرى مع كل ورد
     if (_openedOn != _openKey(uid)) await recordDailyOpen(uid, name);
     return _db.runTransaction((tx) async {
       final ref = _board(uid), d = (await tx.get(ref)).data()!;
-      final points = (d['monthlyPoints'] as num).toInt() + 1;
-      tx.update(ref, {
-        'monthlyPoints': points,
-        'completedWirds': (d['completedWirds'] as num).toInt() + 1,
-        'wirdsToday': _sameUtcDay(d['lastWirdAt'], DateTime.now()) ? (d['wirdsToday'] as num).toInt() + 1 : 1,
-        'lastWirdAt': FieldValue.serverTimestamp(),
-      });
-      return points;
+      final before = (d['monthlyPoints'] as num).toInt(), more = change(d);
+      if (more == null) return (points: before, added: 0);
+      tx.update(ref, {'monthlyPoints': before + more.$1, ...more.$2});
+      return (points: before + more.$1, added: more.$1);
     });
   }
 
