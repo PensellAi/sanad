@@ -43,6 +43,8 @@ class WirdPlan {
   final int remindHour; // ساعة تذكير الورد، و -1 من غير تذكير
   final String reciter;
   final String quizFreq; // twice | daily | every2 | weekly | off
+  final int quizHour; // ساعة الاختبار، و -1 وقت مفاجئ
+  final int quizHour2; // الاختبار الثاني في نفس اليوم (twice فقط)
 
   const WirdPlan({
     this.mode = StartMode.shortSurahs,
@@ -73,6 +75,8 @@ class WirdPlan {
     this.widgetTheme = WidgetTheme.classic,
     this.remindHour = 19,
     this.quizFreq = 'daily',
+    this.quizHour = -1,
+    this.quizHour2 = -1,
     this.reciter = Reciter.defaultId,
   });
 
@@ -105,6 +109,8 @@ class WirdPlan {
     WidgetTheme? widgetTheme,
     int? remindHour,
     String? quizFreq,
+    int? quizHour,
+    int? quizHour2,
     String? reciter,
   }) {
     return WirdPlan(
@@ -136,6 +142,8 @@ class WirdPlan {
       widgetTheme: widgetTheme ?? this.widgetTheme,
       remindHour: remindHour ?? this.remindHour,
       quizFreq: quizFreq ?? this.quizFreq,
+      quizHour: quizHour ?? this.quizHour,
+      quizHour2: quizHour2 ?? this.quizHour2,
       reciter: reciter ?? this.reciter,
     );
   }
@@ -264,10 +272,12 @@ class WirdPlan {
         'widgetTheme': widgetTheme.name,
         'remindHour': remindHour,
         'quizFreq': quizFreq,
+        'quizHour': quizHour,
+        'quizHour2': quizHour2,
         'reciter': reciter,
       };
 
-  /// نفس الاختيارات في index.html (REMIND_HOURS و QUIZ_FREQS).
+  /// نفس الاختيارات في index.html (REMIND_HOURS و QUIZ_FREQS و QUIZ_HOURS).
   static const remindHours = {
     6: 'الصبح بدري (٦ الصبح)',
     8: 'الصبح (٨ الصبح)',
@@ -283,6 +293,13 @@ class WirdPlan {
     'weekly': 'كل أسبوع',
     'off': 'من غير اختبار مفاجئ',
   };
+  static const quizHours = {
+    -1: 'وقت مفاجئ بالنهار',
+    6: '٦ الصبح', 7: '٧ الصبح', 8: '٨ الصبح', 9: '٩ الصبح', 10: '١٠ الصبح', 11: '١١ الصبح',
+    12: '١٢ الضهر', 13: '١ الضهر', 14: '٢ الضهر', 15: '٣ العصر', 16: '٤ العصر', 17: '٥ العصر',
+    18: '٦ المغرب', 19: '٧ بالليل', 20: '٨ بالليل', 21: '٩ بالليل', 22: '١٠ بالليل', 23: '١١ بالليل',
+  };
+  static int validQuizHour(Object? v) => quizHours.containsKey(v) ? v as int : -1;
   static int validHour(Object? v) => remindHours.containsKey(v) ? v as int : 19;
   static String validFreq(Object? v) => quizFreqs.containsKey(v) ? v as String : 'daily';
 
@@ -330,6 +347,8 @@ class WirdPlan {
       widgetTheme: WidgetTheme.values.asNameMap()[map['widgetTheme']] ?? WidgetTheme.classic,
       remindHour: validHour(map['remindHour']),
       quizFreq: validFreq(map['quizFreq']),
+      quizHour: validQuizHour(map['quizHour']),
+      quizHour2: validQuizHour(map['quizHour2']),
       reciter: Reciter.of(map['reciter']).id,
     );
   }

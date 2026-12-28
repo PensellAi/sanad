@@ -38,6 +38,15 @@ class _RemindersCardState extends State<RemindersCard> with WidgetsBindingObserv
     if (mounted) setState(() => _allowed = allowed);
   }
 
+  Widget _hour(String label, int value, WirdPlan Function(int?) change) => DropdownButtonFormField<int>(
+        key: ValueKey('$label$value'),
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [for (final e in WirdPlan.quizHours.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+        onChanged: (v) => widget.onChanged(change(v)),
+      );
+
   @override
   Widget build(BuildContext context) {
     const green = Color(0xFF1B5E4A);
@@ -61,12 +70,20 @@ class _RemindersCardState extends State<RemindersCard> with WidgetsBindingObserv
           isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'نختبرك في محفوظك كل قد إيه؟',
-            helperText: 'إشعار في وقت مفاجئ بالنهار، تضغط عليه وتسمّع حاجة عشوائية من اللي حفظته',
+            helperText: 'أول ما تفتح سند بعد الميعاد يبدأ الاختبار على طول، بحاجة عشوائية من اللي حفظته',
             helperMaxLines: 2,
           ),
           items: [for (final e in WirdPlan.quizFreqs.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
           onChanged: (v) => widget.onChanged(widget.plan.copyWith(quizFreq: v)),
         ),
+        if (widget.plan.quizFreq != 'off') ...[
+          const SizedBox(height: 12),
+          _hour(widget.plan.quizFreq == 'twice' ? 'الاختبار الأول الساعة كام؟' : 'نختبرك الساعة كام؟', widget.plan.quizHour, (v) => widget.plan.copyWith(quizHour: v)),
+        ],
+        if (widget.plan.quizFreq == 'twice') ...[
+          const SizedBox(height: 12),
+          _hour('الاختبار التاني الساعة كام؟', widget.plan.quizHour2, (v) => widget.plan.copyWith(quizHour2: v)),
+        ],
         const SizedBox(height: 8),
         if (_allowed)
           TextButton(onPressed: ReminderService.instance.test, child: const Text('ابعتلي إشعار تجربة دلوقتي'))

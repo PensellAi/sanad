@@ -28,6 +28,7 @@
         radial-gradient(circle at 88% 82%, rgba(197, 160, 89, 0.07) 0%, transparent 40%);
     }
 
+    body.quiz-mode header, body.quiz-mode nav, body.quiz-mode .not-quiz { display: none !important; }
     #splashScreen {
       position: fixed; inset: 0; z-index: 100;
       background: linear-gradient(160deg, #FAF7F0 0%, #F0ECE0 60%, #E8F2EE 100%);
@@ -310,7 +311,18 @@
 
     <!-- ==================== VIEW 2: BLANK-PAGE RECITATION ==================== -->
     <main id="reciteView" class="hidden space-y-4">
-      <div class="bg-white/85 rounded-2xl border border-gold-muted/25 p-3 space-y-2.5">
+      <!-- الاختبار يظهر وحده من غير تبويبات (المقابل: _quizHead في recitation_screen.dart) -->
+      <div id="quizHead" class="hidden space-y-2.5 text-center">
+        <h2 class="text-2xl font-extrabold text-emerald-deep">وقت الاختبار</h2>
+        <p id="quizNote" class="text-xs font-bold leading-relaxed" style="color:#9C7B37"></p>
+        <p id="quizFromStart" class="text-sm font-bold text-emerald-deep">سمّع من أول السورة</p>
+        <div id="quizBefore" class="rounded-2xl bg-emerald-soft border border-emerald-deep/15 p-4 space-y-2">
+          <p class="text-xs font-bold" style="color:#9C7B37">اللي قبله</p>
+          <p id="quizBeforeText" class="font-mushaf text-lg font-bold text-ink" style="line-height:2"></p>
+          <p class="text-sm font-bold text-emerald-deep">كمّل من بعد كده</p>
+        </div>
+      </div>
+      <div class="not-quiz bg-white/85 rounded-2xl border border-gold-muted/25 p-3 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <button type="button" data-move="-1" class="px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">→ السابق</button>
           <span class="nav-label text-xs font-extrabold text-emerald-deep text-center"></span>
@@ -335,8 +347,7 @@
         </div>
       </div>
 
-      <button id="quizBtn" type="button" class="w-full py-2.5 px-4 rounded-2xl bg-gold-light border border-gold-muted/50 text-emerald-deep text-sm font-extrabold">ابدأ اختبار مفاجئ من محفوظك</button>
-      <p id="quizNote" class="hidden text-xs font-bold text-center leading-relaxed" style="color:#9C7B37">من غير تلميح: +٣ نقط (لحد ٣ اختبارات في اليوم).<br>معاك تلميح واحد، ولو استخدمته تاخد نقطة واحدة.</p>
+      <button id="quizBtn" type="button" class="not-quiz w-full py-2.5 px-4 rounded-2xl bg-gold-light border border-gold-muted/50 text-emerald-deep text-sm font-extrabold">ابدأ اختبار مفاجئ من محفوظك</button>
 
       <div class="mushaf-card rounded-3xl px-5 py-5 sm:px-7 sm:py-6 islamic-pattern">
         <svg class="corner-ornament corner-tl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
@@ -384,8 +395,8 @@
             <button id="allowMicBtn" type="button" class="w-full py-2.5 rounded-2xl bg-emerald-deep text-white text-xs font-extrabold">🎤 اسمح بالمايك</button>
           </div>
           <div id="offlineMic" class="hidden bg-gold-light border border-gold-muted/50 rounded-2xl p-3 space-y-2.5 text-center">
-            <p class="text-sm font-bold text-ink leading-relaxed">جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.<br>تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.</p>
-            <button type="button" data-move="1" class="px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">الورد اللي بعده</button>
+            <p class="text-sm font-bold text-ink leading-relaxed">جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.<span class="not-quiz"><br>تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.</span></p>
+            <button type="button" data-move="1" class="not-quiz px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">الورد اللي بعده</button>
           </div>
           <div id="unsureNote" class="hidden text-xs font-semibold text-gold-dark" style="color:#9C7B37">الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك</div>
           <div id="transcriptBox" class="hidden text-xs font-semibold text-emerald-deep bg-emerald-soft px-3.5 py-1.5 rounded-full border border-emerald-deep/15 max-w-full truncate"></div>
@@ -396,7 +407,8 @@
           <button id="micReportBtn" type="button" class="hidden text-xs font-bold text-muted underline">التسميع مش بيسمعك كويس؟ ابعتلنا تقرير</button>
         </div>
       </div>
-      <div class="bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm space-y-2.5">
+      <button id="quizLeaveBtn" type="button" class="hidden w-full py-2.5 text-sm font-bold text-muted underline">مش دلوقتي، ادخل على سند</button>
+      <div class="not-quiz bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm space-y-2.5">
         <h3 class="text-sm font-extrabold text-emerald-deep">عايز تسمّع أو تسمع حاجة معينة؟</h3>
         <div class="flex gap-4 text-sm font-bold text-ink">
           <label class="flex items-center gap-2"><input type="radio" name="rangeKind" value="surah" checked> سورة</label>
@@ -621,7 +633,9 @@
         <h3 class="text-sm font-extrabold text-emerald-deep">الإشعارات والاختبار المفاجئ</h3>
         <label class="block text-xs font-bold text-muted">نفكّرك بوردك إمتى؟<select id="remindHour" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select></label>
         <label class="block text-xs font-bold text-muted">نختبرك في محفوظك كل قد إيه؟<select id="quizFreq" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select></label>
-        <p class="text-xs text-muted leading-relaxed">إشعار في وقت مفاجئ بالنهار، تضغط عليه وتسمّع حاجة عشوائية من اللي حفظته.</p>
+        <label id="quizHourRow" class="block text-xs font-bold text-muted"><span id="quizHourLabel"></span><select id="quizHour" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select></label>
+        <label id="quizHour2Row" class="block text-xs font-bold text-muted">الاختبار التاني الساعة كام؟<select id="quizHour2" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink"></select></label>
+        <p class="text-xs text-muted leading-relaxed">أول ما تفتح سند بعد الميعاد يبدأ الاختبار على طول، بحاجة عشوائية من اللي حفظته.</p>
         <p id="pushStatus" class="text-xs font-bold text-emerald-deep leading-relaxed"></p>
         <button id="pushBtn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-emerald-deep text-white text-xs font-bold"></button>
       </div>
@@ -753,6 +767,10 @@
     const REMIND_HOURS = [[6, 'الصبح بدري (٦ الصبح)'], [8, 'الصبح (٨ الصبح)'], [16, 'العصر (٤ العصر)'], [19, 'المغرب (٧ بالليل)'], [22, 'قبل النوم (١٠ بالليل)'], [-1, 'من غير تذكير']];
     const QUIZ_FREQS = [['twice', 'مرتين في اليوم'], ['daily', 'كل يوم'], ['every2', 'كل يومين'], ['weekly', 'كل أسبوع'], ['off', 'من غير اختبار مفاجئ']];
 
+    const QUIZ_HOURS = [[-1, 'وقت مفاجئ بالنهار'], [6, '٦ الصبح'], [7, '٧ الصبح'], [8, '٨ الصبح'], [9, '٩ الصبح'], [10, '١٠ الصبح'], [11, '١١ الصبح'],
+      [12, '١٢ الضهر'], [13, '١ الضهر'], [14, '٢ الضهر'], [15, '٣ العصر'], [16, '٤ العصر'], [17, '٥ العصر'],
+      [18, '٦ المغرب'], [19, '٧ بالليل'], [20, '٨ بالليل'], [21, '٩ بالليل'], [22, '١٠ بالليل'], [23, '١١ بالليل']];
+
     // كان نص كل سورة يُخزَّن هنا. الآن النص كله في ملف واحد مع الموقع: نحذف النسخ القديمة.
     try {
       Object.keys(localStorage).filter(k => /^sanad_(surah|juz)_v\d+_/.test(k)).forEach(k => localStorage.removeItem(k));
@@ -811,11 +829,11 @@
       { id: 'turquoise', name: 'الفيروز' }, { id: 'night', name: 'الليل الملكي' }
     ];
 
-    const WIRDS_PER_DAY = 50, QUIZZES_PER_DAY = 3, QUIZ_POINTS = 3; // كما في firestore.rules
+    const WIRDS_PER_DAY = 50, QUIZZES_PER_DAY = 3, QUIZ_POINTS = 3, HINTS = 3; // كما في firestore.rules
 
     const state = {
       activeTab: 'home',
-      settings: { mode: 'shortSurahs', startJuz: 30, startSurah: 112, remindHour: 19, quizFreq: 'daily', reciter: 'ar.alafasy', widgetTheme: 'classic' },
+      settings: { mode: 'shortSurahs', startJuz: 30, startSurah: 112, remindHour: 19, quizFreq: 'daily', quizHour: -1, quizHour2: -1, reciter: 'ar.alafasy', widgetTheme: 'classic' },
       draftSettings: null,
       account: { signedIn: false, email: '' },
       stats: {
@@ -870,7 +888,7 @@
       state.shortOrderIdx = r.shortOrderIdx || 0;
       state.chunkIdx = r.chunkIdx || 0;
       state.juzCursor = r.juzCursor || d.juzCursor;
-      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.usedHint = state.selfRevealed = false;
+      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = HINTS; state.usedHints = 0; state.selfRevealed = false;
     }
     function writeLocal() {
       try {
@@ -1104,7 +1122,10 @@
         if (state.chunkIdx >= chunks.length) state.chunkIdx = 0;
       }
       loader.classList.add('hidden'); renderAll();
-      if (pendingQuiz) startQuiz();
+      let resuming = false;
+      try { resuming = !!sessionStorage.getItem('sanad_mic_resume'); } catch (e) {}
+      if (pendingQuiz || (chunks && !openedOnce && !resuming && quizIsDue())) await startQuiz();
+      openedOnce = true;
     }
     window.addEventListener('online', () => { if (state.loadFailed) loadCurrentSource(); });
 
@@ -1133,13 +1154,12 @@
       const chunks = pos === v.pos ? v.chunks : await v.source.load(pos);
       return { ...v, pos, chunks, idx: dir > 0 ? 0 : chunks.length - 1 };
     }
-    // الاختبار فيه تلميح واحد، ومن غيره ياخد ٣ نقط
-    const isQuiz = () => !!view && !!view.source.quiz, hintsAllowed = () => isQuiz() ? 1 : 3;
+    const isQuiz = () => !!view && !!view.source.quiz;
     function showView(v) {
       if (state.isListening) stopListening();
       const today = v && v.source.plan && v.pos === planPos() && v.idx === state.chunkIdx;
       view = today ? null : v;
-      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = hintsAllowed(); state.usedHint = state.selfRevealed = false; hearing.unsure.clear();
+      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = HINTS; state.usedHints = 0; state.selfRevealed = false; hearing.unsure.clear();
       showOfflineMic(false); renderAll();
     }
     // كل مجموعة آيات محفوظة متتالية داخل سورة واحدة (المقابل: RangesSource.memorized)
@@ -1164,8 +1184,36 @@
         chunk = !more ? chunks[at] : { ...chunks[at], globalAyahNumbers: [...chunks[at].globalAyahNumbers, ...more.globalAyahNumbers], lines: [...chunks[at].lines, ...more.lines] };
         if (chunk.globalAyahNumbers[0] !== avoid) break;
       }
-      return { source: { quiz: true, length: 1, load: async () => [chunk] }, pos: 0, chunks: [chunk], idx: 0 };
+      // آيتان قبل بداية الاختبار، ليعرف من أين يبدأ
+      const all = await loadQuran(), first = all[chunk.globalAyahNumbers[0] - 1], n = Math.min(2, first.numberInSurah - 1);
+      const before = !n ? '' : buildFourLineChunks(all.slice(first.number - 1 - n, first.number - 1), '', 0)
+        .flatMap(c => c.lines.flat()).map(t => t.text || `(${t.ayah})`).join(' ');
+      return quizView(chunk, before);
     }
+    const quizView = (chunk, before) => ({ source: { quiz: true, before, length: 1, load: async () => [chunk] }, pos: 0, chunks: [chunk], idx: 0 });
+    const QUIZ_SEEN = 'sanad_quiz_seen';
+    function quizIsDue() {
+      let seen = 0;
+      // مستخدم جديد: لا نختبره في أول ورد بميعاد فات قبل ما يبدأ
+      try { if (!state.stats.memorized) localStorage.setItem(QUIZ_SEEN, String(Date.now())); seen = Number(localStorage.getItem(QUIZ_SEEN)) || 0; } catch (e) { return false; }
+      return quizDue(new Date(), { quizFreq: quizFreq(), quizHour: quizHour('quizHour'), quizHour2: quizHour('quizHour2'), memorized: !!state.stats.memorized }, seen);
+    }
+    // اختبارات أخذ عليها نقاطاً اليوم (يوم السيرفر UTC، فلا نعِد بنقاط يرفضها)
+    const quizDayKey = () => `sanad_quiz_day:${ownerUid || ''}`, utcDay = () => new Date().toISOString().slice(0, 10);
+    function scoredQuizzes() {
+      try { const [day, n] = (localStorage.getItem(quizDayKey()) || '').split('|'); return day === utcDay() ? Number(n) || 0 : 0; } catch (e) { return 0; }
+    }
+    function addScoredQuiz() { try { localStorage.setItem(quizDayKey(), `${utcDay()}|${scoredQuizzes() + 1}`); } catch (e) {} }
+    // فتح سند بعد ميعاد الاختبار. في التسميع والإعدادات قد يكون راجعاً من إذن أو تسجيل دخول، فلا نقاطعه
+    let leftAt = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { leftAt = Date.now(); return; }
+      const away = leftAt ? Date.now() - leftAt : 0; leftAt = 0;
+      if (!away || state.loading || state.loadFailed || isQuiz() || state.isPlayingAudio) return;
+      if ((['recite', 'settings'].includes(state.activeTab) && away < 5 * 60000) || !quizIsDue()) return;
+      startQuiz();
+    });
+    let openedOnce = false;
     let pendingQuiz = false; // ضغط على إشعار الاختبار قبل اكتمال التحميل
     async function startQuiz() {
       if (state.loading) { pendingQuiz = true; return; }
@@ -1173,7 +1221,9 @@
       if (state.activeTab !== 'recite') switchTab('recite');
       if (!state.stats.memorized) { showToast('سمّع ورد واحد الأول، وبعدها هنختبرك في اللي حفظته'); return; }
       stopDemo(); stopListening(); stopAudio();
-      if (await openView(pickQuiz)) window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!await openView(pickQuiz)) return;
+      try { localStorage.setItem(QUIZ_SEEN, String(Date.now())); } catch (e) {}
+      window.scrollTo({ top: 0 });
     }
     // يعرض ما يرجعه load، ولو الصوت شغال يكمل من الورد الجديد
     async function openView(load) {
@@ -1190,7 +1240,7 @@
     }
     function renderNav() {
       const v = shownView(), ok = !moving && (view || !state.loadFailed);
-      const label = !view ? 'ورد اليوم' : v.source.plan ? 'ورد تاني' : v.source.quiz ? 'اختبار مفاجئ' : 'اختيارك';
+      const label = !view ? 'ورد اليوم' : v.source.plan ? 'ورد تاني' : 'اختيارك';
       document.querySelectorAll('.nav-label').forEach(el => { el.textContent = moving ? 'جاري التحميل…' : label + (v.chunks.length > 1 ? ` · ${toAr(v.idx + 1)} / ${toAr(v.chunks.length)}` : ''); });
       document.querySelectorAll('.nav-today').forEach(el => el.classList.toggle('hidden', !view));
       document.querySelectorAll('[data-move]').forEach(el => {
@@ -1198,7 +1248,16 @@
         el.style.opacity = el.disabled ? '0.4' : '1';
       });
       document.querySelectorAll('#reciteView .play-btn, #reciteView .repeat-row').forEach(el => el.classList.toggle('hidden', isQuiz()));
-      document.getElementById('quizNote').classList.toggle('hidden', !isQuiz());
+      document.body.classList.toggle('quiz-mode', isQuiz());
+      document.getElementById('quizHead').classList.toggle('hidden', !isQuiz());
+      if (isQuiz()) {
+        const before = view.source.before;
+        document.getElementById('quizNote').innerHTML = scoredQuizzes() < QUIZZES_PER_DAY
+          ? 'من غير تلميح: +٣ نقط · بتلميح واحد: +١<br>أكتر من تلميح: من غير نقط' : 'أخدت نقط ٣ اختبارات النهارده. ده تدريب ليك من غير نقط.';
+        document.getElementById('quizBefore').classList.toggle('hidden', !before);
+        document.getElementById('quizFromStart').classList.toggle('hidden', !!before);
+        document.getElementById('quizBeforeText').textContent = before;
+      }
       document.querySelectorAll('.play-btn').forEach(el => { el.textContent = state.isPlayingAudio ? '⏹ إيقاف الصوت' : '▶ تشغيل الصوت'; });
     }
     function escapeHtml(t) {
@@ -1326,11 +1385,12 @@
       });
 
       document.getElementById('completionBanner').classList.toggle('hidden', !(rev >= total && total > 0));
+      document.getElementById('quizLeaveBtn').classList.toggle('hidden', !isQuiz() || rev >= total);
       const v = shownView(), last = view && v.idx + 1 >= v.chunks.length && v.pos + 1 >= v.source.length;
       document.getElementById('completionText').textContent = last ? 'تم تسجيل الإنجاز في تقاريرك.' : 'تم تسجيل الإنجاز في تقاريرك — جاهز للورد التالي.';
-      document.getElementById('nextWirdBtn').textContent = last ? 'خلصت، ارجع لورد اليوم' : 'الورد التالي';
+      document.getElementById('nextWirdBtn').textContent = isQuiz() ? 'ادخل على سند' : last ? 'خلصت، ارجع لورد اليوم' : 'الورد التالي';
       const hb = document.getElementById('hintBtn');
-      hb.textContent = state.hintsLeft > 0 ? `تلميح (${toAr(state.hintsLeft)})` : 'تلميح (إعادة)';
+      hb.textContent = isQuiz() ? 'تلميح' : state.hintsLeft > 0 ? `تلميح (${toAr(state.hintsLeft)})` : 'تلميح (إعادة)';
     }
 
     function renderInsights() {
@@ -1365,6 +1425,7 @@
     const optionOf = (list, value, fallback) => list.find(o => o[0] === value) || list.find(o => o[0] === fallback);
     const remindHour = () => optionOf(REMIND_HOURS, state.settings.remindHour, 19)[0];
     const quizFreq = () => optionOf(QUIZ_FREQS, state.settings.quizFreq, 'daily')[0];
+    const quizHour = key => optionOf(QUIZ_HOURS, state.settings[key], -1)[0];
     const remindLabel = () => remindHour() < 0 ? 'من غير تذكير' : `تذكير: ${optionOf(REMIND_HOURS, remindHour())[1]}`;
 
     function renderSettingsForm() {
@@ -1392,6 +1453,11 @@
       document.getElementById('reciterSelect').value = reciter().id;
       document.getElementById('remindHour').value = remindHour();
       document.getElementById('quizFreq').value = quizFreq();
+      document.getElementById('quizHour').value = quizHour('quizHour');
+      document.getElementById('quizHour2').value = quizHour('quizHour2');
+      document.getElementById('quizHourRow').classList.toggle('hidden', quizFreq() === 'off');
+      document.getElementById('quizHour2Row').classList.toggle('hidden', quizFreq() !== 'twice');
+      document.getElementById('quizHourLabel').textContent = quizFreq() === 'twice' ? 'الاختبار الأول الساعة كام؟' : 'نختبرك الساعة كام؟';
       document.querySelectorAll('[name=audioMode]').forEach(b => { b.checked = b.value === audioMode(); });
       renderPush();
 
@@ -1540,8 +1606,10 @@
       if (!wordTotal || state.revealedCount < wordTotal) {
         switchTab('recite'); showToast('سمّع الورد الأول عشان يتحسب في محفوظك'); return;
       }
-      const quizWon = isQuiz() && !state.usedHint && !state.selfRevealed;
-      if (!state.selfRevealed) { if (ownerUid) recordWirdPoint(quizWon); else addGuestPoint(quizWon ? QUIZ_POINTS : 1); }
+      const quiz = isQuiz(), scored = quiz && state.usedHints < 2 && !state.selfRevealed && scoredQuizzes() < QUIZZES_PER_DAY;
+      const quizWon = scored && !state.usedHints;
+      if (scored) addScoredQuiz();
+      if (scored || (!quiz && !state.selfRevealed)) { if (ownerUid) recordWirdPoint(quizWon); else addGuestPoint(quizWon ? QUIZ_POINTS : 1); }
       refreshStats();
       const merged = addAyahRanges(state.stats.memorized, chunk.globalAyahNumbers || []);
       const ayahCount = countAyahs(merged) - countAyahs(state.stats.memorized); // مراجعة المحفوظ لا تزيد العدد
@@ -1556,12 +1624,12 @@
       if (shown.source.plan && (!next || next.surahNumber !== chunk.surahNumber)) state.stats.surahsCompleted += 1;
       state.quoteIdx += 1; setTimeout(savePushPlan, 0);
 
-      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = 3; state.usedHint = state.selfRevealed = false;
+      state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = HINTS; state.usedHints = 0; state.selfRevealed = false;
       if (view) { // مراجعة أو اختيار المستخدم لا يحرّك علامة الحفظ: نكمل بالذي بعده في نفس الصفحة
         saveState();
         const more = shown.idx + 1 < shown.chunks.length || shown.pos + 1 < shown.source.length;
         if (more) { await openView(() => stepView(shown, 1)); renderAll(); }
-        else { showView(null); showToast(quizWon ? 'ما شاء الله! عدّيت الاختبار من غير تلميح: +٣ نقط' : shown.source.quiz ? 'أحسنت! المرة الجاية من غير تلميح وتاخد ٣ نقط' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم'); }
+        else { showView(null); showToast(quiz && !scored ? 'أحسنت! خلصت الاختبار' : quizWon ? 'ما شاء الله! عدّيت الاختبار من غير تلميح: +٣ نقط' : quiz ? 'أحسنت! +١ نقطة. المرة الجاية من غير تلميح وتاخد ٣ نقط' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم'); }
         return true;
       }
       if (state.chunkIdx + 1 < state.currentChunks.length) {
@@ -1985,7 +2053,7 @@
     // لذلك نستخدم كائناً واحداً، وننتظر onend قبل الفتح من جديد.
     // عيب في سفاري (آيفون ٢٦ و٢٧، webkit.org/b/321436): لو قفلنا جلسة تعرف بأيدينا، كل جلسة بعدها تفتح المايك ولا تسمع شيئاً.
     // لذلك على أجهزة أبل: لا نقفل الجلسة، نتركها تنتهي وحدها مع نهاية الجملة (continuous = false)، وقبل كل جلسة بعد الأولى
-    // ينطق الجهاز كلمة قصيرة: هذا هو الحل الوحيد المجرّب. لو بقي لا يسمع، نعرض إعادة فتح الصفحة مع حفظ المكان.
+    // نطق صامت. لو بقي لا يسمع، نعرض إعادة فتح الصفحة مع حفظ المكان.
     const appleSpeech = /Apple/.test(navigator.vendor || '');
     const micLog = []; // آخر ما حدث للمايك، يرسله المستخدم بنفسه لو التسميع صعب
     function noteMic(what, text = '') { micLog.push(`${(Date.now() % 1e6 / 1000).toFixed(1)} ${what} ${text}`.trim()); if (micLog.length > 160) micLog.shift(); }
@@ -2008,14 +2076,14 @@
       };
       if (wait) mic.closeTimer = setTimeout(close, wait); else close();
     }
-    // الجهاز ينطق كلمة قصيرة، وبعدها بلحظة يفتح المايك. false: المتصفح منع النطق لأنه يحتاج لمسة من المستخدم
+    // نطق صامت تماماً (volume = 0) قبل فتح المايك: يصحّي الصوت في الآيفون، والمستخدم لا يسمع شيئاً. false: المتصفح منع النطق لأنه يحتاج لمسة من المستخدم
     function primeSpeech() {
       return new Promise(resolve => {
         if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { resolve(true); return; }
         const u = mic.utterance = new SpeechSynthesisUtterance('كمّل'); // المرجع يمنع سفاري من نسيانها قبل onend
         let over = false, started = false;
         const done = ok => { if (over) return; over = true; noteMic('spoke', ok ? 'yes' : 'blocked'); setTimeout(() => resolve(ok), ok ? 400 : 0); };
-        u.lang = 'ar-SA'; u.volume = 0.5; u.rate = 1.1;
+        u.lang = 'ar-SA'; u.volume = 0; u.rate = 1.1;
         u.onstart = () => { started = true; };
         u.onend = () => done(true);
         u.onerror = () => done(started);
@@ -2043,7 +2111,7 @@
       noteMic('reload');
       try {
         sessionStorage.setItem('sanad_mic_resume', JSON.stringify({ place: micPlace(), words: state.revealedCount, hints: state.hintsLeft,
-          usedHint: state.usedHint, self: state.selfRevealed, unsure: [...hearing.unsure], log: micLog }));
+          usedHints: state.usedHints, quiz: isQuiz() ? [getCurrentChunk(), view.source.before] : null, self: state.selfRevealed, unsure: [...hearing.unsure], log: micLog }));
       } catch (e) {}
       location.reload();
     }
@@ -2054,8 +2122,9 @@
       if (!saved) return;
       mic.reloaded = true; micLog.push(...saved.log);
       switchTab('recite');
+      if (saved.quiz) showView(quizView(...saved.quiz));
       if (saved.place === micPlace()) {
-        state.revealedCount = saved.words; state.hintsLeft = saved.hints; state.usedHint = saved.usedHint; state.selfRevealed = saved.self;
+        state.revealedCount = saved.words; state.hintsLeft = saved.hints; state.usedHints = saved.usedHints || 0; state.selfRevealed = saved.self;
         saved.unsure.forEach(w => hearing.unsure.add(w));
         renderAll();
       }
@@ -2151,13 +2220,15 @@
     // متصل بشبكة لكن من غير نت فعلاً: الآيفون لا يبلغنا، ويفضل المايك ساكت
     async function checkInternet() {
       const opened = mic.checking = {};
-      try { await withTimeout(fetch(`./version.json?${Date.now()}`, { cache: 'no-store' }), 8000); }
+      mic.netOk = false;
+      try { await withTimeout(fetch(`./version.json?${Date.now()}`, { cache: 'no-store' }), 8000); mic.netOk = true; }
       catch (e) { if (mic.checking === opened && state.isListening && !mic.heard) { mic.failed = 'network'; giveUpListening(); } }
     }
     function giveUpListening() {
       const why = mic.failed; mic.idle = null;
       stopListening();
-      if (why === 'network' || !navigator.onLine) { showOfflineMic(true); return; }
+      if (!navigator.onLine || (why === 'network' && !mic.netOk)) { showOfflineMic(true); return; }
+      if (why === 'network' && appleSpeech) { showDeafMic(true); return; } // النت شغال: ده عطل السمع في الآيفون
       showToast(`المايك وقف. اضغط عليه وجرّب تاني${why ? ` (${why})` : ''}`);
     }
     function openRecognition() {
@@ -2167,12 +2238,10 @@
       if (appleSpeech && mic.sessions && !mic.primed) {
         if (mic.priming) return;
         const run = mic.priming = Date.now();
-        document.getElementById('micStatus').textContent = 'لحظة واحدة…';
-        primeSpeech().then(ok => {
+        primeSpeech().then(() => {
           if (mic.priming !== run) return;
           mic.priming = 0;
           if (!state.isListening) return;
-          if (!ok) { stopListening(); document.getElementById('micStatus').textContent = 'اضغط على المايك وكمّل من مكانك'; return; }
           mic.primed = true; openRecognition();
         });
         return;
@@ -2234,7 +2303,7 @@
     });
 
     document.getElementById('widgetMemorizedBtn').addEventListener('click', advanceToNextWird);
-    document.getElementById('nextWirdBtn').addEventListener('click', async () => { if (!await advanceToNextWird() && !state.loadFailed) switchTab('home'); });
+    document.getElementById('nextWirdBtn').addEventListener('click', async () => { const quiz = isQuiz(); if ((!await advanceToNextWird() && !state.loadFailed) || quiz) switchTab('home'); });
     document.querySelectorAll('.play-btn').forEach(b => b.addEventListener('click', toggleAudio));
     document.querySelectorAll('[data-move]').forEach(b => b.addEventListener('click', () => openView(() => stepView(shownView(), Number(b.dataset.move)))));
     document.querySelectorAll('.nav-today').forEach(b => b.addEventListener('click', () => {
@@ -2294,11 +2363,11 @@
       const total = getChunkWords(getCurrentChunk()).length;
       if (state.revealedCount >= total) return;
       clearTimeout(state.peekTimer);
-      if (state.hintsLeft <= 0) {
-        stopDemo(); stopListening(); state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = hintsAllowed();
+      if (state.hintsLeft <= 0 && !isQuiz()) { // الاختبار مرة واحدة من غير إعادة، والتلميح الزيادة يقلل النقاط
+        stopDemo(); stopListening(); state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = HINTS;
         renderAll(); showToast('استنفدت التلميحات — نعيد الورد لتثبيت الحفظ'); return;
       }
-      state.hintsLeft -= 1; state.usedHint = true;
+      state.hintsLeft -= 1; state.usedHints += 1;
       const idx = state.revealedCount;
       state.revealedCount += 1;
       state.peekIndex = null;
@@ -2307,7 +2376,7 @@
       if (state.revealedCount >= total) {
         stopDemo(); stopListening();
         showToast('ما شاء الله! أتممت تسميع الورد بالكامل');
-      } else if (state.hintsLeft === 0) {
+      } else if (state.hintsLeft === 0 && !isQuiz()) {
         showToast('ده آخر تلميح! الضغطة الجاية هتعيد الورد من البداية');
       }
     });
@@ -2320,6 +2389,7 @@
       catch (e) { if (e.name !== 'AbortError') showToast('التقرير ما اتبعتش، جرّب تاني'); }
     });
     document.getElementById('quizBtn').addEventListener('click', startQuiz);
+    document.getElementById('quizLeaveBtn').addEventListener('click', () => switchTab('home'));
 
     // Referral / Share rewards (non-blocking!)
     function recordShareReward() {
@@ -2602,7 +2672,7 @@
     async function pullFromFirestore(user, seq) {
       if (!fbDb) return;
       pulling = true;
-      const shown = view, revealed = state.revealedCount, hints = state.hintsLeft;
+      const shown = view, revealed = state.revealedCount, hints = state.hintsLeft, used = state.usedHints;
       try {
         const doc = await fbDb.collection('users').doc(user.uid).get();
         if (seq !== authSeq) return;
@@ -2636,7 +2706,7 @@
         provisional = false; syncUid = user.uid;
         writeLocal();
         if (dirty) pushToFirestore();
-        if (view && view === shown && !view.source.plan) { state.revealedCount = revealed; state.hintsLeft = hints; }
+        if (view && view === shown && !view.source.plan) { state.revealedCount = revealed; state.hintsLeft = hints; state.usedHints = used; }
         await loadCurrentSource(true);
         savePushPlan(); loadSavedAudio();
       } catch (e) { reportError('cloud load failed', e); return; }
@@ -2798,7 +2868,28 @@
     // ===== الإشعارات (المقابل: lib/services/reminders.dart) =====
     // الموقع لا يقدر يصحّي نفسه: نحفظ المواعيد في push_tokens، و tools/send_notifications.mjs يرسلها في وقتها.
     // أي تعديل في planReminders يلزم تكراره في التطبيق.
-    function planReminders(now, { remindHour, quizFreq, recitedToday, memorized }) {
+    // مواعيد الاختبار في يوم رقمه day، بالدقائق. من غير ساعة مختارة: بين ١٠ الصبح و ٨ بالليل، في وقت مختلف كل يوم
+    function quizMinutes(day, { quizFreq, quizHour = -1, quizHour2 = -1 }) {
+      const every = { twice: 1, daily: 1, every2: 2, weekly: 7 }[quizFreq] || 0, twice = quizFreq === 'twice';
+      if (!every || day % every) return [];
+      const first = quizHour >= 0 ? quizHour * 60 : 600 + day * 7919 % (twice ? 240 : 600);
+      const second = quizHour2 >= 0 ? quizHour2 * 60 : 960 + day * 5381 % 240;
+      return twice && second !== first ? [first, second] : [first];
+    }
+    // فات ميعاد اختبار ولم يظهر بعد؟ seen: آخر مرة ظهر فيها اختبار، أو 0 (المقابل: quizDue في reminders.dart)
+    function quizDue(now, plan, seen) {
+      if (!plan.memorized) return false;
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const today = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
+      for (let d = 0; d <= 7; d++) {
+        for (const m of quizMinutes(today - d, plan)) {
+          const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - d, Math.floor(m / 60), m % 60).getTime();
+          if (at <= now.getTime() && at > (seen || midnight)) return true;
+        }
+      }
+      return false;
+    }
+    function planReminders(now, { remindHour, quizFreq, quizHour, quizHour2, recitedToday, memorized }) {
       const at = (day, minutes) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, Math.floor(minutes / 60), minutes % 60).getTime();
       const today = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5), out = [];
       if (remindHour >= 0) {
@@ -2807,13 +2898,8 @@
           out.push([at(d, remindHour * 60), d < 3 ? 'remind' : 'away', (today + d) % 5]);
         }
       }
-      const every = memorized ? { twice: 1, daily: 1, every2: 2, weekly: 7 }[quizFreq] || 0 : 0;
-      for (let d = 0; every && d <= (every === 1 ? 7 : 21); d++) {
-        const day = today + d;
-        if (day % every) continue;
-        if (quizFreq === 'twice') {
-          out.push([at(d, 600 + day * 7919 % 240), 'quiz', day % 3], [at(d, 960 + day * 5381 % 240), 'quiz', (day + 1) % 3]);
-        } else out.push([at(d, 600 + day * 7919 % 600), 'quiz', day % 3]);
+      for (let d = 0; memorized && d <= (['twice', 'daily'].includes(quizFreq) ? 7 : 21); d++) {
+        quizMinutes(today + d, { quizFreq, quizHour, quizHour2 }).forEach((m, i) => out.push([at(d, m), 'quiz', (today + d + i) % 3]));
       }
       return out.filter(x => x[0] > now.getTime()).sort((a, b) => a[0] - b[0]);
     }
@@ -2861,7 +2947,7 @@
         await connectPush();
         if (!pushToken || !syncUid) return;
         const agenda = planReminders(new Date(), {
-          remindHour: remindHour(), quizFreq: quizFreq(), memorized: !!state.stats.memorized, recitedToday: state.stats.lastWirdDate === daysAgo(0)
+          remindHour: remindHour(), quizFreq: quizFreq(), quizHour: quizHour('quizHour'), quizHour2: quizHour('quizHour2'), memorized: !!state.stats.memorized, recitedToday: state.stats.lastWirdDate === daysAgo(0)
         });
         const text = agenda.map(x => x.join(':')).join(','), key = `${syncUid}|${pushToken}|${text}`;
         if (key !== savedPlan) {
@@ -2897,7 +2983,11 @@
     document.getElementById('quizFreq').replaceChildren(...QUIZ_FREQS.map(([v, t]) => new Option(t, v)));
     const saveReminder = change => { Object.assign(state.settings, change); saveState(); savePushPlan(); renderHome(); renderPushReminder(); showToast('تم الحفظ'); };
     document.getElementById('remindHour').addEventListener('change', e => saveReminder({ remindHour: Number(e.target.value) }));
-    document.getElementById('quizFreq').addEventListener('change', e => saveReminder({ quizFreq: e.target.value }));
+    document.getElementById('quizFreq').addEventListener('change', e => { saveReminder({ quizFreq: e.target.value }); renderSettingsForm(); });
+    for (const id of ['quizHour', 'quizHour2']) {
+      document.getElementById(id).replaceChildren(...QUIZ_HOURS.map(([v, t]) => new Option(t, v)));
+      document.getElementById(id).addEventListener('change', e => saveReminder({ [id]: Number(e.target.value) }));
+    }
     document.getElementById('pushBtn').addEventListener('click', () => (pushState() === 'on' ? testPush() : enablePush()).catch(e => { reportError('push', e); showToast('ما اشتغلش، جرّب تاني'); }));
     document.getElementById('pushNowBtn').addEventListener('click', enablePush);
     document.getElementById('pushLaterBtn').addEventListener('click', () => {
@@ -2905,7 +2995,7 @@
       renderPushReminder();
     });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderPush(); savePushPlan(); } });
-    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open === 'quiz') startQuiz(); });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open === 'quiz' && !isQuiz()) startQuiz(); });
     if (new URLSearchParams(location.search).get('quiz')) { pendingQuiz = true; history.replaceState(null, '', location.pathname); }
 
     // ===== رسالة لكل المسجّلين (المقابل: broadcast_card.dart) =====
@@ -2965,7 +3055,7 @@
     });
     document.querySelectorAll('[name=audioMode]').forEach(b => b.addEventListener('change', () => { try { localStorage.setItem('sanad_audio_mode', b.value); } catch (e) {} }));
     document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
-      const old = state.settings, next = { ...state.draftSettings, remindHour: old.remindHour, quizFreq: old.quizFreq, reciter: old.reciter };
+      const old = state.settings, next = { ...state.draftSettings, remindHour: old.remindHour, quizFreq: old.quizFreq, quizHour: old.quizHour, quizHour2: old.quizHour2, reciter: old.reciter };
       const restart = next.mode !== old.mode || (next.mode === 'juz' && next.startJuz !== old.startJuz) || (next.mode === 'surah' && next.startSurah !== old.startSurah);
       state.settings = next;
       if (restart) { // تغيير التذكير مثلاً لا يُرجع المستخدم للبداية

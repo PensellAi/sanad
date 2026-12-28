@@ -55,10 +55,11 @@ Future<void> _settle(WidgetTester t) async {
   }
 }
 
-Future<void> _boot(WidgetTester t, WirdPlan plan, List<int> surahs, {bool widgetFails = false}) async {
+Future<void> _boot(WidgetTester t, WirdPlan plan, List<int> surahs, {bool widgetFails = false, DateTime? quizSeen}) async {
   t.view.physicalSize = const Size(1200, 5000);
   addTearDown(t.view.reset);
-  SharedPreferences.setMockInitialValues({'sanad_wird_plan_v2': jsonEncode(plan.toMap()), 'sanad_raw_surah_v3_1': 'old'});
+  SharedPreferences.setMockInitialValues({'sanad_wird_plan_v2': jsonEncode(plan.toMap()), 'sanad_raw_surah_v3_1': 'old',
+    'sanad_quiz_seen': (quizSeen ?? DateTime.now()).millisecondsSinceEpoch});
   _fakeSurahs(surahs);
   _saved.clear();
   _appGroup = null;
@@ -630,8 +631,8 @@ void main() {
     expect(card, findsNothing);
   });
 
-  testWidgets('الاختبار: تلميح واحد، ٣ نقط من غيره وواحدة معه، والخروج يقفله', (t) async {
-    await _boot(t, WirdPlan(memorizedGlobalAyahs: [6222, 6223, 6224, 6225], totalCompletedAyahs: 4), [112]);
+  testWidgets('الاختبار: وحده من غير تبويبات، ٣ نقط ثم ١ ثم ٠، ولحد ٣ اختبارات في اليوم', (t) async {
+    await _boot(t, WirdPlan(quizFreq: 'off', memorizedGlobalAyahs: [6222, 6223, 6224, 6225], totalCompletedAyahs: 4), [112]);
     int points() => t.widget<HomeScreen>(find.byType(HomeScreen)).plan.guestPoints;
     final start = points();
     Future<void> quiz() async {
@@ -639,35 +640,57 @@ void main() {
       await _settle(t);
       await t.tap(find.text('ابدأ اختبار مفاجئ من محفوظك'));
       await _settle(t);
-      expect(find.text('اختبار مفاجئ'), findsOneWidget);
-      expect(find.textContaining('من غير تلميح: +٣ نقط (لحد'), findsOneWidget);
+      expect(find.text('وقت الاختبار'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
     }
 
-    for (final (hint, more) in [(false, 3), (true, 4)]) {
+    for (final (hints, total) in [(0, 3), (1, 4), (2, 4), (0, 7), (0, 7), (1, 7)]) {
       await quiz();
-      expect(find.text('تلميح (1)'), findsOneWidget);
-      if (hint) {
-        await t.tap(find.text('تلميح (1)'));
-        await t.pump();
-        await t.tap(find.text('إعادة'));
-        await t.pump();
-        expect(find.text('تلميح (1)'), findsOneWidget);
-      }
-      await t.runAsync(() => t.widget<RecitationScreen>(find.byType(RecitationScreen)).onCompleted(usedHint: hint));
+      expect(find.textContaining('تدريب ليك'), SyncService.instance.scoredQuizzes(DateTime.now()) == 3 ? findsOneWidget : findsNothing);
+      await t.tap(find.text('تلميح'));
+      await t.pump();
+      expect(find.text('تلميح'), findsOneWidget);
+      await t.runAsync(() => t.widget<RecitationScreen>(find.byType(RecitationScreen)).onCompleted(hints: hints));
       await _settle(t);
-      await t.tap(find.text('ورد اليوم').last);
-      await _settle(t);
-      expect(points() - start, more);
+      expect(points() - start, total, reason: '$hints');
     }
     await quiz();
-    await t.tap(find.text('ورد اليوم').last);
+    await t.scrollUntilVisible(find.text('مش دلوقتي، ادخل على سند'), 200, scrollable: find.byType(Scrollable).last);
+    await t.tap(find.text('مش دلوقتي، ادخل على سند'));
     await _settle(t);
     expect(t.widget<HomeScreen>(find.byType(HomeScreen)).nav.isToday, isTrue);
+    await quiz();
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(find.byType(HomeScreen), findsOneWidget);
     await t.tap(find.text('تقاريري'));
     await _settle(t);
     for (final x in ['نقاطك', 'إنجاز الأسبوع', 'إنجاز الشهر', 'شارك سند مع عيلتك وأصحابك']) {
       await t.scrollUntilVisible(find.text(x), 200, scrollable: find.byType(Scrollable).last);
     }
+  });
+
+  testWidgets('فات ميعاد الاختبار: يفتح عليه مباشرة مرة واحدة', (t) async {
+    const plan = WirdPlan(memorizedGlobalAyahs: [6222, 6223, 6224, 6225], totalCompletedAyahs: 4);
+    await _boot(t, plan, [112], quizSeen: DateTime.now().subtract(const Duration(days: 3)));
+    expect(find.text('وقت الاختبار'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(DateTime.now().difference(SyncService.instance.quizSeenAt!).inMinutes, 0);
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    Future<void> reopen() async {
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        t.binding.handleAppLifecycleStateChanged(s);
+      }
+      await _settle(t);
+    }
+
+    await reopen();
+    expect(find.text('وقت الاختبار'), findsNothing, reason: 'shown already');
+    await SyncService.instance.setQuizSeen(DateTime.now().subtract(const Duration(days: 3)));
+    await reopen();
+    expect(find.text('وقت الاختبار'), findsOneWidget);
   });
 
   group('notifications and surprise quiz', () {
@@ -733,6 +756,31 @@ void main() {
       expect((safe.remindHour, safe.quizFreq), (19, 'daily'));
       final local = WirdPlan.fromMap(const WirdPlan(remindHour: -1, quizFreq: 'off').toMap());
       expect((local.remindHour, local.quizFreq), (-1, 'off'));
+    });
+
+    test('quiz due: chosen hour, once, not before it', () {
+      final p = memorized.copyWith(quizFreq: 'twice', quizHour: 9, quizHour2: 21);
+      DateTime at(int h, [int d = 10]) => DateTime(2026, 12, d, h);
+      expect(quizDue(at(8), p, null), isFalse);
+      expect(quizDue(at(9), p, null), isTrue);
+      expect(quizDue(at(20), p, at(10)), isFalse);
+      expect(quizDue(at(21), p, at(10)), isTrue);
+      expect(quizDue(at(7, 11), p, at(10)), isTrue, reason: 'missed last night');
+      expect(quizDue(at(22), const WirdPlan(), null), isFalse);
+      expect(quizDue(at(22), p.copyWith(quizFreq: 'off'), at(1)), isFalse);
+      final times = planReminders(at(8), p.copyWith(remindHour: -1)).take(2).map((r) => r.at.hour);
+      expect(times, [9, 21]);
+      final back = planFromCloud(planToCloud(p), const WirdPlan());
+      expect((back.quizHour, back.quizHour2), (9, 21));
+      expect(WirdPlan.fromMap({...p.toMap(), 'quizHour': 99}).quizHour, -1);
+    });
+
+    test('quiz shows the two ayahs before it', () async {
+      final v = await QuizSource.pick([8 + 254, 8 + 255], Random(1)); // البقرة ٢٥٥ و٢٥٦
+      final first = v.wird.globalAyahNumbers.first;
+      expect((v.source as QuizSource).before!.globalAyahNumbers, [first - 2, first - 1]);
+      expect(((await QuizSource.pick([9], Random(1))).source as QuizSource).before!.globalAyahNumbers, [8]);
+      expect(((await QuizSource.pick([8], Random(1))).source as QuizSource).before, isNull);
     });
 
     testWidgets('quiz picks only memorised ayahs, all of them sooner or later', (t) async {

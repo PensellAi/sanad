@@ -90,6 +90,15 @@ class _SplashGateState extends State<SplashGate> {
   @override
   Widget build(BuildContext context) {
     if (_ready) return const SanadShell();
+    return const SplashView();
+  }
+}
+
+class SplashView extends StatelessWidget {
+  const SplashView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFAF7F0),
       body: Center(
@@ -126,6 +135,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   WirdView? _view; // ورد آخر غير ورد اليوم: سابق، تالٍ، أو اختيار المستخدم
   bool _moving = false;
   int _pendingAyah = 0; // ورد طلبه الودجت قبل اكتمال التحميل
+  late bool _openingQuiz; // فات ميعاد اختبار: شاشة البداية تبقى حتى يظهر، ولا تظهر صفحات التطبيق قبله
+  DateTime? _leftAt;
   bool _pendingQuiz = false; // ضغط على إشعار الاختبار قبل اكتمال التحميل
   StreamSubscription<Uri?>? _widgetClicks;
 
@@ -134,6 +145,9 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _plan = _sync.loadPlan();
+    // مستخدم جديد: لا نختبره في أول ورد بميعاد فات قبل ما يبدأ
+    if (_plan.memorizedGlobalAyahs.isEmpty) unawaited(_sync.setQuizSeen(DateTime.now()));
+    _openingQuiz = quizDue(DateTime.now(), _plan, _sync.quizSeenAt);
     _guestDailyOpen();
     _loadCurrentSource();
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetUri, onError: (_) {});
@@ -161,9 +175,17 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      if (state == AppLifecycleState.paused) _leftAt = DateTime.now();
       if (_pushTimer?.isActive ?? false) unawaited(_push());
       return;
     }
+    // فتح التطبيق بعد ميعاد الاختبار. في التسميع والإعدادات قد يكون راجعاً من إذن أو تسجيل دخول، فلا نقاطعه
+    final away = _leftAt == null ? Duration.zero : DateTime.now().difference(_leftAt!);
+    if (_leftAt != null && !_loading && _chunks.isNotEmpty && !_shown.isQuiz && !_audio.isPlaying.value &&
+        ((_tab != 1 && _tab != 4) || away.inMinutes >= 5) && quizDue(DateTime.now(), _plan, _sync.quizSeenAt)) {
+      unawaited(_startQuiz());
+    }
+    _leftAt = null;
     setState(_guestDailyOpen);
     _updateReminders();
     UpdateService.instance.check();
@@ -466,6 +488,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   void _onWidgetUri(Uri? uri) {
     if (!mounted) return;
     if (uri?.host == 'quiz') {
+      if (_view?.isQuiz ?? false) return;
       _pendingQuiz = true;
       if (!_loading && _chunks.isNotEmpty) _startQuiz();
       return;
@@ -478,6 +501,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
 
   /// الورد المعروض في الودجت لو كان غير ورد اليوم.
   Future<void> _openPendingAyah() async {
+    if (_view?.isQuiz ?? false) return; // بعد الاختبار
     final ayah = _pendingAyah;
     _pendingAyah = 0;
     if (ayah == 0) return;
@@ -526,8 +550,23 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     setState(() => _tab = 1);
     final memorized = _plan.memorizedGlobalAyahs;
     if (memorized.isEmpty) return _toast('سمّع ورد واحد الأول، وبعدها هنختبرك في اللي حفظته');
-    await _audio.stop();
-    await _open(() => QuizSource.pick(memorized, Random(), avoid: _shown.wird.globalAyahNumbers.first));
+    try {
+      await _audio.stop();
+      if (await _open(() => QuizSource.pick(memorized, Random(), avoid: _shown.wird.globalAyahNumbers.first))) {
+        await _sync.setQuizSeen(DateTime.now());
+      }
+    } finally {
+      if (mounted && _openingQuiz) setState(() => _openingQuiz = false);
+    }
+  }
+
+  /// بعد الاختبار، سمّعه أو لا: الصفحة العادية، أو الورد الذي طلبه من الودجت.
+  void _leaveQuiz() {
+    setState(() {
+      _view = null;
+      _tab = _pendingAyah == 0 ? 0 : 1;
+    });
+    if (_pendingAyah != 0) unawaited(_openPendingAyah());
   }
 
   void _updateReminders() => unawaited(ReminderService.instance.update(_plan));
@@ -645,8 +684,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       if (chunks.isNotEmpty && _plan.chunkIdx >= chunks.length) _plan = _plan.copyWith(chunkIdx: 0);
       if (!keepChoice || (_view?.isPlan ?? true)) _view = null;
     });
-    if (chunks.isEmpty) return;
-    if (_pendingQuiz) unawaited(_startQuiz());
+    if (chunks.isEmpty) return setState(() => _openingQuiz = false);
+    if (_pendingQuiz || _openingQuiz) await _startQuiz();
     await _sync.savePlan(_plan);
     if (_pendingAyah != 0) unawaited(_openPendingAyah());
     await _pushWidget();
@@ -659,23 +698,27 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   }
 
   /// لا يُستدعى إلا بعد إتمام التسميع الفعلي!
-  Future<void> _onRecitationCompleted({bool usedHint = false}) async {
+  Future<void> _onRecitationCompleted({int hints = 0}) async {
     if (_completing || _loading || _chunks.isEmpty) return;
     _completing = true;
     try {
       final view = _view, shown = _shown;
-      final previous = _plan, quizWon = shown.isQuiz && !usedHint;
+      final previous = _plan, now = DateTime.now();
+      final scored = shown.isQuiz && hints < 2 && _sync.scoredQuizzes(now) < CloudService.quizzesPerDay;
+      final points = !shown.isQuiz ? 1 : !scored ? 0 : hints == 0 ? CloudService.quizPoints : 1;
+      final quizWon = scored && hints == 0;
+      if (scored) await _sync.addScoredQuiz(now);
       final lastOfSurah = shown.isPlan &&
           (shown.idx + 1 >= shown.chunks.length || shown.chunks[shown.idx + 1].surahNumber != shown.wird.surahNumber);
       _plan = _plan.withRecited(shown.wird.globalAyahNumbers, DateTime.now(), guest: _isGuest,
-          surahFinished: lastOfSurah, points: quizWon ? CloudService.quizPoints : 1);
+          surahFinished: lastOfSurah, points: points);
       _announceNewTheme(previous);
       _updateReminders();
       final uid = _sync.ownerUid;
       if (uid.isNotEmpty) {
         if (quizWon) {
           await _sync.setPendingQuizzes(uid, _sync.pendingQuizzes(uid) + 1);
-        } else {
+        } else if (points > 0) {
           await _sync.setPendingPoints(uid, _sync.pendingPoints(uid) + 1);
         }
         unawaited(_sendPoints());
@@ -684,9 +727,12 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       // مراجعة ورد آخر أو اختيار المستخدم لا يحرّك علامة الحفظ: نكمل بالذي بعده في نفس الصفحة.
       if (view != null) {
         await _persist();
-        if (!view.hasNext) {
+        if (view.isQuiz) {
+          _leaveQuiz();
+          _toast(switch (points) { 0 => 'أحسنت! خلصت الاختبار', 1 => 'أحسنت! +١ نقطة. المرة الجاية من غير تلميح وتاخد ٣', _ => 'ما شاء الله! عدّيت الاختبار من غير تلميح: +٣ نقط' });
+        } else if (!view.hasNext) {
           setState(() => _view = null);
-          _toast(quizWon ? 'ما شاء الله! عدّيت الاختبار من غير تلميح: +٣ نقط' : view.isQuiz ? 'أحسنت! +١ نقطة. المرة الجاية من غير تلميح وتاخد ٣' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم');
+          _toast('ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم');
         } else {
           await _move(1);
         }
@@ -728,7 +774,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   WirdNavigation get _navigation {
     final shown = _shown;
     return WirdNavigation(
-      label: _view == null ? 'ورد اليوم' : shown.isPlan ? 'ورد تاني' : shown.isQuiz ? 'اختبار مفاجئ' : 'اختيارك',
+      label: _view == null ? 'ورد اليوم' : shown.isPlan ? 'ورد تاني' : 'اختيارك',
       place: shown.chunks.length > 1 ? '${shown.idx + 1} / ${shown.chunks.length}' : '',
       isToday: _view == null,
       onPrev: shown.hasPrev && !_moving ? () => _move(-1) : null,
@@ -739,6 +785,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (_openingQuiz) return const SplashView();
+    final source = _view?.source, quiz = source is QuizSource ? source : null;
     final unavailable = LoadErrorView(loading: _loading, onRetry: _loadCurrentSource);
     final pages = [
       _chunks.isEmpty ? unavailable : HomeScreen(
@@ -763,7 +811,10 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         onRepeatOne: _setRepeatOne,
         onOpenRange: _openRange,
         onQuiz: _startQuiz,
-        isQuiz: _shown.isQuiz,
+        isQuiz: quiz != null,
+        before: quiz?.before,
+        quizScores: _sync.scoredQuizzes(DateTime.now()) < CloudService.quizzesPerDay,
+        onLeaveQuiz: _leaveQuiz,
         onCompleted: _onRecitationCompleted,
       ),
       LeaderboardScreen(
@@ -799,6 +850,13 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       ),
     ];
 
+    if (quiz != null) { // الاختبار وحده: من غير تبويبات
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) => popped ? null : _leaveQuiz(),
+        child: Scaffold(body: SafeArea(child: pages[1])),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFFFAF7F0),
@@ -829,10 +887,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         selectedIndex: _tab,
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFFE8F2EE),
-        onDestinationSelected: (i) => setState(() {
-          _tab = i;
-          if (i != 1 && (_view?.isQuiz ?? false)) _view = null; // الخروج من الاختبار يقفله، فلا يظهر نصه في صفحة الورد
-        }),
+        onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.widgets_outlined), selectedIcon: Icon(Icons.widgets, color: Color(0xFF1B5E4A)), label: 'ورد اليوم'),
           NavigationDestination(icon: Icon(Icons.mic_none), selectedIcon: Icon(Icons.mic, color: Color(0xFF1B5E4A)), label: 'التسميع'),

@@ -97,6 +97,21 @@ class SyncService {
   int pendingQuizzes(String uid) => _prefs.getInt('sanad_pending_quizzes:$uid') ?? 0;
   Future<void> setPendingQuizzes(String uid, int n) => _prefs.setInt('sanad_pending_quizzes:$uid', n.clamp(0, 3));
 
+  /// آخر مرة ظهر فيها اختبار على هذا الجهاز.
+  DateTime? get quizSeenAt {
+    final ms = _prefs.getInt('sanad_quiz_seen');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+  Future<void> setQuizSeen(DateTime at) => _prefs.setInt('sanad_quiz_seen', at.millisecondsSinceEpoch);
+
+  /// اختبارات أخذ عليها نقاطاً اليوم (يوم السيرفر UTC، فلا نعِد بنقاط يرفضها).
+  int scoredQuizzes(DateTime now) {
+    final parts = (_prefs.getString('sanad_quiz_day:$ownerUid') ?? '').split('|');
+    return parts.length == 2 && parts[0] == WirdPlan.dayKey(now.toUtc()) ? int.tryParse(parts[1]) ?? 0 : 0;
+  }
+  Future<void> addScoredQuiz(DateTime now) =>
+      _prefs.setString('sanad_quiz_day:$ownerUid', '${WirdPlan.dayKey(now.toUtc())}|${scoredQuizzes(now) + 1}');
+
   /// السيرفر يقبل نقطة كل ٣٠ ثانية.
   DateTime nextPointAt(String uid) => DateTime.fromMillisecondsSinceEpoch(_prefs.getInt('sanad_next_point:$uid') ?? 0);
   Future<void> setNextPointAt(String uid, DateTime t) => _prefs.setInt('sanad_next_point:$uid', t.millisecondsSinceEpoch);

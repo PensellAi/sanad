@@ -14,6 +14,30 @@ class Reminder {
   String toString() => '${at.millisecondsSinceEpoch}:$kind:$index';
 }
 
+/// مواعيد الاختبار في يوم رقمه [day]، بالدقائق من أول اليوم. من غير ساعة مختارة: بين ١٠ الصبح و ٨ بالليل، في وقت مختلف كل يوم.
+List<int> _quizMinutes(WirdPlan plan, int day) {
+  final every = switch (plan.quizFreq) { 'twice' || 'daily' => 1, 'every2' => 2, 'weekly' => 7, _ => 0 };
+  if (every == 0 || day % every != 0) return const [];
+  final twice = plan.quizFreq == 'twice';
+  final first = plan.quizHour >= 0 ? plan.quizHour * 60 : 600 + day * 7919 % (twice ? 240 : 600);
+  final second = plan.quizHour2 >= 0 ? plan.quizHour2 * 60 : 960 + day * 5381 % 240;
+  return [first, if (twice && second != first) second];
+}
+
+/// فات ميعاد اختبار ولم يظهر بعد؟ [seen]: آخر مرة ظهر فيها اختبار (المقابل: quizDue في index.html).
+bool quizDue(DateTime now, WirdPlan plan, DateTime? seen) {
+  if (plan.memorizedGlobalAyahs.isEmpty) return false;
+  final after = seen ?? DateTime(now.year, now.month, now.day);
+  final today = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ 86400000;
+  for (var d = 0; d <= 7; d++) {
+    for (final m in _quizMinutes(plan, today - d)) {
+      final at = DateTime(now.year, now.month, now.day - d, m ~/ 60, m % 60);
+      if (!at.isAfter(now) && at.isAfter(after)) return true;
+    }
+  }
+  return false;
+}
+
 /// كل الإشعارات القادمة لو المستخدم لم يفتح التطبيق من الآن. تُحسب من جديد مع كل فتح.
 /// المقابل: planReminders في index.html — أي تعديل هنا يلزم تكراره هناك.
 List<Reminder> planReminders(DateTime now, WirdPlan plan) {
@@ -30,16 +54,10 @@ List<Reminder> planReminders(DateTime now, WirdPlan plan) {
     }
   }
   if (plan.memorizedGlobalAyahs.isNotEmpty) {
-    final every = switch (plan.quizFreq) { 'twice' || 'daily' => 1, 'every2' => 2, 'weekly' => 7, _ => 0 };
-    for (var d = 0; every > 0 && d <= (every == 1 ? 7 : 21); d++) {
-      final day = today + d;
-      if (day % every != 0) continue;
-      // بين ١٠ الصبح و ٨ بالليل، في وقت مختلف كل يوم
-      if (plan.quizFreq == 'twice') {
-        out.add(Reminder(at(d, 600 + day * 7919 % 240), 'quiz', day % 3));
-        out.add(Reminder(at(d, 960 + day * 5381 % 240), 'quiz', (day + 1) % 3));
-      } else {
-        out.add(Reminder(at(d, 600 + day * 7919 % 600), 'quiz', day % 3));
+    for (var d = 0; d <= (plan.quizFreq == 'twice' || plan.quizFreq == 'daily' ? 7 : 21); d++) {
+      final times = _quizMinutes(plan, today + d);
+      for (var i = 0; i < times.length; i++) {
+        out.add(Reminder(at(d, times[i]), 'quiz', (today + d + i) % 3));
       }
     }
   }

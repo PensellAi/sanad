@@ -18,7 +18,10 @@ class RecitationScreen extends StatefulWidget {
   final Future<void> Function(RangesSource source, {required bool play}) onOpenRange;
   final Future<void> Function() onQuiz;
   final bool isQuiz;
-  final Future<void> Function({bool usedHint}) onCompleted;
+  final DailyWird? before; // في الاختبار: الآيات التي قبله
+  final bool quizScores; // false: أخذ نقاط ٣ اختبارات اليوم
+  final VoidCallback? onLeaveQuiz;
+  final Future<void> Function({int hints}) onCompleted;
 
   const RecitationScreen({
     super.key,
@@ -31,6 +34,9 @@ class RecitationScreen extends StatefulWidget {
     required this.onOpenRange,
     required this.onQuiz,
     this.isQuiz = false,
+    this.before,
+    this.quizScores = true,
+    this.onLeaveQuiz,
     required this.onCompleted,
   });
 
@@ -60,9 +66,9 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     },
   );
 
-  int get _hints => widget.isQuiz ? 1 : 3;
-  late int _hintsLeft = _hints;
-  bool _usedHint = false; // تبقى حتى مع الإعادة: الكلمة اتشافت خلاص
+  static const _hints = 3;
+  int _hintsLeft = _hints;
+  int _usedHints = 0; // تبقى حتى مع الإعادة: الكلمة اتشافت خلاص
   bool _listening = false;
   bool _offline = false; // ضغط على المايك بدون نت، ولا يوجد تعرف صوتي عربي على الموبايل
   bool _micAllowed = true;
@@ -104,7 +110,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
       setState(() {
         _progress = _newProgress();
         _hintsLeft = _hints;
-        _usedHint = false;
+        _usedHints = 0;
         _offline = false;
       });
     }
@@ -140,7 +146,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
 
   void _useHint() {
     if (_progress.done) return;
-    if (_hintsLeft <= 0) {
+    if (_hintsLeft <= 0 && !widget.isQuiz) { // الاختبار مرة واحدة من غير إعادة، والتلميح الزيادة يقلل النقاط
       _stopListening();
       setState(() {
         _progress.reset();
@@ -153,7 +159,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     }
     setState(() {
       _hintsLeft -= 1;
-      _usedHint = true;
+      _usedHints += 1;
       _progress.hint(); // تتحط الكلمة وتثبت حتى لو المستخدم ما نطقهاش
     });
     if (_progress.done) _stopListening();
@@ -166,6 +172,41 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     super.dispose();
   }
 
+  List<Widget> _quizHead() {
+    final before = widget.before;
+    const gold = Color(0xFF9C7B37), green = Color(0xFF1B5E4A);
+    return [
+      const Text('وقت الاختبار', textAlign: TextAlign.center, style: TextStyle(color: green, fontSize: 22, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      Text(
+        widget.quizScores
+            ? 'من غير تلميح: +٣ نقط · بتلميح واحد: +١\nأكتر من تلميح: من غير نقط'
+            : 'أخدت نقط ٣ اختبارات النهارده. ده تدريب ليك من غير نقط.',
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: gold, fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.6),
+      ),
+      const SizedBox(height: 12),
+      if (before == null)
+        const Text('سمّع من أول السورة', textAlign: TextAlign.center, style: TextStyle(color: green, fontWeight: FontWeight.bold))
+      else
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: const Color(0xFFE8F2EE), borderRadius: BorderRadius.circular(20)),
+          child: Column(children: [
+            const Text('اللي قبله', style: TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(
+              before.displayText,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'Amiri', fontSize: 19, fontWeight: FontWeight.w700, height: 1.8, color: Color(0xFF1F2D27)),
+            ),
+            const SizedBox(height: 8),
+            const Text('كمّل من بعد كده', style: TextStyle(color: green, fontSize: 13, fontWeight: FontWeight.bold)),
+          ]),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = _progress.total;
@@ -175,22 +216,16 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        widget.nav,
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF9C7B37), side: const BorderSide(color: Color(0xFFC5A059))),
-          onPressed: widget.loading ? null : () async {
-            await _stopListening();
-            await widget.onQuiz();
-          },
-          icon: const Icon(Icons.casino_outlined),
-          label: const Text('ابدأ اختبار مفاجئ من محفوظك', style: TextStyle(fontWeight: FontWeight.bold)),
-        ),
-        if (widget.isQuiz) ...[
-          const SizedBox(height: 8),
-          const Text(
-            'من غير تلميح: +٣ نقط (لحد ٣ اختبارات في اليوم).\nمعاك تلميح واحد، ولو استخدمته تاخد نقطة واحدة.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF9C7B37), fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.6),
+        if (widget.isQuiz) ..._quizHead() else ...[
+          widget.nav,
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF9C7B37), side: const BorderSide(color: Color(0xFFC5A059))),
+            onPressed: widget.loading ? null : () async {
+              await _stopListening();
+              await widget.onQuiz();
+            },
+            icon: const Icon(Icons.casino_outlined),
+            label: const Text('ابدأ اختبار مفاجئ من محفوظك', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
         const SizedBox(height: 10),
@@ -313,7 +348,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             const SizedBox(width: 18),
             FilledButton.tonal(
               onPressed: _useHint,
-              child: Text(_hintsLeft > 0 ? 'تلميح ($_hintsLeft)' : 'إعادة'),
+              child: Text(widget.isQuiz ? 'تلميح' : _hintsLeft > 0 ? 'تلميح ($_hintsLeft)' : 'إعادة'),
             ),
           ],
         ),
@@ -358,12 +393,12 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
               border: Border.all(color: const Color(0x55C5A059)),
             ),
             child: Column(children: [
-              const Text(
-                'جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.\nتقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.',
+              Text(
+                'جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.\n${widget.isQuiz ? 'ادخل على سند، واختبر نفسك لما النت يرجع.' : 'تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.'}',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFF1F2D27), fontSize: 13, fontWeight: FontWeight.w700, height: 1.6),
               ),
-              if (widget.nav.onNext != null) TextButton(onPressed: widget.nav.onNext, child: const Text('الورد اللي بعده')),
+              if (!widget.isQuiz && widget.nav.onNext != null) TextButton(onPressed: widget.nav.onNext, child: const Text('الورد اللي بعده')),
             ]),
           ),
         ],
@@ -374,10 +409,10 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
               backgroundColor: const Color(0xFF1B5E4A),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
-            onPressed: () => widget.onCompleted(usedHint: _usedHint),
+            onPressed: () => widget.onCompleted(hints: _usedHints),
             icon: const Icon(Icons.check_circle_outline),
             label: Text(
-              !widget.nav.isToday && widget.nav.onNext == null ? 'ما شاء الله! خلصت، ارجع لورد اليوم' : 'ما شاء الله! ادخل على الورد اللي بعده',
+              widget.isQuiz ? 'ما شاء الله! خلصت الاختبار، ادخل على سند' : !widget.nav.isToday && widget.nav.onNext == null ? 'ما شاء الله! خلصت، ارجع لورد اليوم' : 'ما شاء الله! ادخل على الورد اللي بعده',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
@@ -385,10 +420,12 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
         const SizedBox(height: 10),
         if (!widget.isQuiz) RepeatOneSwitch(value: widget.repeatOne, onChanged: widget.onRepeatOne),
         const SizedBox(height: 10),
-        RangePicker(loading: widget.loading, onOpen: (source, {required play}) async {
+        if (!widget.isQuiz) RangePicker(loading: widget.loading, onOpen: (source, {required play}) async {
           await _stopListening();
           await widget.onOpenRange(source, play: play);
         }),
+        if (widget.isQuiz && !_progress.done)
+          TextButton(onPressed: widget.onLeaveQuiz, child: const Text('مش دلوقتي، ادخل على سند')),
       ],
     );
   }

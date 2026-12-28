@@ -81,13 +81,21 @@ class RangesSource extends WirdSource {
 /// اختبار مفاجئ: ورد أو وردان متتاليان (أو سورة صغيرة كاملة) من المحفوظ.
 class QuizSource extends WirdSource {
   final DailyWird wird;
-  const QuizSource(this.wird);
+  final DailyWird? before; // آيتان قبل بداية الاختبار، ليعرف من أين يبدأ. null من أول السورة
+  const QuizSource(this.wird, [this.before]);
+
+  /// [n]: ترتيب آخر آية قبله في السورة.
+  static Future<DailyWird?> _before(int surah, int n) async => n < 1
+      ? null
+      : (await QuranApiService.instance.fetchRange(AyahRange.surah(surah, max(1, n - 1), n))).reduce((a, b) => a.joined(b));
 
   /// كل آية محفوظة لها نفس الفرصة. [avoid]: أول آية في الورد المعروض، فلا يتكرر لو فيه غيره.
   static Future<WirdView> pick(List<int> memorized, Random random, {int avoid = 0}) async {
     final ranges = RangesSource.memorized(memorized);
     final total = ranges.ranges.fold(0, (n, r) => n + r.to - r.from + 1);
     late DailyWird wird;
+    late AyahRange range;
+    var skipped = 0;
     for (var attempt = 0; attempt < 6; attempt++) {
       var ayah = random.nextInt(total);
       var pos = 0;
@@ -95,16 +103,20 @@ class QuizSource extends WirdSource {
         ayah -= ranges.ranges[pos].to - ranges.ranges[pos].from + 1;
         pos++;
       }
+      range = ranges.ranges[pos];
       final wirds = await ranges.load(pos);
       var i = 0;
+      skipped = 0;
       while (ayah >= wirds[i].globalAyahNumbers.length) {
-        ayah -= wirds[i++].globalAyahNumbers.length;
+        final n = wirds[i++].globalAyahNumbers.length;
+        ayah -= n;
+        skipped += n;
       }
       wird = wirds[i];
       if (i + 1 < wirds.length && random.nextBool()) wird = wird.joined(wirds[i + 1]);
       if (wird.globalAyahNumbers.first != avoid) break;
     }
-    return WirdView(QuizSource(wird), 0, [wird], 0);
+    return WirdView(QuizSource(wird, await _before(range.surah!, range.from - 1 + skipped)), 0, [wird], 0);
   }
 
   @override
