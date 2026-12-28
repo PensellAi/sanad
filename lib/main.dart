@@ -149,6 +149,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     if (_plan.memorizedGlobalAyahs.isEmpty) unawaited(_sync.setQuizSeen(DateTime.now()));
     _openingQuiz = quizDue(DateTime.now(), _plan, _sync.quizSeenAt);
     _guestDailyOpen();
+    unawaited(_sync.takeInvite());
     _loadCurrentSource();
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetUri, onError: (_) {});
     _widgetClicks = HomeWidget.widgetClicked.listen(_onWidgetUri, onError: (_) {});
@@ -179,6 +180,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       if (_pushTimer?.isActive ?? false) unawaited(_push());
       return;
     }
+    unawaited(_sync.takeInvite());
     // فتح التطبيق بعد ميعاد الاختبار. في التسميع والإعدادات قد يكون راجعاً من إذن أو تسجيل دخول، فلا نقاطعه
     final away = _leftAt == null ? Duration.zero : DateTime.now().difference(_leftAt!);
     if (_leftAt != null && !_loading && _chunks.isNotEmpty && !_shown.isQuiz && !_audio.isPlaying.value &&

@@ -18,7 +18,7 @@ class AccountCard extends StatefulWidget {
 class _AccountCardState extends State<AccountCard> {
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _invite = TextEditingController();
+  final _invite = TextEditingController(text: SyncService.instance.invite);
   bool _busy = false, _emailForm = false;
 
   @override

@@ -72,9 +72,17 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sanad/invite").setMethodCallHandler { call, result ->
+            if (call.method == "take") result.success(takeInvite(intent)) else result.notImplemented()
+        }
         Reminders.createChannels(this)
         askForNotificationsOnce()
         if (!AppUpdate.fromStore(this)) UpdateCheckJob.schedule(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -95,4 +103,12 @@ class MainActivity : FlutterActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 71)
         }
     }
+}
+
+/** كود الدعوة القادم من الموقع (sanad://invite?code=…)، مرة واحدة. */
+internal fun takeInvite(intent: Intent?): String? {
+    val uri = intent?.data ?: return null
+    if (uri.scheme != "sanad" || uri.host != "invite") return null
+    intent.data = null
+    return uri.getQueryParameter("code")?.takeIf { Regex("SANAD-[A-Z0-9]{4,12}").matches(it) }
 }

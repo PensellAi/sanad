@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/reciter.dart';
@@ -96,6 +97,15 @@ class SyncService {
   /// اختبارات مفاجئة عدّاها ولم تُحتسب بعد. منفصلة: رفضها لا يوقف نقاط الأوراد.
   int pendingQuizzes(String uid) => _prefs.getInt('sanad_pending_quizzes:$uid') ?? 0;
   Future<void> setPendingQuizzes(String uid, int n) => _prefs.setInt('sanad_pending_quizzes:$uid', n.clamp(0, 3));
+
+  /// كود دعوة وصل من الموقع مع أول فتح: يظهر جاهزاً في خانة الدعوة.
+  String get invite => _prefs.getString('sanad_invite') ?? '';
+  Future<void> takeInvite() async {
+    try {
+      final code = await const MethodChannel('sanad/invite').invokeMethod<String>('take');
+      if (code != null) await _prefs.setString('sanad_invite', code);
+    } catch (_) {} // منصة بلا القناة
+  }
 
   /// آخر مرة ظهر فيها اختبار على هذا الجهاز.
   DateTime? get quizSeenAt {

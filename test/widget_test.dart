@@ -597,6 +597,18 @@ void main() {
     expect(find.textContaining('اكتب إيميلك الأول'), findsOneWidget);
   });
 
+  testWidgets('كود الدعوة القادم من الموقع يظهر جاهزاً في خانة الدعوة', (t) async {
+    const channel = MethodChannel('sanad/invite');
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => 'SANAD-ABCD2345');
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await _boot(t, const WirdPlan(), [112]);
+    expect(SyncService.instance.invite, 'SANAD-ABCD2345');
+    CloudService.instance.available = true;
+    addTearDown(() => CloudService.instance.available = false);
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: AccountCard(signedIn: false)))));
+    expect(find.text('SANAD-ABCD2345'), findsOneWidget);
+  });
+
   testWidgets('كارت إذن المايك: يظهر بدون إذن، ويختفي بعد السماح أو الرجوع من الإعدادات', (t) async {
     var allowed = false, grant = false, asked = 0;
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('sanad/mic'), (c) async {

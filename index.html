@@ -207,6 +207,15 @@
     <!-- ==================== VIEW 1: DAILY WIRD & WIDGET ==================== -->
     <main id="homeView" class="space-y-4">
       <button id="updateBanner" type="button" class="hidden w-full rounded-2xl bg-emerald-deep text-white px-4 py-3 text-sm font-extrabold shadow-sm">هناك تحديث جديد — اضغط هنا</button>
+      <!-- لمن وصل برابط دعوة ولم يثبّت التطبيق بعد -->
+      <div id="installCard" class="hidden bg-white/95 rounded-2xl border border-gold-muted/35 p-4 shadow-sm space-y-3 text-center">
+        <p class="text-sm font-bold text-emerald-deep leading-relaxed">صاحبك عزمك على سند. ثبّته على موبايلك واحفظ وردك كل يوم.</p>
+        <a id="installApk" href="https://github.com/PensellAi/sanad/releases/latest/download/sanad.apk" class="hidden block w-full rounded-2xl bg-emerald-deep text-white px-4 py-3 text-sm font-extrabold">ثبّت التطبيق</a>
+        <button id="installIphone" type="button" class="hidden w-full rounded-2xl bg-emerald-deep text-white px-4 py-3 text-sm font-extrabold">ثبّت التطبيق</button>
+        <ol id="installSteps" class="hidden text-xs font-bold text-ink leading-relaxed space-y-1.5"></ol>
+        <a id="installOpen" class="hidden block w-full rounded-2xl bg-gold-light border border-gold-muted/50 text-emerald-deep px-4 py-2.5 text-sm font-extrabold">ثبّتّه؟ افتح سند</a>
+        <button id="installDone" type="button" class="hidden w-full text-sm font-bold text-muted underline">خلاص، ضفته</button>
+      </div>
       <div id="signInReminder" class="hidden bg-white/95 rounded-2xl border border-gold-muted/35 p-4 shadow-sm space-y-2.5 text-center">
         <p class="text-sm font-bold text-emerald-deep leading-relaxed">ما شاء الله على حفظك! سجّل دخولك عشان ما يضيعش لو غيّرت موبايلك.</p>
         <div class="flex items-center justify-center gap-2">
@@ -2454,6 +2463,46 @@
       if (refParam) localStorage.setItem('sanad_pending_ref', refParam.trim());
     } catch (e) {}
 
+    // ===== زر التثبيت لمن وصل بدعوة. يختفي بعد التثبيت =====
+    const APP_INSTALLED = 'sanad_app_installed';
+    let apkTapped = false;
+    const inviteCode = () => { try { return (/^SANAD-[A-Z0-9]{4,12}$/.exec(localStorage.getItem('sanad_pending_ref') || '') || [''])[0]; } catch (e) { return ''; } };
+    function renderInstall() {
+      const android = /Android/.test(navigator.userAgent), el = id => document.getElementById(id);
+      let done = installed();
+      try { done = done || !!localStorage.getItem(APP_INSTALLED); } catch (e) {}
+      el('installCard').classList.toggle('hidden', done || !inviteCode() || !(android || isApple));
+      el('installApk').classList.toggle('hidden', !android);
+      el('installOpen').classList.toggle('hidden', !android || !apkTapped);
+      // الكود ينتقل للتطبيق مع الفتح. لو لم يُثبّت بعد، المتصفح ينزّله من جديد
+      el('installOpen').href = `intent://invite?code=${inviteCode()}#Intent;scheme=sanad;package=com.sanad.app.sanad;S.browser_fallback_url=${encodeURIComponent(el('installApk').href)};end`;
+      el('installIphone').classList.toggle('hidden', !isApple);
+    }
+    function markInstalled() { try { localStorage.setItem(APP_INSTALLED, '1'); } catch (e) {} document.getElementById('installCard').classList.add('hidden'); }
+    // كروم على أندرويد يعرف هل التطبيق مثبّت (related_applications في manifest.json و asset_statements في التطبيق)
+    async function checkInstalled() {
+      if (document.hidden || !inviteCode() || !navigator.getInstalledRelatedApps) return;
+      try { if ((await navigator.getInstalledRelatedApps()).length) markInstalled(); } catch (e) {}
+    }
+    function showInstallSteps(steps) {
+      document.getElementById('installSteps').replaceChildren(...steps.map((t, i) => Object.assign(document.createElement('li'), { textContent: `${toAr(i + 1)}. ${t}` })));
+      document.getElementById('installSteps').classList.remove('hidden');
+    }
+    document.getElementById('installApk').addEventListener('click', () => {
+      apkTapped = true; renderInstall();
+      showInstallSteps(['استنى التحميل يخلص، وافتح الملف sanad.apk', 'لو الموبايل سألك، اسمح بالتثبيت من المتصفح', 'اضغط «تثبيت»، وارجع هنا وافتح سند']);
+    });
+    document.getElementById('installOpen').addEventListener('click', () => {
+      setTimeout(() => { if (document.hidden) markInstalled(); }, 1500); // التطبيق فتح
+    });
+    document.getElementById('installIphone').addEventListener('click', () => {
+      showInstallSteps([...(ownerUid ? [] : ['سجّل حسابك من هنا الأول، عشان دعوة صاحبك تتحسب']),
+        'من سفاري اضغط زرار المشاركة', 'اختار «إضافة إلى الشاشة الرئيسية»', 'افتح سند من الأيقونة الجديدة']);
+      document.getElementById('installDone').classList.remove('hidden');
+    });
+    document.getElementById('installDone').addEventListener('click', markInstalled);
+    document.addEventListener('visibilitychange', checkInstalled);
+
     // نفس توقيت السيرفر (UTC) لأن firestore.rules ترفض أي شهر غير الشهر الحالي.
     function monthKey() { return new Date().toISOString().slice(0, 7); }
 
@@ -2907,6 +2956,7 @@
     const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const installed = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     // off = لسه، on = شغالة، blocked = رفضها، install = آيفون من سفاري، none = المتصفح لا يدعمها
+    renderInstall(); checkInstalled();
     function pushState() {
       if (isApple && !installed()) return 'install';
       if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) return 'none';

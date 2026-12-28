@@ -104,6 +104,20 @@ jobs:
           if "ReminderReceiver" not in txt:
               txt = txt.replace("</application>", reminders + "\n    </application>", 1)
 
+          # رابط الدعوة من الموقع يفتح التطبيق بالكود، والموقع يعرف أن التطبيق مثبّت فيخفي زر التثبيت
+          invite = '''    <intent-filter>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <category android:name="android.intent.category.BROWSABLE" />
+                  <data android:scheme="sanad" android:host="invite" />
+              </intent-filter>
+          '''
+          site = '''        <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+          <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />'''
+          if 'android:host="invite"' not in txt:
+              txt = txt.replace("</activity>", invite + "</activity>", 1)
+              txt = txt.replace("</application>", site + "\n    </application>", 1)
+
           # نسخة واحدة فقط من التطبيق، حتى لا يعمل صوتان أو مايكان معاً
           txt = txt.replace('android:launchMode="singleTop"', 'android:launchMode="singleTask"')
 

@@ -9,6 +9,10 @@
   "background_color": "#FAF7F0",
   "theme_color": "#1B5E4A",
   "orientation": "portrait",
+  "prefer_related_applications": false,
+  "related_applications": [
+    { "platform": "play", "id": "com.sanad.app.sanad" }
+  ],
   "icons": [
     {
       "src": "./icon-192.png",
