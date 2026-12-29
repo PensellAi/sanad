@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sanad/models/quran_meta.dart';
 import 'package:sanad/models/wird_plan.dart';
+import 'package:sanad/screens/insights_screen.dart';
 import 'package:sanad/screens/wird_navigation.dart';
 import 'package:sanad/services/audio_service.dart';
 import 'package:sanad/services/mushaf.dart';
@@ -81,6 +84,32 @@ void main() {
     await again.init();
     await again.family(1);
     expect(asked, [1]);
+  });
+
+  testWidgets('تقاريري: كل رقم من الآيات المحفوظة نفسها', (t) async {
+    expect(jsonDecode(File('assets/quran/quran-v1.json').readAsStringSync())['juz'], juzStartAyahs);
+    List<int> r(int a, int b) => [for (var i = a; i <= b; i++) i];
+    final mushaf = Mushaf.instance!;
+    // من الناس لحد عبس، ومعاهم ٥ آيات من البقرة: ٤٨٣ آية، ولا جزء كامل
+    final mine = [...r(8, 12), ...r(5759, 6236)];
+    expect([countCompletedJuz(mine), countCompletedSurahs(mine)], [0, 35]);
+    expect([countCompletedJuz(r(5673, 6236)), countCompletedJuz(r(5674, 6236)), countCompletedJuz(r(1, 6236))], [1, 0, 30]);
+    void same((int, double) a, int lines, double percent) => expect([a.$1, a.$2], [lines, closeTo(percent, 1e-6)]);
+    same(mushaf.memorized(mine), 237, 2.6870748); // نفس نتيجة memorizedReport في index.html
+    same(mushaf.memorized(r(1, 6236)), 8820, 100);
+    same(mushaf.memorized([]), 0, 0);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: InsightsScreen(
+          memorized: mine, streakDays: 0, monthAyahs: 600, sharesCount: 0, weekWirds: List.filled(7, 0),
+          monthPoints: 0, totalPoints: 0, pointsNote: '', refCode: '',
+        ),
+      ),
+    ));
+    await t.pumpAndSettle();
+    String tile(String label) => t.widget<Text>(find.descendant(of: find.ancestor(of: find.text(label), matching: find.byType(Column)).first, matching: find.byType(Text)).at(1)).data!;
+    expect([for (final l in ['الآيات المحفوظة', 'السور المكتملة', 'الأجزاء المكتملة', 'الأسطر المحفوظة']) tile(l)], ['483', '35', '0', '237']);
+    expect(find.text('2.68٪'), findsOneWidget);
   });
 
   group('صفحة المصحف', () {

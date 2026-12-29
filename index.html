@@ -388,9 +388,9 @@
           <p class="text-[10px] text-muted">من ٣٠ جزء</p>
         </div>
         <div class="bg-white rounded-2xl border border-gold-muted/25 p-3.5 text-center shadow-sm">
-          <p class="text-[11px] font-bold text-muted">الأسطر المُنجَزة</p>
+          <p class="text-[11px] font-bold text-muted">الأسطر المحفوظة</p>
           <p id="insLines" class="text-2xl font-extrabold text-emerald-deep mt-1">٠</p>
-          <p class="text-[10px] text-muted">آيات كاملة</p>
+          <p class="text-[10px] text-muted">من سطور المصحف</p>
         </div>
       </div>
 
@@ -1206,7 +1206,7 @@
     // ===== صفحة المصحف (المقابل: lib/services/mushaf.dart و lib/widgets/mushaf_reader.dart) =====
     // mushaf-v1.json: لكل صفحة [عرض أطول سطر، ثم السطور]. '#n' اسم سورة، '*' بسملة، '=' سطر في النص.
     // باقي السطور: رمز لكل كلمة من خط الصفحة، و'|' قبل رقم الآية. ترتيب الكلمات هو نفس splitQuranWords.
-    const mz = { pages: null, starts: [], ayahPage: [], ayahs: [], shown: new Map(), fonts: new Map(), cur: 1, key: '', moved: false, played: 0, failed: false };
+    const mz = { pages: null, starts: [], ayahPage: [], ayahLines: [], ayahs: [], shown: new Map(), fonts: new Map(), cur: 1, key: '', moved: false, played: 0, failed: false };
     const mzEl = id => document.getElementById(id);
     const mzPageOf = ayah => mz.ayahPage[ayah] || 1;
     const MUSHAF_CACHE = 'sanad-mushaf-v1', mzFontUrl = p => `./assets/mushaf/p${p}.ttf`; // sw.js لا يحذفه مع التحديثات
@@ -1215,11 +1215,13 @@
       try {
         const [file, ayahs] = await Promise.all([fetchRetry('./assets/quran/mushaf-v1.json').then(r => r.json()), loadQuran()]);
         let ayah = 1, word = 0;
+        mz.ayahLines = [];
         file.pages.forEach((lines, i) => {
           mz.starts[i + 1] = [ayah, word];
           lines.slice(1).forEach(line => {
             if (line[0] === '#' || line[0] === '*') return;
-            line.replace('=', '').split(' ').forEach(t => {
+            line.replace('=', '').split(' ').forEach((t, _, all) => {
+              mz.ayahLines[ayah] = (mz.ayahLines[ayah] || 0) + 1 / all.length;
               if (!word) mz.ayahPage[ayah] ||= i + 1;
               if (t[0] === '|') { ayah++; word = 0; } else word++;
             });
@@ -1576,17 +1578,36 @@
       mzPaint(animateIdx);
     }
 
+    // كل أرقام الحفظ من قائمة الآيات المحفوظة نفسها، لا من عدّادات (المقابل: MemorizedReport في mushaf.dart).
+    // الجزء والسورة يكتملان بكل آياتهما، والنسبة والأسطر من سطور المصحف: آيات جزء عمّ قصيرة، فعدّ الآيات يكبّر النسبة.
+    let reportFor = null, report = null;
+    function memorizedReport() {
+      const text = String(state.stats.memorized || '');
+      if (!mz.pages) return { ayahs: countAyahs(text) };
+      if (reportFor === text) return report;
+      const known = new Set(), left = { juz: {}, surah: {} };
+      for (const m of text.matchAll(/(\d+)(?:-(\d+))?/g)) for (let i = +m[1]; i <= +(m[2] || m[1]) && i <= 6236; i++) known.add(i);
+      let lines = 0, total = 0;
+      mz.ayahs.forEach(a => {
+        const has = known.has(a.number), size = mz.ayahLines[a.number];
+        total += size; if (has) lines += size;
+        left.juz[a.juz] = (left.juz[a.juz] || 0) + !has;
+        left.surah[a.surah.number] = (left.surah[a.surah.number] || 0) + !has;
+      });
+      const done = o => Object.values(o).filter(n => !n).length;
+      reportFor = text;
+      return report = { ayahs: known.size, juz: done(left.juz), surahs: done(left.surah), lines: Math.floor(lines + 1e-6), pct: lines / total * 100 };
+    }
     function renderInsights() {
-      const qPct = ((state.stats.ayahsMemorized / 6236) * 100);
-      const juzDone = Math.floor(state.stats.ayahsMemorized / 208);
-      document.getElementById('insQuranPct').textContent = `${toAr(qPct.toFixed(2))}٪`;
+      const r = memorizedReport(), num = n => n === undefined ? '…' : toAr(n), qPct = r.pct || 0;
+      document.getElementById('insQuranPct').textContent = r.pct === undefined ? '…' : `${toAr((Math.floor(qPct * 100 + 1e-6) / 100).toFixed(2))}٪`;
       document.getElementById('insQuranBar').style.width = `${Math.max(2, Math.min(100, qPct))}%`;
       document.getElementById('insStreakDays').textContent = toAr(state.stats.streakDays);
-      document.getElementById('insAyahs').textContent = toAr(state.stats.ayahsMemorized);
-      document.getElementById('insSurahs').textContent = toAr(state.stats.surahsCompleted);
-      document.getElementById('insJuz').textContent = toAr(juzDone);
-      document.getElementById('insLines').textContent = toAr(state.stats.linesCompleted);
-      document.getElementById('insMonthCount').textContent = `${toAr(state.stats.monthAyahs)} آية`;
+      document.getElementById('insAyahs').textContent = toAr(r.ayahs);
+      document.getElementById('insSurahs').textContent = num(r.surahs);
+      document.getElementById('insJuz').textContent = num(r.juz);
+      document.getElementById('insLines').textContent = num(r.lines);
+      document.getElementById('insMonthCount').textContent = `${toAr(Math.min(state.stats.monthAyahs, r.ayahs))} آية`;
       document.getElementById('insMonthPoints').textContent = `${toAr(ownerUid ? state.stats.points[monthKey()] || 0 : state.stats.guestPoints)} الشهر ده`;
       document.getElementById('insTotalPoints').textContent = `إجمالي نقاطك من أول ما بدأت: ${toAr(totalPoints())}`;
       renderPointsNote();

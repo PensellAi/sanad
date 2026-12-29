@@ -10,11 +10,24 @@ const List<int> surahAyahCounts = [
   4, 7, 3, 6, 3, 5, 4, 5, 6,
 ];
 
+/// رقم أول آية في كل جزء.
+const List<int> juzStartAyahs = [
+  1, 149, 260, 386, 517, 641, 751, 900, 1042, 1201, 1328, 1479, 1649, 1803, 2030,
+  2215, 2484, 2674, 2876, 3215, 3386, 3564, 3733, 4090, 4265, 4511, 4706, 5105, 5242, 5673,
+];
+
 /// عدد السور التي حُفظت كل آياتها.
-int countCompletedSurahs(Iterable<int> memorizedGlobalAyahs) {
-  final memorized = memorizedGlobalAyahs.toSet();
+int countCompletedSurahs(Iterable<int> memorizedGlobalAyahs) => _countComplete(memorizedGlobalAyahs, surahAyahCounts);
+
+/// عدد الأجزاء التي حُفظت كل آياتها.
+int countCompletedJuz(Iterable<int> memorizedGlobalAyahs) => _countComplete(memorizedGlobalAyahs, [
+      for (var i = 0; i < 30; i++) (i == 29 ? 6237 : juzStartAyahs[i + 1]) - juzStartAyahs[i],
+    ]);
+
+int _countComplete(Iterable<int> ayahs, List<int> parts) {
+  final memorized = ayahs.toSet();
   var start = 1, completed = 0;
-  for (final count in surahAyahCounts) {
+  for (final count in parts) {
     var done = true;
     for (var id = start; id < start + count && done; id++) {
       done = memorized.contains(id);

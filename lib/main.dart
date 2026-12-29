@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' show Random, max;
+import 'dart:math' show Random;
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseException, User;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -29,7 +29,6 @@ import 'models/widget_theme.dart';
 import 'models/wird_plan.dart';
 import 'models/wird_source.dart';
 import 'models/cloud_progress.dart';
-import 'models/quran_meta.dart';
 
 Future<void> main() => runReported(() async {
       WidgetsFlutterBinding.ensureInitialized();
@@ -851,9 +850,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         onSignIn: () => setState(() => _tab = 4),
       ),
       InsightsScreen(
-        ayahsMemorized: _plan.totalCompletedAyahs,
-        surahsCompleted: max(countCompletedSurahs(_plan.memorizedGlobalAyahs), (_plan.sharedStats['surahsCompleted'] as num?)?.toInt() ?? 0),
-        linesCompleted: (_plan.sharedStats['linesCompleted'] as num?)?.toInt() ?? 0,
+        memorized: _plan.memorizedGlobalAyahs,
         weekWirds: _plan.weekWirds(DateTime.now()),
         monthPoints: _isGuest ? _plan.guestPoints : _plan.points[LeaderboardService.currentMonthKey()] ?? 0,
         totalPoints: _plan.totalPoints,

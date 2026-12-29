@@ -1,12 +1,12 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../models/quran_meta.dart';
 import '../services/leaderboard_service.dart';
+import '../services/mushaf.dart';
 
 class InsightsScreen extends StatelessWidget {
-  final int ayahsMemorized;
-  final int surahsCompleted;
-  final int linesCompleted;
+  final List<int> memorized; // أرقام الآيات المحفوظة: كل أرقام الحفظ منها، لا من عدّادات
   final int streakDays;
   final int monthAyahs;
   final int sharesCount;
@@ -18,9 +18,7 @@ class InsightsScreen extends StatelessWidget {
 
   const InsightsScreen({
     super.key,
-    required this.ayahsMemorized,
-    required this.surahsCompleted,
-    required this.linesCompleted,
+    required this.memorized,
     required this.streakDays,
     required this.monthAyahs,
     required this.sharesCount,
@@ -32,9 +30,13 @@ class InsightsScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final quranPct = (ayahsMemorized / 6236.0) * 100.0;
-    final juzCompleted = ayahsMemorized ~/ 208;
+  Widget build(BuildContext context) =>
+      FutureBuilder(future: Mushaf.load(), initialData: Mushaf.instance, builder: (context, s) => _page(context, s.data));
+
+  Widget _page(BuildContext context, Mushaf? mushaf) {
+    final ayahsMemorized = memorized.toSet().length;
+    final measured = mushaf?.memorized(memorized);
+    final quranPct = measured?.$2 ?? 0;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -57,7 +59,7 @@ class InsightsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                '${quranPct.toStringAsFixed(2)}٪',
+                measured == null ? '…' : '${((quranPct * 100 + 1e-6).floor() / 100).toStringAsFixed(2)}٪',
                 style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
@@ -86,9 +88,9 @@ class InsightsScreen extends StatelessWidget {
           childAspectRatio: 1.5,
           children: [
             _tile('الآيات المحفوظة', '$ayahsMemorized', 'من ٦٢٣٦'),
-            _tile('السور المكتملة', '$surahsCompleted', 'من ١١٤'),
-            _tile('الأجزاء المكتملة', '$juzCompleted', 'من ٣٠'),
-            _tile('الأسطر المُنجَزة', '$linesCompleted', 'آيات كاملة'),
+            _tile('السور المكتملة', '${countCompletedSurahs(memorized)}', 'من ١١٤'),
+            _tile('الأجزاء المكتملة', '${countCompletedJuz(memorized)}', 'من ٣٠'),
+            _tile('الأسطر المحفوظة', '${measured?.$1 ?? '…'}', 'من سطور المصحف'),
           ],
         ),
         const SizedBox(height: 12),
@@ -98,7 +100,7 @@ class InsightsScreen extends StatelessWidget {
             Text(pointsNote, style: const TextStyle(fontSize: 12, color: Color(0xFF9C7B37), fontWeight: FontWeight.w700)),
         ]),
         _card('إنجاز الأسبوع', '${weekWirds.fold(0, (a, b) => a + b)} ورد', [_weekBars()]),
-        _card('إنجاز الشهر', '$monthAyahs آية', [
+        _card('إنجاز الشهر', '${min(monthAyahs, ayahsMemorized)} آية', [
           const Text('لو كملت بمعدل وردك اليومي، تقدر تختم حوالي ١٠٠–١٢٠ سطر كل شهر بثبات من غير ضغط.', style: _body),
         ]),
         _card('شارك سند مع عيلتك وأصحابك', '$sharesCount سجّلوا', [

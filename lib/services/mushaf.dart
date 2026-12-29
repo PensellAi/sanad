@@ -38,6 +38,7 @@ class Mushaf {
   final List<Map<String, dynamic>> _ayahs;
   final List<(int, int)> _starts = []; // أول آية وأول كلمة في كل صفحة
   final List<int> _ayahPage = List.filled(6238, 1);
+  final List<double> _ayahLines = List.filled(6238, 0);
 
   Mushaf._(this._raw, this._ayahs) {
     var ayah = 1, word = 0;
@@ -45,7 +46,9 @@ class Mushaf {
       _starts.add((ayah, word));
       for (final line in page.skip(1).cast<String>()) {
         if (line[0] == '#' || line[0] == '*') continue;
-        for (final t in line.replaceFirst('=', '').split(' ')) {
+        final all = line.replaceFirst('=', '').split(' ');
+        for (final t in all) {
+          _ayahLines[ayah] += 1 / all.length;
           if (t[0] == '|') {
             ayah++;
             word = 0;
@@ -74,6 +77,16 @@ class Mushaf {
       }();
 
   static const pageCount = 604;
+
+  /// سطور المصحف التي تملؤها هذه الآيات، ونسبتها من المصحف كله (المقابل: memorizedReport في index.html).
+  /// ليست نسبة من عدد الآيات: آيات جزء عمّ قصيرة، فعدّها يكبّر النسبة.
+  (int lines, double percent) memorized(Iterable<int> ayahs) {
+    var lines = 0.0;
+    for (final a in ayahs.toSet()) {
+      if (a > 0 && a < 6237) lines += _ayahLines[a];
+    }
+    return ((lines + 1e-6).floor(), lines / _ayahLines.fold(0.0, (a, b) => a + b) * 100);
+  }
 
   int pageOf(int ayah) => ayah > 0 && ayah < 6237 ? _ayahPage[ayah] : 1;
 
