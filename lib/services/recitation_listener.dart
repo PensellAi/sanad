@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'error_reporter.dart';
+import 'mic_permission.dart';
 
 /// يبقي المايك شغالاً طول التسميع.
 ///
@@ -58,6 +59,7 @@ class RecitationListener {
     }
     if (!ok) _want = false;
     if (!_want) return ok;
+    unawaited(MicPermission.keepAwake(true));
     // إضافة المايك تتجاهل المستمعين في كل initialize بعد الأول، فتظل مربوطة بشاشة مغلقة.
     _speech.statusListener = _onStatus;
     _speech.errorListener = (e) => _onError(e.errorMsg);
@@ -72,6 +74,7 @@ class RecitationListener {
   }
 
   Future<void> stop() async {
+    if (_want) unawaited(MicPermission.keepAwake(false));
     _want = false;
     _session++;
     _reopen?.cancel();

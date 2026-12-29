@@ -906,7 +906,10 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       );
     }
     final reading = _tab < 2; // المصحف ياخد الشاشة كلها
-    return Scaffold(
+    return PopScope( // زرار الرجوع: لورد اليوم الأول، وبعدها يقفل التطبيق
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (popped, _) => popped ? null : _openTab(0),
+      child: Scaffold(
       appBar: reading ? null : AppBar(
         backgroundColor: const Color(0xFFFAF7F0),
         elevation: 0,
@@ -945,6 +948,6 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
           NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune, color: Color(0xFF1B5E4A)), label: 'الإعدادات'),
         ],
       ),
-    );
+    ));
   }
 }

@@ -9,6 +9,13 @@ class MicPermission {
   /// يعرض سؤال أندرويد، أو يفتح صفحة سند في الإعدادات لو أندرويد لم يعد يعرضه.
   static Future<bool> ask() => _call('ask');
 
+  /// الشاشة لا تنطفئ أثناء التسميع: من غير لمس الموبايل كانت تنطفئ ويقف المايك.
+  static Future<void> keepAwake(bool on) async {
+    try {
+      await _channel.invokeMethod<void>('awake', on);
+    } catch (_) {} // منصة بلا القناة
+  }
+
   // لا توجد قناة (الاختبارات): نترك إضافة المايك تسأل كعادتها
   static Future<bool> _call(String method) async {
     try {

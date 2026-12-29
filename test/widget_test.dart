@@ -689,6 +689,27 @@ void main() {
     expect(find.text('SANAD-ABCD2345'), findsOneWidget);
   });
 
+  testWidgets('زرار الرجوع: من أي صفحة لورد اليوم، ومن ورد اليوم يقفل التطبيق', (t) async {
+    await _boot(t, const WirdPlan(), [112]);
+    final closed = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      closed.add(c.method);
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    int tab() => t.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+    await t.tap(find.text('الإعدادات'));
+    await _settle(t);
+    expect(tab(), 4);
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(tab(), 0);
+    expect(closed, isNot(contains('SystemNavigator.pop')));
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(closed, contains('SystemNavigator.pop'));
+  });
+
   testWidgets('كارت إذن المايك: يظهر بدون إذن، ويختفي بعد السماح أو الرجوع من الإعدادات', (t) async {
     var allowed = false, grant = false, asked = 0;
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('sanad/mic'), (c) async {

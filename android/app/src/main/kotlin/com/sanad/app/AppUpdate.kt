@@ -1,8 +1,9 @@
 package com.sanad.app.sanad
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.os.Build
+import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.IOException
@@ -16,17 +17,13 @@ class UpdateFileProvider : FileProvider()
 object AppUpdate {
     internal var releases = "https://github.com/PensellAi/sanad/releases"
 
-    fun fromStore(context: Context): Boolean = try {
-        val pm = context.packageManager
-        val installer = if (Build.VERSION.SDK_INT >= 30) {
-            pm.getInstallSourceInfo(context.packageName).installingPackageName
-        } else {
-            @Suppress("DEPRECATION") pm.getInstallerPackageName(context.packageName)
-        }
-        installer == "com.android.vending"
-    } catch (_: Exception) {
-        false
-    }
+    /**
+     * نسخة Google Play مبنية من غير إذن تثبيت التطبيقات (build_apk.yml)، فلا تبحث عن تحديث أبداً،
+     * حتى لو ثبّتها فريق المراجعة من غير المتجر.
+     */
+    fun fromStore(context: Context): Boolean = @Suppress("DEPRECATION") context.packageManager
+        .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+        .requestedPermissions.orEmpty().none { it == Manifest.permission.REQUEST_INSTALL_PACKAGES }
 
     /** رقم الإصدار الجديد، أو null لو لا يوجد أحدث أو لا يوجد إنترنت. */
     fun available(context: Context): Int? {

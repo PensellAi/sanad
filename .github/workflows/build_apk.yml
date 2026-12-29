@@ -138,10 +138,10 @@ jobs:
       - run: flutter pub get
       - run: flutter test
       # أجهزة arm فقط (كل الموبايلات الحديثة)، ورقم الإصدار يزيد مع كل بناء حتى يقبل أندرويد التحديث
-      - run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }}
+      - run: flutter build apk --release --target-platform android-arm,android-arm64 --build-name 1.2.${{ github.run_number }} --build-number ${{ github.run_number }}
       # ملف Google Play: المتجر يحدّث نسخته بنفسه، ولا يقبل إذن تثبيت التطبيقات
       - run: sed -i '/REQUEST_INSTALL_PACKAGES/d' android/app/src/main/AndroidManifest.xml
-      - run: flutter build appbundle --release --build-number ${{ github.run_number }}
+      - run: flutter build appbundle --release --build-name 1.2.${{ github.run_number }} --build-number ${{ github.run_number }}
       # بدون مفتاح توقيع ثابت، كل بناء يُوقَّع بمفتاح مؤقت مختلف ولا يقبل التثبيت فوق نسخة سابقة.
       - name: Sign with the project key (when configured)
         id: sign

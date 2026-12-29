@@ -2101,8 +2101,17 @@
     }
 
     // cut: سنشغّل صوتاً أو نغادر، فلا ننتظر
+    // الشاشة لا تنطفئ أثناء التسميع (المقابل: MicPermission.keepAwake)
+    let screenLock = null;
+    async function keepAwake(on) {
+      try {
+        if (!on) { const old = screenLock; screenLock = null; if (old) await old.release(); return; }
+        const lock = await navigator.wakeLock.request('screen');
+        if (state.isListening && !screenLock) screenLock = lock; else await lock.release();
+      } catch (e) {} // متصفح لا يدعمها
+    }
     function stopListening(cut) {
-      state.isListening = false; mic.stale = true; mic.priming = 0;
+      state.isListening = false; keepAwake(false); mic.stale = true; mic.priming = 0;
       if (window.speechSynthesis && appleSpeech) speechSynthesis.cancel();
       showDeafMic(false);
       clearTimeout(mic.reopen); clearInterval(mic.watchdog);
@@ -2512,7 +2521,7 @@
       showOfflineMic(false); checkInternet();
       stopDemo(); stopAudio();
       try { player.removeAttribute('src'); player.load(); } catch (e) {} // الآيفون: يحرر الصوت للمايك
-      state.isListening = true; hearing.resumed = false; mic.failures = 0; mic.heard = false; mic.unheard = 0; mic.stuckAt = -1; setAudioSession('play-and-record');
+      state.isListening = true; hearing.resumed = false; mic.failures = 0; mic.heard = false; mic.unheard = 0; mic.stuckAt = -1; setAudioSession('play-and-record'); keepAwake(true);
       document.getElementById('mzDock').classList.add('on');
       document.getElementById('micStatus').textContent = 'جاري الاستماع...';
       const box = document.getElementById('transcriptBox'); box.textContent = 'سامعك… كمّل'; box.classList.remove('hidden');
