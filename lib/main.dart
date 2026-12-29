@@ -23,6 +23,7 @@ import 'services/push_service.dart';
 import 'services/reminders.dart';
 import 'services/sync_service.dart';
 import 'services/update_service.dart';
+import 'services/mushaf.dart';
 import 'services/quran_api_service.dart';
 import 'models/widget_theme.dart';
 import 'models/wird_plan.dart';
@@ -35,6 +36,7 @@ Future<void> main() => runReported(() async {
       await CloudService.instance.init();
       await SyncService.instance.init();
       unawaited(AudioStore.instance.init());
+      unawaited(MushafFonts.instance.init());
       runApp(const SanadApp());
     });
 
@@ -543,6 +545,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
 
   Future<void> _openRange(RangesSource source, {required bool play}) async {
     if (!play) await _audio.stop();
+    if (play && _tab == 1) setState(() => _tab = 0); // يسمعها والكلام ظاهر قدامه، مش في صفحة التسميع الفاضية
     if (await _open(() => WirdView.first(source)) && play && !_audio.isPlaying.value) await _play();
   }
 
@@ -612,6 +615,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   Future<void> _onWirdPlayed() async {
     if (!mounted || (_view == null && _chunks.isEmpty)) return _audio.stop();
     final run = _audio.run;
+    if (_tab == 1 && !_sync.repeatOne) return _audio.stop(); // في التسميع: الورد بس
     if (!_sync.repeatOne) {
       try {
         final next = await _shown.step(1, wrap: true);
@@ -649,9 +653,9 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     if (!mounted || _chunks.isEmpty || !today.samePlace(_today)) return;
     await _sync.pushWirdListToHomeWidget([for (final v in views) v.wird], idx);
     // ورد اليوم أولاً، ثم التالي، ثم السابق
-    unawaited(AudioStore.instance.keepReady([
-      for (final v in [...views.skip(idx), ...views.take(idx)]) ...v.wird.globalAyahNumbers,
-    ]));
+    final ayahs = [for (final v in [...views.skip(idx), ...views.take(idx)]) ...v.wird.globalAyahNumbers];
+    unawaited(MushafFonts.instance.keepReady(ayahs));
+    unawaited(AudioStore.instance.keepReady(ayahs));
   }
 
   Future<List<DailyWird>> _fetchChunks() async {
@@ -796,17 +800,18 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         pointsNote: _pointsNote,
         wird: _shown.wird,
         loading: _loading || _moving,
-        isMemorizedWird: _shown.wird.globalAyahNumbers.every((id) => _plan.memorizedGlobalAyahs.contains(id)),
         nav: _navigation,
         onTogglePlay: _toggleAudio,
         repeatOne: _sync.repeatOne,
         onRepeatOne: _setRepeatOne,
+        onAudioMode: (mode) => _onQuickSetting(_plan.copyWith(audioMode: mode)),
         onOpenRecitation: () => setState(() => _tab = 1),
         onPickTheme: _onPickTheme,
       ),
       _chunks.isEmpty ? unavailable : RecitationScreen(
         wird: _shown.wird,
         nav: _navigation,
+        theme: _plan.widgetTheme,
         loading: _moving,
         onTogglePlay: _toggleAudio,
         repeatOne: _sync.repeatOne,
@@ -859,8 +864,9 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         child: Scaffold(body: SafeArea(child: pages[1])),
       );
     }
+    final reading = _tab < 2; // المصحف ياخد الشاشة كلها
     return Scaffold(
-      appBar: AppBar(
+      appBar: reading ? null : AppBar(
         backgroundColor: const Color(0xFFFAF7F0),
         elevation: 0,
         title: Row(
@@ -880,11 +886,11 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
           ],
         ),
       ),
-      body: Column(children: [
+      body: SafeArea(top: reading, bottom: false, child: Column(children: [
         if (_tab == 0) const UpdateBanner(),
         if (_tab == 0 && _isGuest && _plan.totalCompletedAyahs > 0) SignInReminder(onSignIn: () => setState(() => _tab = 4)),
         Expanded(child: pages[_tab]),
-      ]),
+      ])),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         backgroundColor: Colors.white,

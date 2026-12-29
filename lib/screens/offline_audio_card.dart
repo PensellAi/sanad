@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/audio_store.dart';
+import '../services/mushaf.dart';
 import '../services/quran_api_service.dart';
 
 /// تنزيل التلاوة على الموبايل للتشغيل بدون إنترنت.
@@ -29,6 +31,7 @@ class _OfflineAudioCardState extends State<OfflineAudioCard> {
       return;
     }
     _cancelled = false;
+    unawaited(MushafFonts.instance.keepReady(ayahs)); // وصفحات المصحف معاها
     final ok = await _store.downloadAll(ayahs);
     if (_cancelled) return;
     messenger.showSnackBar(SnackBar(

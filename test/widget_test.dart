@@ -259,6 +259,36 @@ void main() {
     expect([player.urls.length, SanadAudioService.instance.isPlaying.value], [n, false]);
   });
 
+  testWidgets('في التسميع: التشغيل يشغّل الورد بس ويقف، ومع التكرار يعيده. و«شغّلها أسمعها» تفتح صفحة الورد', (t) async {
+    final player = _FakePlayer();
+    SanadAudioService.newPlayer = () => player;
+    await _boot(t, surah80.copyWith(memorizedGlobalAyahs: [1, 2, 3], audioMode: AudioMode.playMemorized), [80]);
+    final audio = SanadAudioService.instance;
+    await audio.stop();
+    await t.tap(find.text('التسميع'));
+    await t.pump();
+    RecitationScreen screen() => t.widget(find.byType(RecitationScreen));
+    Future<void> playWird() async {
+      screen().onTogglePlay();
+      await _settle(t);
+      expect(audio.current.value, 8001); // الورد نفسه، مش كل المحفوظ
+      await audio.endForTest();
+      await _settle(t);
+    }
+
+    await playWird();
+    expect([audio.isPlaying.value, screen().wird.globalAyahNumbers.first], [false, 8001]);
+    screen().onRepeatOne(true);
+    await _settle(t);
+    await playWird();
+    expect([audio.isPlaying.value, audio.current.value, screen().wird.globalAyahNumbers.first], [true, 8001, 8001]);
+    await audio.stop();
+    screen().onOpenRange(const RangesSource([AyahRange.surah(80, 3, 4)]), play: true);
+    await _settle(t);
+    expect([find.byType(HomeScreen).evaluate().length, _home(t).wird.globalAyahNumbers.first, audio.isPlaying.value], [1, 8003, true]);
+    await audio.stop();
+  });
+
   testWidgets('الودجت: قائمة الأوراد، وفتح الورد المعروض فيه', (t) async {
     await _boot(t, surah80, [79, 80, 81]);
     await _settle(t);
@@ -383,10 +413,10 @@ void main() {
     await t.pump();
     await t.tap(find.byIcon(Icons.mic).first);
     await _settle(t);
-    expect(find.byIcon(Icons.stop), findsOneWidget);
+    expect(find.byTooltip('وقف التسميع'), findsOneWidget);
     await networkError(); // نجرب التعرف الموجود على الموبايل
     await networkError();
-    expect([find.textContaining('جهازك مش متصل بالنت').evaluate().length, find.byIcon(Icons.stop).evaluate().length], [1, 0]);
+    expect([find.textContaining('جهازك مش متصل بالنت').evaluate().length, find.byTooltip('وقف التسميع').evaluate().length], [1, 0]);
     await t.tap(find.text('الورد اللي بعده'));
     await _settle(t);
     expect([find.textContaining('2 / 3').evaluate().length, find.textContaining('جهازك مش متصل بالنت').evaluate().length], [1, 0]);

@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import '../models/wird_plan.dart';
 import '../models/wird_source.dart';
+import '../models/widget_theme.dart';
 import '../services/audio_service.dart';
 import '../services/mic_permission.dart';
 import '../services/recitation_listener.dart';
 import '../services/recitation_matcher.dart';
+import '../services/mushaf.dart';
+import '../widgets/mushaf_reader.dart';
 import 'range_picker.dart';
 import 'wird_navigation.dart';
 
 class RecitationScreen extends StatefulWidget {
   final DailyWird wird;
   final WirdNavigation nav;
+  final WidgetTheme theme;
   final bool loading;
   final VoidCallback onTogglePlay;
   final bool repeatOne;
@@ -27,6 +31,7 @@ class RecitationScreen extends StatefulWidget {
     super.key,
     required this.wird,
     required this.nav,
+    this.theme = WidgetTheme.classic,
     required this.loading,
     required this.onTogglePlay,
     required this.repeatOne,
@@ -81,6 +86,11 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _checkMic();
+    if (Mushaf.instance == null) {
+      Mushaf.load().then((_) {
+        if (mounted) setState(() {});
+      }, onError: (_) {}); // الخطأ يظهر في صفحة المصحف نفسها
+    }
   }
 
   @override
@@ -173,7 +183,9 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   }
 
   List<Widget> _quizHead() {
-    final before = widget.before;
+    final before = widget.before, first = widget.wird.globalAyahNumbers.first, mushaf = Mushaf.instance;
+    // اللي قبله ظاهر في نفس الصفحة: لا نكرره
+    final onPage = before != null && mushaf != null && mushaf.pageOf(first - 1) == mushaf.pageOf(first);
     const gold = Color(0xFF9C7B37), green = Color(0xFF1B5E4A);
     return [
       const Text('وقت الاختبار', textAlign: TextAlign.center, style: TextStyle(color: green, fontSize: 22, fontWeight: FontWeight.w800)),
@@ -188,6 +200,8 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
       const SizedBox(height: 12),
       if (before == null)
         const Text('سمّع من أول السورة', textAlign: TextAlign.center, style: TextStyle(color: green, fontWeight: FontWeight.bold))
+      else if (onPage)
+        const Text('كمّل المكان الفاضي في الصفحة', textAlign: TextAlign.center, style: TextStyle(color: green, fontWeight: FontWeight.bold))
       else
         Container(
           padding: const EdgeInsets.all(16),
@@ -207,153 +221,46 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     ];
   }
 
+  Widget _banner() {
+    final last = !widget.nav.isToday && widget.nav.onNext == null;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B5E4A),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [BoxShadow(color: Color(0x5C0A281E), blurRadius: 26, offset: Offset(0, 10))],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(
+          widget.isQuiz ? 'ما شاء الله! خلصت الاختبار' : 'ما شاء الله، حفظته!',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFC5A059),
+            foregroundColor: const Color(0xFF14251E),
+            minimumSize: const Size(0, 46),
+            padding: const EdgeInsets.symmetric(horizontal: 26),
+          ),
+          onPressed: () => widget.onCompleted(hints: _usedHints),
+          child: Text(
+            widget.isQuiz ? 'ادخل على سند' : last ? 'خلصت، ارجع لورد اليوم' : 'الورد اللي بعده',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          ),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final total = _progress.total;
-    final pct = total == 0 ? 0.0 : _progress.revealed / total;
-    int wordCursor = 0;
-
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return LayoutBuilder(builder: (context, screen) => ListView(
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 16),
       children: [
-        if (widget.isQuiz) ..._quizHead() else ...[
-          widget.nav,
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF9C7B37), side: const BorderSide(color: Color(0xFFC5A059))),
-            onPressed: widget.loading ? null : () async {
-              await _stopListening();
-              await widget.onQuiz();
-            },
-            icon: const Icon(Icons.casino_outlined),
-            label: const Text('ابدأ اختبار مفاجئ من محفوظك', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-        const SizedBox(height: 10),
-        LinearProgressIndicator(
-          value: pct,
-          minHeight: 8,
-          borderRadius: BorderRadius.circular(99),
-          color: const Color(0xFF1B5E4A),
-          backgroundColor: const Color(0xFFE8F2EE),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFFCF7),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFC5A059), width: 1.4),
-          ),
-          child: Column(
-            children: [
-              Text(
-                widget.wird.surahTitle,
-                style: const TextStyle(color: Color(0xFF1B5E4A), fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              const SizedBox(height: 6),
-              if (widget.wird.showBasmalah) ...[
-                const Text(
-                  WirdRepository.basmalahText,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontFamily: 'Amiri', fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1B5E4A)),
-                ),
-                const SizedBox(height: 8),
-              ],
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 7,
-                runSpacing: 8,
-                children: [
-                  for (final tok in widget.wird.tokens)
-                    if (tok.ayahNumber != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFFF7F1E3),
-                          border: Border.all(color: const Color(0xFFC5A059)),
-                        ),
-                        child: Text(tok.ayahNumber!, style: const TextStyle(color: Color(0xFF1B5E4A), fontWeight: FontWeight.bold)),
-                      )
-                    else
-                      Builder(builder: (_) {
-                        final idx = wordCursor++;
-                        final isShown = idx < _progress.revealed;
-                        return AnimatedOpacity(
-                          duration: const Duration(milliseconds: 280),
-                          opacity: isShown ? 1 : 0,
-                          child: Text(
-                            tok.word!,
-                            style: TextStyle(
-                              fontFamily: 'Amiri',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: _progress.unsure.contains(idx) ? const Color(0xFF9C7B37) : const Color(0xFF1F2D27),
-                            ),
-                          ),
-                        );
-                      }),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (_progress.unsure.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          const Text(
-            'الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF9C7B37), fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-        ],
-        if (_listening) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8F2EE),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              _progress.pending.isEmpty ? 'سامعك… كمّل' : 'سمعتُ: ${_progress.pending}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF1B5E4A), fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-        const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (!widget.isQuiz) ValueListenableBuilder<bool>(
-              valueListenable: SanadAudioService.instance.isPlaying,
-              builder: (_, playing, __) {
-                return IconButton.filledTonal(
-                  onPressed: () async {
-                    await _stopListening();
-                    widget.onTogglePlay();
-                  },
-                  icon: Icon(playing ? Icons.stop : Icons.play_arrow),
-                  tooltip: 'تشغيل الورد',
-                );
-              },
-            ),
-            const SizedBox(width: 18),
-            FloatingActionButton.large(
-              backgroundColor: _listening ? const Color(0xFF9C7B37) : const Color(0xFF1B5E4A),
-              foregroundColor: Colors.white,
-              onPressed: _toggleListen,
-              child: Icon(_listening ? Icons.stop : Icons.mic),
-            ),
-            const SizedBox(width: 18),
-            FilledButton.tonal(
-              onPressed: _useHint,
-              child: Text(widget.isQuiz ? 'تلميح' : _hintsLeft > 0 ? 'تلميح ($_hintsLeft)' : 'إعادة'),
-            ),
-          ],
-        ),
+        if (widget.isQuiz) ...[..._quizHead(), const SizedBox(height: 10)],
         if (!_micAllowed) ...[
-          const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -382,9 +289,9 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
               ),
             ]),
           ),
+          const SizedBox(height: 10),
         ],
         if (_offline) ...[
-          const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -401,20 +308,59 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
               if (!widget.isQuiz && widget.nav.onNext != null) TextButton(onPressed: widget.nav.onNext, child: const Text('الورد اللي بعده')),
             ]),
           ),
+          const SizedBox(height: 10),
         ],
-        if (_progress.done && total > 0) ...[
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF1B5E4A),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            onPressed: () => widget.onCompleted(hints: _usedHints),
-            icon: const Icon(Icons.check_circle_outline),
-            label: Text(
-              widget.isQuiz ? 'ما شاء الله! خلصت الاختبار، ادخل على سند' : !widget.nav.isToday && widget.nav.onNext == null ? 'ما شاء الله! خلصت، ارجع لورد اليوم' : 'ما شاء الله! ادخل على الورد اللي بعده',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+        MushafReader(
+          height: MushafReader.heightFor(screen, above: widget.isQuiz ? 130 : 0),
+          wird: widget.wird,
+          nav: widget.nav,
+          theme: widget.theme,
+          loading: widget.loading,
+          isQuiz: widget.isQuiz,
+          onTogglePlay: () async {
+            await _stopListening();
+            widget.onTogglePlay();
+          },
+          repeatOne: widget.repeatOne,
+          onRepeatOne: widget.onRepeatOne,
+          reciting: Reciting(
+            revealed: _progress.revealed,
+            unsure: {..._progress.unsure},
+            listening: _listening,
+            heard: _progress.pending.isEmpty ? 'سامعك… كمّل' : 'سمعتُ: ${_progress.pending}',
+            hintLabel: widget.isQuiz ? 'تلميح' : _hintsLeft > 0 ? 'تلميح\n($_hintsLeft)' : 'إعادة',
+            onMic: _toggleListen,
+            onHint: _useHint,
+            banner: _progress.done && _progress.total > 0 ? _banner() : null,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 16, 10, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _below()),
+        ),
+      ],
+    ));
+  }
+
+  List<Widget> _below() => [
+        if (_progress.unsure.isNotEmpty) ...[
+          const Text(
+            'الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF9C7B37), fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (!widget.isQuiz) ...[
+          widget.nav,
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF9C7B37), side: const BorderSide(color: Color(0xFFC5A059))),
+            onPressed: widget.loading ? null : () async {
+              await _stopListening();
+              await widget.onQuiz();
+            },
+            icon: const Icon(Icons.casino_outlined),
+            label: const Text('ابدأ اختبار مفاجئ من محفوظك', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
         const SizedBox(height: 10),
@@ -426,7 +372,5 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
         }),
         if (widget.isQuiz && !_progress.done)
           TextButton(onPressed: widget.onLeaveQuiz, child: const Text('مش دلوقتي، ادخل على سند')),
-      ],
-    );
-  }
+      ];
 }

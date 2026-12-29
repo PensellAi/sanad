@@ -1,0 +1,240 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sanad/models/wird_plan.dart';
+import 'package:sanad/screens/wird_navigation.dart';
+import 'package:sanad/services/audio_service.dart';
+import 'package:sanad/services/mushaf.dart';
+import 'package:sanad/services/quran_api_service.dart';
+import 'package:sanad/widgets/mushaf_page.dart';
+import 'package:sanad/widgets/mushaf_reader.dart';
+
+Future<Uint8List> _bundled(int page) => File('assets/mushaf/p$page.ttf').readAsBytes();
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('كل كلمة في صفحات المصحف هي نفس كلمة التطبيق، بالترتيب', () async {
+    final mushaf = await Mushaf.load(), ayahs = await QuranApiService.instance.allAyahs();
+    var expected = 1, word = 0, words = 0, headers = 0, basmalas = 0;
+    for (var p = 1; p <= Mushaf.pageCount; p++) {
+      final page = mushaf.page(p);
+      expect(page.lines.length, p < 3 ? 8 : 15, reason: 'page $p');
+      for (final line in page.lines) {
+        if (line.surah > 0) {
+          expect([line.surah, word], [++headers, 0]);
+          expect(ayahs[expected - 1]['surah']['number'], line.surah);
+        }
+        if (line.basmalah) basmalas++;
+        for (final t in line.tokens) {
+          expect(t.ayah, expected, reason: 'page $p');
+          if (t.isEnd) {
+            expect(word, QuranApiService.instance.wordsOf(ayahs[expected - 1]).length, reason: 'ayah $expected');
+            expected++;
+            word = 0;
+          } else {
+            expect(t.word, word);
+            if (word == 0) expect([mushaf.pageOf(t.ayah), ayahs[t.ayah - 1]['page']], [p, p]);
+            expect(mushaf.pageOfWord(t.ayah, word), p);
+            word++;
+            words++;
+          }
+        }
+      }
+    }
+    expect([expected, headers, basmalas, words > 77000], [6237, 114, 112, true]); // الفاتحة بسملتها آية، والتوبة بدون
+  });
+
+  test('كل صفحة لها خط كامل', () async {
+    for (var p = 1; p <= Mushaf.pageCount; p++) {
+      expect(MushafFonts.complete(await _bundled(p)), isTrue, reason: 'p$p');
+    }
+    expect(MushafFonts.complete((await _bundled(5)).sublist(0, 20000)), isFalse);
+    expect(MushafFonts.complete(Uint8List(0)), isFalse);
+  });
+
+  test('خطوط الصفحات تنزل مرة واحدة، وتشتغل بعدها من غير نت', () async {
+    final dir = Directory.systemTemp.createTempSync('sanad_mushaf');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    var online = false;
+    final asked = <int>[];
+    MushafFonts make() => MushafFonts(directory: dir, fetch: (p) async {
+          asked.add(p);
+          if (!online) throw const SocketException('offline');
+          return _bundled(p);
+        });
+    final fonts = make();
+    await fonts.init();
+    await expectLater(fonts.family(50), throwsA(isA<SocketException>()));
+    online = true;
+    expect(await fonts.family(50), 'mushaf50'); // النت رجع
+    await fonts.keepReady([1, 8]); // الفاتحة وأول البقرة
+    online = false;
+    asked.clear();
+    final reopened = make();
+    await reopened.init();
+    expect([await reopened.family(50), await reopened.family(1), await reopened.family(2), asked], ['mushaf50', 'mushaf1', 'mushaf2', <int>[]]);
+    File('${dir.path}/p1.ttf').writeAsBytesSync([1, 2, 3]); // ملف تالف: ينزل تاني
+    online = true;
+    final again = make();
+    await again.init();
+    await again.family(1);
+    expect(asked, [1]);
+  });
+
+  group('صفحة المصحف', () {
+    late DailyWird wird;
+    var played = 0, memorized = 0, today = 0;
+    AudioMode? picked;
+    bool? repeat;
+
+    Future<void> show(WidgetTester t, {Reciting? reciting, bool isToday = true, DailyWird? of}) async {
+      MushafFonts.instance = MushafFonts(fetch: _bundled);
+      await t.runAsync(() async {
+        await Mushaf.load();
+        wird = of ?? (await QuranApiService.instance.fetchSurahChunks(17))[3];
+      });
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: MushafReader(
+            height: 560,
+            wird: wird,
+            nav: WirdNavigation(label: 'ورد اليوم', place: '', isToday: isToday, onPrev: null, onNext: null, onToday: () => today++),
+            onTogglePlay: () => played++,
+            repeatOne: false,
+            onRepeatOne: (v) => repeat = v,
+            audioMode: reciting == null ? AudioMode.repeatWird : null,
+            onAudioMode: (v) => picked = v,
+            onMemorized: () => memorized++,
+            reciting: reciting,
+          ),
+        ),
+      ));
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(() => Future.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    // خطوط الصفحات بتوصل أثناء الاختبار، وFlutter يعيد الرسم بعدها
+    void testPage(String name, Future<void> Function(WidgetTester) body) => testWidgets(name, (t) async {
+          await body(t);
+          await t.runAsync(() => Future.delayed(const Duration(milliseconds: 150)));
+          await t.pumpAndSettle();
+        });
+
+    int page(WidgetTester t) => (t.widget<PageView>(find.byType(PageView)).controller!.page! + 1).round();
+    String spoken(WidgetTester t) => t.widget<Semantics>(find.descendant(of: find.byType(MushafPageView), matching: find.byType(Semantics)).first).properties.label!;
+    double dock(WidgetTester t) => t.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+
+    testPage('يفتح على صفحة الورد، والتقليب والرجوع', (t) async {
+      await show(t);
+      final home = page(t);
+      expect(home, wird.pageNumber);
+      for (final w in wird.allWords) {
+        expect(spoken(t), contains(w));
+      }
+      expect(find.text('ارجع للورد'), findsNothing);
+      await t.tap(find.byTooltip('الصفحة التالية'));
+      await t.pumpAndSettle();
+      expect([page(t), find.text('ارجع للورد').evaluate().length], [home + 1, 1]);
+      await t.fling(find.byType(PageView), const Offset(300, 0), 1200); // من اليمين للشمال زي المصحف: التالية
+      await t.pumpAndSettle();
+      expect(page(t), home + 2);
+      await t.tap(find.text('ارجع للورد'));
+      await t.pumpAndSettle();
+      expect([page(t), today], [home, 0]);
+      await show(t, isToday: false);
+      await t.tap(find.text('ورد اليوم'));
+      expect(today, 1);
+    });
+
+    testPage('الأزرار خفيفة، تظهر مع اللمس وتخف بعد ٣ ثواني، وتتسحب', (t) async {
+      await show(t);
+      await t.pump(const Duration(seconds: 4));
+      expect(dock(t), .2);
+      final finger = await t.startGesture(const Offset(400, 300));
+      await t.pump(const Duration(seconds: 5));
+      expect(dock(t), 1);
+      await finger.up();
+      await t.pump(const Duration(seconds: 2));
+      expect(dock(t), 1);
+      await t.pump(const Duration(seconds: 2));
+      expect(dock(t), .2);
+      played = memorized = 0;
+      for (final text in ['تشغيل', 'حفظته']) { // على الجنب، ومن تحت
+        await t.tap(find.text(text).first);
+        await t.tap(find.text(text).last);
+      }
+      expect([played, memorized], [2, 2]);
+      final from = t.getTopLeft(find.byType(AnimatedOpacity)), at = page(t);
+      expect(from.dx, lessThan(10));
+      await t.drag(find.byIcon(Icons.check), const Offset(200, 0));
+      await t.pumpAndSettle();
+      expect([t.getTopLeft(find.byType(AnimatedOpacity)).dx > from.dx + 150, page(t)], [true, at]);
+      final mid = t.getTopLeft(find.byType(AnimatedOpacity));
+      await t.drag(find.byIcon(Icons.check), Offset(0, mid.dy > 200 ? -100 : 100));
+      await t.pumpAndSettle();
+      expect((t.getTopLeft(find.byType(AnimatedOpacity)).dy - mid.dy).abs(), greaterThan(60));
+    });
+
+    testPage('إعدادات التشغيل القديمة موجودة كلها', (t) async {
+      await show(t);
+      await t.tap(find.byTooltip('إعدادات التشغيل'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('كرّر نفس الورد'));
+      await t.tap(find.text('كل اللي حفظته'));
+      expect([repeat, picked], [true, AudioMode.playMemorized]);
+      await t.tap(find.text('تمام'));
+      await t.pumpAndSettle();
+      expect(find.text('إعدادات التشغيل'), findsNothing);
+    });
+
+    Reciting reciting(int n, {bool listening = false}) => Reciting(
+        revealed: n, unsure: const {}, listening: listening, heard: 'سامعك… كمّل', hintLabel: 'تلميح', onMic: () {}, onHint: () {});
+
+    testPage('التسميع: كلمات الورد مخفية وتظهر واحدة واحدة، والمايك وحده أثناء السماع', (t) async {
+      await show(t, reciting: reciting(0));
+      final first = wird.allWords.take(4).join(' ');
+      expect([spoken(t).contains(first), find.text('حفظته').evaluate().length, find.text('تشغيل').evaluate().length], [false, 0, 2]);
+      await show(t, reciting: reciting(4));
+      expect([spoken(t).contains(first), spoken(t).contains(wird.allWords[4])], [true, false]);
+      await show(t, reciting: reciting(4, listening: true));
+      await t.pump(const Duration(seconds: 4));
+      expect([dock(t), find.text('تلميح').evaluate().length, find.byIcon(Icons.mic).evaluate().length, find.text('سامعك… كمّل').evaluate().length], [.5, 0, 1, 1]);
+    });
+
+    testPage('الصفحة تتقلب مع الصوت، ومع الكلمة الجاية في التسميع', (t) async {
+      final mushaf = (await t.runAsync(Mushaf.load))!;
+      final chunks = (await t.runAsync(() => QuranApiService.instance.fetchSurahChunks(2)))!;
+      final i = List.generate(chunks.length - 1, (i) => i).firstWhere((i) => chunks[i].pageNumber != chunks[i + 1].pageNumber);
+      final two = chunks[i].joined(chunks[i + 1]); // زي اختبار على صفحتين
+      expect(mushaf.pageOf(two.globalAyahNumbers.last), two.pageNumber + 1);
+      addTearDown(() => SanadAudioService.instance.current.value = 0);
+      await show(t, of: two);
+      final from = page(t), ids = wird.globalAyahNumbers;
+      for (final a in ids) {
+        SanadAudioService.instance.current.value = a;
+        await t.pumpAndSettle();
+      }
+      expect(page(t), from + 1);
+      await show(t, of: two, reciting: reciting(0));
+      await t.pumpAndSettle();
+      expect(page(t), from);
+      await show(t, of: two, reciting: reciting(wird.allWords.length - 1));
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(page(t), from + 1);
+    });
+
+    testPage('خط لم ينزل: الصفحة تظهر بالخط العادي', (t) async {
+      await show(t);
+      MushafFonts.instance = MushafFonts(fetch: (_) async => throw const SocketException('offline'));
+      await t.tap(find.byTooltip('الصفحة التالية'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.byType(MushafPageView), findsOneWidget);
+    });
+  });
+}

@@ -44,122 +44,80 @@
     .splash-text { animation: splashFadeUp 0.9s ease 0.25s both; }
     @keyframes splashFadeUp { 0% { opacity: 0; transform: translateY(14px); } 100% { opacity: 1; transform: translateY(0); } }
 
-    .islamic-pattern {
-      background-image:
-        linear-gradient(135deg, rgba(197, 160, 89, 0.05) 25%, transparent 25%),
-        linear-gradient(225deg, rgba(197, 160, 89, 0.05) 25%, transparent 25%),
-        linear-gradient(45deg, rgba(197, 160, 89, 0.05) 25%, transparent 25%),
-        linear-gradient(315deg, rgba(197, 160, 89, 0.05) 25%, transparent 25%);
-      background-size: 28px 28px;
-      background-position: 0 0, 0 14px, 14px -14px, -14px 0;
-    }
+    /* ===== صفحة المصحف (المقابل: lib/widgets/mushaf_reader.dart) ===== */
+    #reader { --w: #08784F; --t: rgba(8,120,79,.12); --frame: #C5A059; --band: #FFFDF7;
+      position: relative; width: 100%; max-width: 520px; margin-inline: auto; display: flex; flex-direction: column; touch-action: pan-x pan-y; }
+    #reader.theme-emerald { --frame: #1B5E4A; --band: #DDEBE4; }
+    #reader.theme-gold { --frame: #9C7B37; --band: #F2E4C2; }
+    #reader.theme-turquoise { --frame: #0F7C8A; --band: #D3EEEC; }
+    #reader.theme-night { --frame: #2B3A78; --band: #DDE1F3; }
+    #mzPages { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+    #mzPages::-webkit-scrollbar { display: none; }
+    .mz-page { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; display: flex; justify-content: center; padding: 0 1px; }
+    .mz-sheet { flex: 1; min-width: 0; background: #FFFDF7; border: 1.5px solid var(--frame); outline: 1px solid #E4D3A6; outline-offset: -5px; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; }
+    .mz-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #8A6A2B; line-height: 18px; padding: 0 4px; border-radius: 4px; background: var(--band); flex: none; }
+    /* خط المصحف لا يقبل التعريض: bold يكسر رسم الكلمات */
+    .mz-text { font-weight: 400; font-synthesis: none; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; color: #1B1B17; user-select: none; -webkit-user-select: none; width: 100%; margin-inline: auto; }
+    .mz-line { position: relative; display: flex; justify-content: space-between; align-items: center; flex: 0 1 var(--lh); min-height: 0; white-space: nowrap; line-height: 1; }
+    .mz-line.mid { justify-content: center; }
+    .mz-line > span { position: relative; z-index: 1; transition: color .3s, opacity .3s; }
+    .mz-hl { position: absolute; top: 3%; bottom: 3%; background: var(--t); border-radius: 8px; }
+    .mz-surah { justify-content: center; background: linear-gradient(90deg, #EBD9AC, #F9F0D8, #EBD9AC); border: 1.5px solid #C5A059; border-radius: 7px; font: 700 19px/1 Amiri, serif; color: #1B5E4A; margin: 2px 0; }
+    .mz-basmala { justify-content: center; font: 700 21px/1 Amiri, serif; }
+    .mz-text.plain .mz-line { font-family: Amiri, 'Traditional Arabic', serif; font-weight: 700; }
+    .mz-text.waiting .mz-line > span { visibility: hidden; }
+    #reader .d { color: var(--w); }
+    #reader.playing .d:not(.v) { opacity: .55; }
+    #reader.blank .d { color: #1B1B17; }
+    #reader.blank .d.h { color: transparent; }
+    #reader.blank .d.n { color: #8A6A2B; }
+    #reader.blank .d.un { color: #B07700; }
+    #reader.blank .d.pk { color: rgba(138,106,43,.5); }
+    #reader.blank .d.now { color: var(--w); }
+    #reader.blank .mz-hl { background: #FBF3DD; box-shadow: inset 0 -1.5px 0 #DCC591; }
+    #mzFoot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 4px 0; }
+    #mzFoot > div { display: flex; gap: 5px; align-items: center; }
+    #mzFoot button { height: 46px; border-radius: 23px; font-size: 14px; font-weight: 700; color: #1B5E4A; white-space: nowrap; }
+    #mzFoot .ar { width: 40px; font-size: 26px; line-height: 1; background: #E8F2EE; }
+    #mzNo { font-size: 13px; font-weight: 700; color: #8A6A2B; white-space: nowrap; }
+    #mzFoot #mzBack { background: #C5A059; color: #1F2D27; padding: 0 9px; font-size: 13px; }
+    #mzFoot:has(#mzBack:not(.hidden)) .play-btn svg { display: none; }
+    #mzFoot #widgetMemorizedBtn { background: #1B5E4A; color: #fff; padding: 0 15px; }
+    #mzFoot .play-btn { background: #F3E3B9; color: #4A3710; padding: 0 13px; display: flex; align-items: center; gap: 5px; }
+    #mzFoot #mzSet { width: 42px; background: #E8F2EE; display: grid; place-items: center; }
+    /* الأزرار اللي على الشمال: خفيفة، وتوضح مع لمس الشاشة */
+    #mzDock { position: absolute; z-index: 5; left: 4px; top: 60px; background: rgba(255,253,247,.96); border: 1px solid #DCC591; border-radius: 36px; padding: 7px; display: flex; flex-direction: column; align-items: center; gap: 7px; box-shadow: 0 6px 18px rgba(30,40,30,.2); touch-action: none; opacity: .2; transition: opacity .45s; }
+    #mzDock.on { opacity: .5; }
+    #mzDock.lit, #mzDock:focus-within:has(:focus-visible) { opacity: 1; transition-duration: .12s; }
+    #mzDock button { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; align-content: center; font-size: 11px; font-weight: 700; line-height: 1.1; color: #1B5E4A; background: #E8F2EE; }
+    #mzDock svg { display: block; }
+    #mzDock .green { background: #1B5E4A; color: #fff; }
+    #mzDock .play-btn { background: #F3E3B9; color: #4A3710; }
+    #mzDock.on #micBtn { background: #B3392B; animation: mzPulse 1.2s infinite; }
+    #mzDock.on #hintBtn, #mzDock.on .play-btn { display: none; }
+    @keyframes mzPulse { 50% { box-shadow: 0 0 0 9px rgba(179,57,43,.22); } }
+    #mzCount { white-space: nowrap; padding: 0 3px; font-size: 12px; font-weight: 700; color: #8A6A2B; cursor: grab; }
+    #transcriptBox { position: absolute; z-index: 4; top: 9px; left: 12px; right: 12px; height: 18px; line-height: 18px; background: #E8F2EE; color: #1B5E4A; border-radius: 4px; font-size: 12px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+    #completionBanner { position: absolute; z-index: 6; left: 14px; right: 14px; background: #1B5E4A; color: #fff; border-radius: 20px; padding: 14px; text-align: center; box-shadow: 0 10px 26px rgba(10,40,30,.36); }
+    #nextWirdBtn { margin-top: 8px; background: #C5A059; color: #14251E; border-radius: 24px; min-height: 44px; padding: 0 26px; font-size: 15px; font-weight: 800; }
+    #mzError { position: absolute; inset: 0 0 53px; z-index: 6; background: #FFFDF7; border: 1.5px solid #C5A059; border-radius: 6px; display: grid; place-content: center; padding: 20px; }
+    #mzSheet { position: fixed; inset: 0; z-index: 40; background: rgba(15,30,24,.5); display: flex; align-items: flex-end; justify-content: center; }
+    #mzSheet > div { background: #FFFDF7; width: 100%; max-width: 520px; border-radius: 22px 22px 0 0; padding: 16px 16px calc(22px + env(safe-area-inset-bottom)); display: grid; gap: 10px; max-height: 92%; overflow-y: auto; }
+    #mzSheet label { display: flex; gap: 10px; align-items: center; min-height: 46px; font-size: 15px; font-weight: 700; }
+    #mzSheet input { width: 21px; height: 21px; accent-color: #1B5E4A; flex: none; }
+    #reader .hidden, #mzSheet.hidden { display: none !important; }
+    @media (max-width: 640px) { body[data-tab=home] header, body[data-tab=recite] header { display: none; } #reader { width: calc(100% + 20px); margin-inline: -10px; } }
+    @media (max-width: 374px) { #mzFoot .play-btn svg { display: none; } #mzFoot { gap: 3px; } #mzFoot button { font-size: 13px; } #mzFoot .ar { width: 34px; } #mzFoot #mzSet { width: 36px; } #mzFoot #widgetMemorizedBtn { padding: 0 11px; } #mzFoot .play-btn { padding: 0 11px; } }
+    @media (prefers-reduced-motion: reduce) { #reader *, #reader { animation: none !important; transition: none !important; } }
 
-    .mushaf-card {
-      background: linear-gradient(180deg, #FFFCF7 0%, #FAF5EA 100%);
-      border: 1.5px solid rgba(197, 160, 89, 0.55);
-      box-shadow: 0 14px 36px -14px rgba(27, 94, 74, 0.16), inset 0 0 0 4px #FFFCF7, inset 0 0 0 5px rgba(197, 160, 89, 0.25);
-      position: relative;
-      transition: background 0.3s ease, border-color 0.3s ease;
-    }
-    .mushaf-card.theme-emerald {
-      background: linear-gradient(180deg, #164939 0%, #10382C 100%);
-      border-color: rgba(197, 160, 89, 0.72);
-      box-shadow: 0 14px 36px -14px rgba(16, 56, 44, 0.45), inset 0 0 0 4px #164939, inset 0 0 0 5px rgba(197, 160, 89, 0.38);
-      color: #FAF7F0;
-    }
-    .mushaf-card.theme-emerald .widget-mushaf-line { color: #FAF7F0; border-bottom-color: rgba(197, 160, 89, 0.28); }
-    .mushaf-card.theme-emerald .widget-header-title { color: #F7E7C4; }
-    .mushaf-card.theme-gold {
-      background: linear-gradient(180deg, #FBF4E4 0%, #F2E4C2 100%);
-      border-color: #9C7B37;
-      box-shadow: 0 14px 36px -14px rgba(156, 123, 55, 0.28), inset 0 0 0 4px #FBF4E4, inset 0 0 0 5px rgba(156, 123, 55, 0.35);
-    }
-
-    .mushaf-card.theme-turquoise {
-      background: linear-gradient(180deg, #0F5C6B 0%, #0A3F4C 100%);
-      border-color: #8FD3CF;
-      box-shadow: 0 14px 36px -14px rgba(10, 63, 76, 0.5), inset 0 0 0 4px #0F5C6B, inset 0 0 0 5px rgba(143, 211, 207, 0.45);
-      color: #F2FBFA;
-    }
-    .mushaf-card.theme-turquoise .widget-mushaf-line { color: #F2FBFA; border-bottom-color: rgba(143, 211, 207, 0.28); }
-    .mushaf-card.theme-turquoise .widget-header-title { color: #CDEFEA; }
-    .mushaf-card.theme-night {
-      background: radial-gradient(circle at 80% 0%, #2B3A78 0%, #151C42 55%, #0D1230 100%);
-      border-color: #E3C27A;
-      box-shadow: 0 16px 40px -14px rgba(13, 18, 48, 0.6), inset 0 0 0 4px #1A2350, inset 0 0 0 5px rgba(227, 194, 122, 0.55);
-      color: #FBF6E9;
-    }
-    .mushaf-card.theme-night .widget-mushaf-line { color: #FBF6E9; border-bottom-color: rgba(227, 194, 122, 0.28); }
-    .mushaf-card.theme-night .widget-header-title { color: #F3DDA6; }
-
-    .mushaf-card.theme-emerald .basmalah-line { color: #F7E7C4 !important; }
-    .mushaf-card.theme-turquoise .basmalah-line { color: #CDEFEA !important; }
-    .mushaf-card.theme-night .basmalah-line { color: #F3DDA6 !important; }
-
-    .corner-ornament { position: absolute; width: 18px; height: 18px; pointer-events: none; opacity: 0.65; }
-    .corner-tl { top: 7px; left: 7px; transform: rotate(90deg); }
-    .corner-tr { top: 7px; right: 7px; transform: rotate(180deg); }
-    .corner-bl { bottom: 7px; left: 7px; }
-    .corner-br { bottom: 7px; right: 7px; transform: rotate(270deg); }
-
-    .mushaf-line {
-      font-family: 'Amiri', 'Traditional Arabic', serif;
-      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
-      gap: 0.12em 0.3em; min-height: 3.1rem; padding: 0.4rem 0.5rem;
-      border-bottom: 1px solid rgba(197, 160, 89, 0.24);
-      line-height: 2.0; font-size: clamp(1.16rem, 2.75vw, 1.55rem); font-weight: 700; text-align: center;
-    }
-    .mushaf-line:last-child { border-bottom: none; }
-
-    .widget-mushaf-line {
-      font-family: 'Amiri', 'Traditional Arabic', serif;
-      line-height: 1.95; font-size: clamp(1.04rem, 2.55vw, 1.35rem); font-weight: 700;
-      color: #1F2D27; padding: 0.38rem 0.25rem;
-      border-bottom: 1px dashed rgba(197, 160, 89, 0.26); text-align: center;
-    }
-    .widget-mushaf-line:last-child { border-bottom: none; }
-
-    .recite-word { display: inline-block; transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1); border-radius: 6px; padding: 0 2px; }
-    .recite-word.hidden-slot { opacity: 0; transform: translateY(5px); color: transparent; user-select: none; pointer-events: none; }
-    .recite-word.peek-slot { opacity: 0.45; color: #9C7B37; background-color: rgba(197, 160, 89, 0.16); user-select: none; }
-    .recite-word.revealed { opacity: 1; color: #1F2D27; }
-    .recite-word.revealed.unsure { color: #9C7B37; }
-    .recite-word.just-revealed { color: #1B5E4A; animation: wordGlow 0.9s ease forwards; }
-    @keyframes wordGlow { 0% { opacity: 0; transform: translateY(6px) scale(1.06); background-color: rgba(197, 160, 89, 0.24); } 55% { opacity: 1; transform: translateY(0) scale(1.02); background-color: rgba(27, 94, 74, 0.12); } 100% { opacity: 1; transform: translateY(0) scale(1); background-color: transparent; } }
-
-    .ayah-badge {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-width: 1.7em; height: 1.7em; border: 1.5px solid #C5A059;
-      background-color: #F7F1E3; color: #1B5E4A; border-radius: 9999px;
-      font-size: 0.72em; line-height: 1; padding: 0 4px; font-family: 'Amiri', serif;
-      box-shadow: 0 2px 5px rgba(197, 160, 89, 0.2); vertical-align: middle; margin: 0 3px;
-    }
-
-    .mic-btn { position: relative; transition: transform 0.2s ease; }
-    .mic-btn:active { transform: scale(0.95); }
-    .mic-ring { position: absolute; inset: -10px; border-radius: 9999px; border: 2px solid rgba(27, 94, 74, 0.35); opacity: 0; pointer-events: none; }
-    .mic-listening .mic-ring { animation: micPulse 1.6s ease-out infinite; }
-    .mic-listening .mic-ring.ring-2 { animation-delay: 0.8s; }
-    @keyframes micPulse { 0% { transform: scale(0.88); opacity: 0.7; } 100% { transform: scale(1.42); opacity: 0; } }
-
-    .phone-frame { background: linear-gradient(180deg, #E8EFEA 0%, #D9E4DC 55%, #CFDCD3 100%); border: 8px solid #1F2D27; border-radius: 38px; box-shadow: 0 22px 48px -18px rgba(20, 40, 32, 0.32); }
-    .phone-notch { width: 96px; height: 18px; background-color: #1F2D27; border-radius: 9999px; margin: 0 auto; }
     .progress-fill { background: linear-gradient(90deg, #C5A059 0%, #1B5E4A 100%); transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
 
-    .wave-bar { width: 3px; background-color: #1B5E4A; border-radius: 999px; height: 6px; }
-    .listening-active .wave-bar { animation: soundWave 0.9s ease-in-out infinite; }
-    .listening-active .wave-bar:nth-child(2) { animation-delay: 0.15s; }
-    .listening-active .wave-bar:nth-child(3) { animation-delay: 0.3s; }
-    .listening-active .wave-bar:nth-child(4) { animation-delay: 0.45s; }
-    .listening-active .wave-bar:nth-child(5) { animation-delay: 0.2s; }
-    @keyframes soundWave { 0%, 100% { height: 6px; } 50% { height: 22px; } }
-
     .toast-enter { animation: toastSlide 0.3s ease forwards; }
-    @keyframes toastSlide { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @keyframes toastSlide { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
   </style>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body class="text-ink antialiased">
+<body data-tab="home" class="text-ink antialiased">
 
   <!-- SPLASH SCREEN -->
   <div id="splashScreen" role="presentation">
@@ -230,6 +188,33 @@
           <button id="pushLaterBtn" type="button" class="rounded-2xl px-4 py-2 text-sm font-bold text-muted">بعدين</button>
         </div>
       </div>
+      <div id="loadingBanner" class="hidden text-center text-xs font-bold text-emerald-deep bg-emerald-soft border border-emerald-deep/20 py-2 px-4 rounded-full mx-auto w-fit">
+        جاري تحميل الآيات من المصحف...
+      </div>
+      <div id="homeReader">
+        <!-- صفحة المصحف: نفس العنصر يتنقل بين «الورد» و«التسميع» -->
+        <section id="reader" aria-label="صفحة المصحف">
+          <div id="mzPages"></div>
+          <div id="transcriptBox" class="hidden" role="status"></div>
+          <div id="mzError" class="hidden"></div>
+          <div id="mzDock">
+            <span id="mzCount"></span>
+            <button id="mzMem" type="button" class="green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>حفظته</button>
+            <button id="micBtn" type="button" class="green" aria-label="ابدأ التسميع"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></button>
+            <button type="button" class="play-btn"></button>
+            <button id="hintBtn" type="button">تلميح</button>
+          </div>
+          <div id="completionBanner" class="hidden">
+            <b id="completionTitle" class="block text-lg">ما شاء الله، حفظته!</b>
+            <p id="completionText" class="text-xs font-semibold"></p>
+            <button id="nextWirdBtn" type="button">الورد اللي بعده</button>
+          </div>
+          <div id="mzFoot">
+            <div><button id="mzPrev" type="button" class="ar" aria-label="الصفحة السابقة">›</button><span id="mzNo"></span><button id="mzBack" type="button" class="hidden">ارجع للورد</button><button id="mzNext" type="button" class="ar" aria-label="الصفحة التالية">‹</button></div>
+            <div><button id="widgetMemorizedBtn" type="button">حفظته</button><button type="button" class="play-btn"></button><button id="mzSet" type="button" aria-label="إعدادات التشغيل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>
+          </div>
+        </section>
+      </div>
       <!-- Daily Motivational Quote Banner -->
       <div class="bg-gradient-to-l from-emerald-soft via-white to-gold-light rounded-2xl border border-gold-muted/30 px-4 py-3 flex items-center gap-3">
         <div class="w-8 h-8 rounded-full bg-gold-muted/20 text-gold-dark flex items-center justify-center shrink-0 font-bold text-sm">✦</div>
@@ -241,11 +226,8 @@
           <span class="w-2 h-2 rounded-full bg-gold-muted shrink-0"></span>
           <span id="planSummaryText" class="truncate">الخطة: السور الصغيرة · سورة الإخلاص</span>
         </div>
+        <span id="reminderChip" class="shrink-0 text-muted"></span>
         <span id="streakBadge" class="text-gold-dark bg-gold-light border border-gold-muted/35 px-2.5 py-0.5 rounded-full shrink-0">السلسلة: ٠ يوم</span>
-      </div>
-
-      <div id="loadingBanner" class="hidden text-center text-xs font-bold text-emerald-deep bg-emerald-soft border border-emerald-deep/20 py-2 px-4 rounded-full mx-auto w-fit">
-        جاري تحميل الآيات من المصحف...
       </div>
 
       <div class="bg-white/85 rounded-2xl border border-gold-muted/25 p-3 space-y-2.5">
@@ -255,66 +237,6 @@
           <button type="button" data-move="1" class="px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">التالي ←</button>
         </div>
         <button type="button" class="nav-today hidden w-full py-2 rounded-full text-white text-xs font-extrabold" style="background:#C5A059">ارجع لورد اليوم</button>
-        <div class="flex items-center justify-between gap-2">
-          <button type="button" class="play-btn px-4 py-2 rounded-full bg-gold-light border border-gold-muted/50 text-ink text-xs font-bold"></button>
-          <label class="flex items-center gap-2 text-xs font-bold text-ink"><input type="checkbox" class="repeat-one"> كرّر نفس الورد</label>
-        </div>
-      </div>
-      <div class="flex flex-col items-center">
-        <div class="phone-frame w-full max-w-[490px] px-4 pt-3 pb-4">
-          <div class="phone-notch mb-2.5"></div>
-          <div class="flex items-center justify-between text-[11px] font-bold text-ink/70 px-2 mb-2.5">
-            <span>9:41</span>
-            <span id="reminderChip">تذكير: بعد الفجر</span>
-            <span>100%</span>
-          </div>
-
-          <div id="widgetCard" class="mushaf-card rounded-3xl px-5 py-4 islamic-pattern shadow-lg">
-            <svg class="corner-ornament corner-tl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
-            <svg class="corner-ornament corner-tr" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
-            <svg class="corner-ornament corner-bl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
-            <svg class="corner-ornament corner-br" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
-
-            <div class="flex items-center justify-between border-b border-gold-muted/25 pb-2 mb-2.5 px-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="widget-header-title text-base font-extrabold text-emerald-deep shrink-0">سند</span>
-                <span id="widgetMeta" class="text-[11px] font-bold text-gold-dark bg-gold-light px-2.5 py-0.5 rounded-full border border-gold-muted/30 truncate">سورة الإخلاص · ص ٦٠٤</span>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <svg class="w-4 h-4 text-gold-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
-                  <path d="m9.5 13.5 1.8 1.8 3.2-3.6"/>
-                </svg>
-              </div>
-            </div>
-
-            <div id="widgetLines" class="py-1.5 space-y-0.5"></div>
-
-            <div class="mt-3 pt-2.5 border-t border-gold-muted/25 flex items-center justify-between gap-3 px-2">
-              <button id="widgetMemorizedBtn" type="button"
-                class="px-5 py-2 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white text-sm font-bold shadow-md shadow-emerald-deep/20 active:scale-95 flex items-center gap-1.5 shrink-0">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                <span>حفظتها</span>
-              </button>
-              <div class="flex-1">
-                <div class="flex items-center justify-between text-[10px] font-bold opacity-80 mb-1">
-                  <span id="widgetChunkInfo">الورد ١ / ١</span>
-                  <span id="widgetProgressPct">٠٪</span>
-                </div>
-                <div class="w-full h-2 rounded-full bg-black/10 overflow-hidden">
-                  <div id="widgetProgressBar" class="progress-fill h-full rounded-full" style="width: 0%;"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-3.5 flex justify-center">
-            <button id="openReciteFromHomeBtn" type="button"
-              class="px-5 py-2 rounded-full bg-white/95 hover:bg-white border border-emerald-deep/25 text-emerald-deep text-xs font-bold shadow-sm flex items-center gap-1.5">
-              <span>ابدأ تسميع الورد (الصفحة الفارغة)</span>
-            </button>
-          </div>
-        </div>
       </div>
     </main>
 
@@ -324,6 +246,7 @@
       <div id="quizHead" class="hidden space-y-2.5 text-center">
         <h2 class="text-2xl font-extrabold text-emerald-deep">وقت الاختبار</h2>
         <p id="quizNote" class="text-xs font-bold leading-relaxed" style="color:#9C7B37"></p>
+        <p id="quizGo" class="text-sm font-bold text-emerald-deep">كمّل المكان الفاضي في الصفحة</p>
         <p id="quizFromStart" class="text-sm font-bold text-emerald-deep">سمّع من أول السورة</p>
         <div id="quizBefore" class="rounded-2xl bg-emerald-soft border border-emerald-deep/15 p-4 space-y-2">
           <p class="text-xs font-bold" style="color:#9C7B37">اللي قبله</p>
@@ -331,6 +254,26 @@
           <p class="text-sm font-bold text-emerald-deep">كمّل من بعد كده</p>
         </div>
       </div>
+          <div id="allowMic" class="hidden w-full rounded-2xl border border-gold-muted/50 bg-parchment p-3 space-y-2 text-center">
+            <p id="allowMicText" class="text-xs font-bold text-ink leading-relaxed"></p>
+            <button id="allowMicBtn" type="button" class="w-full py-2.5 rounded-2xl bg-emerald-deep text-white text-xs font-extrabold">🎤 اسمح بالمايك</button>
+          </div>
+          <div id="offlineMic" class="hidden bg-gold-light border border-gold-muted/50 rounded-2xl p-3 space-y-2.5 text-center">
+            <p class="text-sm font-bold text-ink leading-relaxed">جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.<span class="not-quiz"><br>تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.</span></p>
+            <button type="button" data-move="1" class="not-quiz px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">الورد اللي بعده</button>
+          </div>
+          <div id="deafMic" class="hidden w-full rounded-2xl border border-gold-muted/50 bg-parchment p-3 space-y-2 text-center">
+            <p id="deafMicText" class="text-xs font-bold text-ink leading-relaxed"></p>
+            <button id="deafMicBtn" type="button" class="w-full py-2.5 rounded-2xl bg-emerald-deep text-white text-xs font-extrabold">افتح السمع من جديد</button>
+          </div>
+      <div id="reciteReader"></div>
+      <div class="text-center space-y-2">
+        <p id="micStatus" class="text-xs font-bold text-muted">اضغط على المايك وابدأ التسميع</p>
+          <div id="unsureNote" class="hidden text-xs font-semibold text-gold-dark" style="color:#9C7B37">الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك</div>
+          <button id="micReportBtn" type="button" class="hidden text-xs font-bold text-muted underline">التسميع مش بيسمعك كويس؟ ابعتلنا تقرير</button>
+      </div>
+      <button id="quizLeaveBtn" type="button" class="hidden w-full py-2.5 text-sm font-bold text-muted underline">مش دلوقتي، ادخل على سند</button>
+      <button id="quizBtn" type="button" class="not-quiz w-full py-2.5 px-4 rounded-2xl bg-gold-light border border-gold-muted/50 text-emerald-deep text-sm font-extrabold">ابدأ اختبار مفاجئ من محفوظك</button>
       <div class="not-quiz bg-white/85 rounded-2xl border border-gold-muted/25 p-3 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <button type="button" data-move="-1" class="px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">→ السابق</button>
@@ -343,7 +286,7 @@
         <div class="flex items-center justify-between gap-2 mb-2">
           <div>
             <h2 id="reciteTitle" class="text-base font-extrabold text-emerald-deep">سورة الإخلاص</h2>
-            <p class="text-xs text-muted font-semibold">الصفحة فارغة بأرقام الآيات فقط — كل ما تسمّع هتظهر الكلمات فوراً</p>
+            <p class="text-xs text-muted font-semibold">مكان الورد فاضي في الصفحة، وكل ما تسمّع كلمة هتظهر في مكانها</p>
           </div>
           <span id="recitePct" class="text-sm font-extrabold text-emerald-deep bg-emerald-soft px-3 py-1 rounded-full shrink-0">٠٪</span>
         </div>
@@ -356,67 +299,6 @@
         </div>
       </div>
 
-      <button id="quizBtn" type="button" class="not-quiz w-full py-2.5 px-4 rounded-2xl bg-gold-light border border-gold-muted/50 text-emerald-deep text-sm font-extrabold">ابدأ اختبار مفاجئ من محفوظك</button>
-
-      <div class="mushaf-card rounded-3xl px-5 py-5 sm:px-7 sm:py-6 islamic-pattern">
-        <svg class="corner-ornament corner-tl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
-        <svg class="corner-ornament corner-tr" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
-        <svg class="corner-ornament corner-bl" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
-        <svg class="corner-ornament corner-br" viewBox="0 0 24 24" fill="none" stroke="#C5A059" stroke-width="1.6"><path d="M2 22V8a6 6 0 0 1 6-6h14M2 16h6v6M8 2v6H2"/></svg>
-        <div class="flex items-center justify-center mb-3">
-          <div id="surahBanner" class="px-5 py-1 rounded-full bg-gold-light border border-gold-muted/45 text-emerald-deep text-sm font-bold font-mushaf">سُورَةُ الْإِخْلَاصِ</div>
-        </div>
-        <div id="reciteLines" class="space-y-1 min-h-[210px] flex flex-col justify-center"></div>
-        <div id="completionBanner" class="hidden mt-4 p-3.5 rounded-2xl bg-emerald-soft border border-emerald-deep/25 text-center">
-          <p class="text-sm font-extrabold text-emerald-deep mb-1">ما شاء الله! أتممت تسميع الورد بالكامل</p>
-          <p id="completionText" class="text-xs text-muted mb-2.5"></p>
-          <button id="nextWirdBtn" type="button" class="px-5 py-2 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-bold shadow-sm">الورد التالي</button>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-2.5 bg-white/85 rounded-2xl border border-gold-muted/25 p-3">
-        <button type="button" class="play-btn px-4 py-2 rounded-full bg-gold-light border border-gold-muted/50 text-ink text-xs font-bold"></button>
-        <label class="repeat-row flex items-center gap-2 text-xs font-bold text-ink"><input type="checkbox" class="repeat-one"> كرّر نفس الورد</label>
-        <div class="flex items-center gap-2">
-          <button id="hintBtn" type="button" class="px-3 py-2 rounded-full bg-cream hover:bg-[#eae4d6] border border-gold-muted/30 text-ink text-xs font-bold">تلميح (٣)</button>
-          
-        </div>
-      </div>
-
-      <div class="bg-white/90 rounded-3xl border border-gold-muted/30 p-5 text-center shadow-sm">
-        <div class="flex flex-col items-center gap-3">
-          <div id="micContainer" class="relative inline-flex items-center justify-center my-1">
-            <span class="mic-ring"></span><span class="mic-ring ring-2"></span>
-            <button id="micBtn" type="button" aria-label="ابدأ الاستماع بالمايك" class="mic-btn w-16 h-16 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white flex items-center justify-center shadow-lg shadow-emerald-deep/25">
-              <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>
-              </svg>
-            </button>
-          </div>
-          <div class="flex items-center justify-center gap-2 min-h-[26px]">
-            <div id="waveBars" class="flex items-center gap-1 opacity-30">
-              <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
-            </div>
-            <span id="micStatus" class="text-xs font-bold text-muted">اضغط على المايك وابدأ التسميع</span>
-          </div>
-          <div id="allowMic" class="hidden w-full rounded-2xl border border-gold-muted/50 bg-parchment p-3 space-y-2 text-center">
-            <p id="allowMicText" class="text-xs font-bold text-ink leading-relaxed"></p>
-            <button id="allowMicBtn" type="button" class="w-full py-2.5 rounded-2xl bg-emerald-deep text-white text-xs font-extrabold">🎤 اسمح بالمايك</button>
-          </div>
-          <div id="offlineMic" class="hidden bg-gold-light border border-gold-muted/50 rounded-2xl p-3 space-y-2.5 text-center">
-            <p class="text-sm font-bold text-ink leading-relaxed">جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.<span class="not-quiz"><br>تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.</span></p>
-            <button type="button" data-move="1" class="not-quiz px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">الورد اللي بعده</button>
-          </div>
-          <div id="unsureNote" class="hidden text-xs font-semibold text-gold-dark" style="color:#9C7B37">الكلمات الذهبية المايك ما سمعهاش بوضوح — راجعها بنفسك</div>
-          <div id="transcriptBox" class="hidden text-xs font-semibold text-emerald-deep bg-emerald-soft px-3.5 py-1.5 rounded-full border border-emerald-deep/15 max-w-full truncate"></div>
-          <div id="deafMic" class="hidden w-full rounded-2xl border border-gold-muted/50 bg-parchment p-3 space-y-2 text-center">
-            <p id="deafMicText" class="text-xs font-bold text-ink leading-relaxed"></p>
-            <button id="deafMicBtn" type="button" class="w-full py-2.5 rounded-2xl bg-emerald-deep text-white text-xs font-extrabold">افتح السمع من جديد</button>
-          </div>
-          <button id="micReportBtn" type="button" class="hidden text-xs font-bold text-muted underline">التسميع مش بيسمعك كويس؟ ابعتلنا تقرير</button>
-        </div>
-      </div>
-      <button id="quizLeaveBtn" type="button" class="hidden w-full py-2.5 text-sm font-bold text-muted underline">مش دلوقتي، ادخل على سند</button>
       <div class="not-quiz bg-white/95 rounded-3xl border border-gold-muted/35 p-5 shadow-sm space-y-2.5">
         <h3 class="text-sm font-extrabold text-emerald-deep">عايز تسمّع أو تسمع حاجة معينة؟</h3>
         <div class="flex gap-4 text-sm font-bold text-ink">
@@ -734,7 +616,29 @@
 
   </div>
 
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-3xl bg-ink text-white text-xs font-bold text-center leading-relaxed shadow-xl w-max max-w-[92vw]"></div>
+  <div id="mzSheet" class="hidden" role="dialog" aria-label="إعدادات التشغيل">
+    <div>
+      <h2 class="text-lg font-extrabold text-emerald-deep">إعدادات التشغيل</h2>
+      <label class="text-ink"><input type="checkbox" class="repeat-one"> كرّر نفس الورد</label>
+      <div id="mzModes">
+        <p class="text-sm font-bold text-muted">زرار التشغيل يشغّل إيه؟</p>
+        <label class="text-ink"><input type="radio" name="playMode" value="repeatWird"> الورد المعروض، ويكمّل على اللي بعده</label>
+        <label class="text-ink"><input type="radio" name="playMode" value="playMemorized"> كل اللي حفظته</label>
+      </div>
+      <p id="mzModesNote" class="text-sm font-bold text-muted">في التسميع بيشغّل الورد بس.</p>
+      <div class="space-y-2.5" style="border-top:1px solid #EADDBF;padding-top:12px">
+        <p class="nav-label text-sm font-extrabold text-emerald-deep text-center"></p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-move="-1" class="py-2.5 rounded-2xl bg-emerald-soft text-emerald-deep text-sm font-bold">الورد السابق</button>
+          <button type="button" data-move="1" class="py-2.5 rounded-2xl bg-emerald-soft text-emerald-deep text-sm font-bold">الورد التالي</button>
+        </div>
+        <button type="button" class="nav-today hidden w-full py-2.5 rounded-2xl text-ink text-sm font-extrabold" style="background:#C5A059">ارجع لورد اليوم</button>
+      </div>
+      <button id="mzSheetClose" type="button" class="py-3 rounded-2xl bg-emerald-deep text-white text-sm font-extrabold">تمام</button>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-3xl bg-ink text-white text-xs font-bold text-center leading-relaxed shadow-xl w-max max-w-[92vw]"></div>
 
   <script>
     const FALLBACK_CHUNK = {
@@ -1256,18 +1160,24 @@
         el.disabled = !ok || (el.dataset.move === '1' ? v.idx + 1 >= v.chunks.length && v.pos + 1 >= v.source.length : v.idx === 0 && v.pos === 0);
         el.style.opacity = el.disabled ? '0.4' : '1';
       });
-      document.querySelectorAll('#reciteView .play-btn, #reciteView .repeat-row').forEach(el => el.classList.toggle('hidden', isQuiz()));
+      document.querySelectorAll('#reader .play-btn, #mzSet').forEach(el => el.classList.toggle('hidden', isQuiz()));
       document.body.classList.toggle('quiz-mode', isQuiz());
       document.getElementById('quizHead').classList.toggle('hidden', !isQuiz());
       if (isQuiz()) {
         const before = view.source.before;
         document.getElementById('quizNote').innerHTML = scoredQuizzes() < QUIZZES_PER_DAY
           ? 'من غير تلميح: +٣ نقط · بتلميح واحد: +١<br>أكتر من تلميح: من غير نقط' : 'أخدت نقط ٣ اختبارات النهارده. ده تدريب ليك من غير نقط.';
-        document.getElementById('quizBefore').classList.toggle('hidden', !before);
+        const all = view.chunks[0].globalAyahNumbers, onPage = !!before && !!mz.pages && mzPageOf(all[0] - 1) === mzPageOf(all[0]);
+        document.getElementById('quizGo').classList.toggle('hidden', !onPage);
+        document.getElementById('quizBefore').classList.toggle('hidden', !before || onPage);
         document.getElementById('quizFromStart').classList.toggle('hidden', !!before);
         document.getElementById('quizBeforeText').textContent = before;
       }
-      document.querySelectorAll('.play-btn').forEach(el => { el.textContent = state.isPlayingAudio ? '⏹ إيقاف الصوت' : '▶ تشغيل الصوت'; });
+      document.querySelectorAll('.play-btn').forEach(el => { 
+        const size = el.closest('#mzDock') ? 20 : 16;
+        el.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><path d="${state.isPlayingAudio ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z'}"/></svg>${state.isPlayingAudio ? 'إيقاف' : 'تشغيل'}`;
+      });
+      mzChrome();
     }
     function escapeHtml(t) {
       return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1288,16 +1198,312 @@
       btn.addEventListener('click', loadCurrentSource);
       box.append(msg, btn); container.appendChild(box);
     }
-    function addBasmalah(container, chunk) {
-      if (!chunk.showBasmalah) return;
-      const row = document.createElement('div');
-      row.className = 'basmalah-line text-center text-emerald-deep font-bold';
-      row.style.fontFamily = 'Amiri, serif';
-      row.textContent = 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ';
-      container.appendChild(row);
-    }
     function getChunkWords(chunk) {
       const out = []; chunk.lines.forEach(l => l.forEach(t => { if (t.text) out.push(t.text); })); return out;
+    }
+
+    // ===== صفحة المصحف (المقابل: lib/services/mushaf.dart و lib/widgets/mushaf_reader.dart) =====
+    // mushaf-v1.json: لكل صفحة [عرض أطول سطر، ثم السطور]. '#n' اسم سورة، '*' بسملة، '=' سطر في النص.
+    // باقي السطور: رمز لكل كلمة من خط الصفحة، و'|' قبل رقم الآية. ترتيب الكلمات هو نفس splitQuranWords.
+    const mz = { pages: null, starts: [], ayahPage: [], ayahs: [], shown: new Map(), fonts: new Map(), cur: 1, key: '', moved: false, played: 0, failed: false };
+    const mzEl = id => document.getElementById(id);
+    const mzPageOf = ayah => mz.ayahPage[ayah] || 1;
+    const MUSHAF_CACHE = 'sanad-mushaf-v1', mzFontUrl = p => `./assets/mushaf/p${p}.ttf`; // sw.js لا يحذفه مع التحديثات
+    async function mzLoad() {
+      mz.failed = false;
+      try {
+        const [file, ayahs] = await Promise.all([fetchRetry('./assets/quran/mushaf-v1.json').then(r => r.json()), loadQuran()]);
+        let ayah = 1, word = 0;
+        file.pages.forEach((lines, i) => {
+          mz.starts[i + 1] = [ayah, word];
+          lines.slice(1).forEach(line => {
+            if (line[0] === '#' || line[0] === '*') return;
+            line.replace('=', '').split(' ').forEach(t => {
+              if (!word) mz.ayahPage[ayah] ||= i + 1;
+              if (t[0] === '|') { ayah++; word = 0; } else word++;
+            });
+          });
+        });
+        mz.ayahs = ayahs; mz.pages = file.pages;
+        mzEl('mzPages').replaceChildren(...file.pages.map((_, i) => {
+          const el = document.createElement('div');
+          el.className = 'mz-page'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', `صفحة ${toAr(i + 1)}`);
+          return el;
+        }));
+        mz.key = '';
+      } catch (e) { mz.failed = true; reportError('mushaf file', e); }
+      renderAll(); mzPlaceDock();
+    }
+    // كلمات آية كما يعرضها التطبيق: بديل الخط لو لم ينزل بعد
+    const mzWords = ayah => { const a = mz.ayahs[ayah - 1]; return splitQuranWords(stripLeadingBasmalah(a.text, a.surah.number, a.numberInSurah)); };
+    function mzWordPage(ayah, word) {
+      let p = mzPageOf(ayah);
+      while (mz.starts[p + 1] && mz.starts[p + 1][0] === ayah && mz.starts[p + 1][1] <= word) p++;
+      return p;
+    }
+    function mzFont(p) {
+      if (!mz.fonts.has(p)) {
+        const font = new FontFace(`mz${p}`, `url(${mzFontUrl(p)})`);
+        mz.fonts.set(p, font.load().then(f => { document.fonts.add(f); return f; }));
+        mz.fonts.get(p).catch(() => mz.fonts.delete(p));
+      }
+      return mz.fonts.get(p);
+    }
+    function mzFill(p) {
+      const slide = mzEl('mzPages').children[p - 1];
+      if (!slide || mz.shown.has(p)) return;
+      const first = mz.ayahs[mz.starts[p][0] - 1], els = [];
+      let [ayah, word] = mz.starts[p], left = [];
+      const text = document.createElement('div');
+      text.className = 'mz-text waiting'; text.setAttribute('aria-hidden', 'true');
+      mz.pages[p - 1].slice(1).forEach(line => {
+        const row = document.createElement('div'); row.className = 'mz-line'; text.append(row);
+        if (line[0] === '#') { row.classList.add('mz-surah'); row.textContent = cleanDisplayText(mz.ayahs.find(a => a.surah.number === +line.slice(1)).surah.name); return; }
+        if (line[0] === '*') { row.classList.add('mz-basmala'); row.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'; return; }
+        if (line[0] === '=') row.classList.add('mid');
+        line.replace('=', '').split(' ').forEach(t => {
+          const el = document.createElement('span'), end = t[0] === '|';
+          el.textContent = end ? t.slice(1) : t; row.append(el);
+          els.push({ el, row, ayah, word: end ? -1 : word, glyph: el.textContent });
+          if (end) { ayah++; word = 0; } else word++;
+        });
+      });
+      const sheet = document.createElement('div'), top = document.createElement('div');
+      sheet.className = 'mz-sheet'; top.className = 'mz-top';
+      top.innerHTML = `<span>${escapeHtml(cleanDisplayText(first.surah.name))}</span><span>الجزء ${toAr(first.juz)}</span>`;
+      sheet.append(top, text); slide.replaceChildren(sheet);
+      const page = { p, text, els, slide };
+      mz.shown.set(p, page); mzPaintPage(page); mzFit(page);
+      const plain = setTimeout(() => mzReady(page, false), 5000);
+      mzFont(p).then(() => { clearTimeout(plain); mzReady(page, true); }, () => { clearTimeout(plain); mzReady(page, false); });
+    }
+    // الخط نزل: رسم المصحف. لم ينزل: نفس السطور بنص التطبيق حتى يرجع النت
+    function mzReady(page, font) {
+      if (mz.shown.get(page.p) !== page) return;
+      page.plain = !font;
+      page.text.classList.remove('waiting'); page.text.classList.toggle('plain', !font);
+      page.text.style.fontFamily = font ? `mz${page.p}` : '';
+      page.els.forEach(x => { x.el.textContent = font ? x.glyph : x.word < 0 ? `﴿${toAr(mz.ayahs[x.ayah - 1].numberInSurah)}﴾` : (page.words ||= {})[x.ayah]?.[x.word] ?? (page.words[x.ayah] = mzWords(x.ayah))[x.word]; });
+      mzFit(page);
+    }
+    function mzFit(page) {
+      const box = page.text.parentElement, W = box.clientWidth - 20, H = box.clientHeight - 34;
+      if (W <= 0) return;
+      const w = Math.min(W, H / 15 / 0.094), css = page.text.style;
+      css.maxWidth = `${w}px`; css.setProperty('--lh', `${w * 0.128}px`);
+      page.text.querySelectorAll('.mz-surah, .mz-basmala').forEach(el => { el.style.fontSize = `${w * 0.054}px`; });
+      if (page.plain) {
+        css.fontSize = '20px';
+        let widest = 1;
+        page.text.querySelectorAll('.mz-line:not(.mz-surah):not(.mz-basmala)').forEach(row => { widest = Math.max(widest, [...row.children].reduce((n, el) => n + (el.className === 'mz-hl' ? 0 : el.getBoundingClientRect().width + 4), 0)); });
+        css.fontSize = `${20 * w / widest}px`;
+      } else css.fontSize = `${w * 0.985 / mz.pages[page.p - 1][0]}px`;
+      mzMarks(page);
+    }
+    function mzMarks(page) {
+      page.text.querySelectorAll('.mz-hl').forEach(el => el.remove());
+      const rows = new Map();
+      page.els.forEach(x => { if (x.el.classList.contains('d')) rows.set(x.row, [...(rows.get(x.row) || []), x.el]); });
+      rows.forEach((els, row) => {
+        const last = els[els.length - 1], mark = document.createElement('div');
+        mark.className = 'mz-hl'; mark.style.left = `${last.offsetLeft - 3}px`;
+        mark.style.width = `${els[0].offsetLeft + els[0].offsetWidth - last.offsetLeft + 6}px`;
+        row.prepend(mark);
+      });
+    }
+    // ترتيب أول كلمة من كل آية داخل الورد
+    function mzOffsets(chunk) {
+      if (mz.offChunk === chunk) return mz.offsets;
+      const out = new Map(); let n = 0, i = 0;
+      chunk.lines.flat().forEach(t => { if (!out.has(chunk.globalAyahNumbers[i])) out.set(chunk.globalAyahNumbers[i], n); if (t.ayah) i++; else n++; });
+      mz.offChunk = chunk; mz.offsets = out; mz.total = n;
+      return out;
+    }
+    const mzReciting = () => state.activeTab === 'recite';
+    function mzPaintPage(page, animateIdx = null) {
+      const offsets = mzOffsets(getCurrentChunk()), rec = mzReciting(), rev = state.revealedCount;
+      const playing = !rec && state.isPlayingAudio ? state.audioQueue[state.audioCursor] : 0;
+      let changed = false;
+      page.els.forEach(x => {
+        const at = offsets.get(x.ayah), mine = at !== undefined, i = at + x.word;
+        let c = mine ? 'd' : '';
+        if (mine && x.word < 0) c += ' n';
+        else if (mine && rec) c += i >= rev ? (state.peekIndex === i ? ' pk' : ' h') : hearing.unsure.has(i) ? ' un' : i === animateIdx ? ' now' : '';
+        if (mine && x.ayah === playing) c += ' v';
+        if (x.el.className === c) return;
+        if (mine !== x.el.classList.contains('d')) changed = true;
+        x.el.className = c;
+      });
+      return changed;
+    }
+    function mzPaint(animateIdx = null) {
+      if (!mz.pages || (state.loading && !openedOnce)) { mzChrome(); return; }
+      const chunk = getCurrentChunk(), reader = mzEl('reader'), key = chunk.globalAyahNumbers.join();
+      THEMES.forEach(t => reader.classList.toggle('theme-' + t.id, t.id === state.settings.widgetTheme));
+      reader.classList.toggle('blank', mzReciting());
+      reader.classList.toggle('playing', state.isPlayingAudio && !mzReciting());
+      mzSize();
+      mz.shown.forEach(page => { if (mzPaintPage(page, animateIdx)) mzMarks(page); });
+      if (key !== mz.key) { mz.key = key; mzShowWird(); mzPlaceDock(); }
+      else if (animateIdx !== null && mzReciting()) mzTurn(mzNextWordPage()); // الكلمة الجاية في الصفحة اللي بعدها
+      mzChrome();
+    }
+    function mzNextWordPage() {
+      const ayahs = getCurrentChunk().globalAyahNumbers, offsets = mzOffsets(getCurrentChunk());
+      const rev = Math.min(state.revealedCount, Math.max(0, mz.total - 1)), ayah = [...ayahs].reverse().find(a => offsets.get(a) <= rev) || ayahs[0];
+      return ayah ? mzWordPage(ayah, rev - offsets.get(ayah)) : mz.cur;
+    }
+    function mzTurn(p) { if (p !== mz.cur) { clearTimeout(mz.turn); mz.turn = setTimeout(() => mzGo(p), 350); } }
+    function mzGo(p, smooth = true) {
+      const box = mzEl('mzPages');
+      p = Math.max(1, Math.min(604, p));
+      if (!mz.pages || !box.clientWidth) return;
+      for (const near of [p, p + 1, p - 1]) mzFill(near);
+      smooth = smooth && Math.abs(p - mz.cur) < 3 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      box.scrollTo({ left: -(p - 1) * box.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
+      if (!smooth) mzArrive(p);
+    }
+    function mzArrive(p) {
+      mz.cur = p;
+      for (const near of [p, p + 1, p - 1, p + 2]) mzFill(near);
+      mz.shown.forEach((page, n) => {
+        if (Math.abs(n - p) <= 6) return;
+        mz.shown.delete(n); page.slide.replaceChildren();
+        if (mz.fonts.has(n)) { mz.fonts.get(n).then(f => document.fonts.delete(f), () => {}); mz.fonts.delete(n); }
+      });
+      mzChrome();
+    }
+    function mzShowWird(now) {
+      if (!mz.pages || !getCurrentChunk().globalAyahNumbers.length) return;
+      mzGo(mzReciting() ? mzNextWordPage() : mzPageOf(getCurrentChunk().globalAyahNumbers[0]), !now);
+    }
+    // الصوت وصل لآية في صفحة تانية: نقلب معاه، إلا لو المستخدم بيتفرج على صفحة غيرها
+    function mzFollow(ayah) {
+      if (!mz.pages || mzReciting()) return;
+      const p = mzPageOf(ayah), first = state.audioCursor === 0;
+      if (p !== mz.cur && (first || mz.cur === mz.played)) mzGo(p);
+      mz.played = p;
+    }
+    const mzHasWird = () => { const page = mz.shown.get(mz.cur); return !!page && page.els.some(x => x.el.classList.contains('d')); };
+    // مكان الورد في الصفحة المعروضة، من أعلى الصفحة
+    function mzWirdBox() {
+      const page = mz.shown.get(mz.cur), top = mzEl('reader').getBoundingClientRect().top;
+      const rows = page ? [...new Set(page.els.filter(x => x.el.classList.contains('d')).map(x => x.row))].map(r => r.getBoundingClientRect()) : [];
+      return rows.length ? [rows[0].top - top, rows[rows.length - 1].bottom - top] : null;
+    }
+    // جنب الورد، من غير ما تغطيه
+    function mzBeside(el, min) {
+      const [a, b] = mzWirdBox() || [200, 200], H = mzEl('reader').clientHeight - 60, h = el.offsetHeight;
+      const below = b + 10 + h <= H, above = a - 10 - h >= min;
+      const top = (a + b) / 2 < H / 2 ? (below || !above ? b + 10 : a - 10 - h) : (above || !below ? a - 10 - h : b + 10);
+      el.style.top = `${Math.max(min, Math.min(H - h, top))}px`;
+    }
+    function mzPlaceDock() {
+      if (mz.moved || !mzEl('reader').clientWidth) return;
+      mzEl('mzDock').style.left = '4px'; mzBeside(mzEl('mzDock'), 32);
+    }
+    function mzChrome() {
+      const rec = mzReciting(), chunk = getCurrentChunk(), done = !mzEl('completionBanner').classList.contains('hidden');
+      const show = (id, on) => mzEl(id).classList.toggle('hidden', !on), here = mzHasWird(), other = !!view && !isQuiz();
+      show('mzCount', rec); show('micBtn', rec); show('hintBtn', rec); show('mzMem', !rec); show('widgetMemorizedBtn', !rec);
+      show('mzDock', !done && !!chunk.globalAyahNumbers.length);
+      mzEl('mzCount').textContent = `${toAr(state.revealedCount)} من ${toAr(getChunkWords(chunk).length)}`;
+      mzEl('micBtn').setAttribute('aria-label', state.isListening ? 'وقف التسميع' : 'ابدأ التسميع');
+      mzEl('mzNo').textContent = (innerWidth < 350 ? '' : 'صفحة ') + toAr(mz.cur);
+      const back = !!mz.pages && (!here || other) && !!chunk.globalAyahNumbers.length;
+      show('mzNo', !back); show('mzBack', back);
+      mzEl('mzBack').textContent = here ? 'ورد اليوم' : innerWidth < 350 ? 'ارجع' : 'ارجع للورد';
+      mzEl('mzPrev').style.visibility = mz.cur > 1 ? '' : 'hidden'; mzEl('mzNext').style.visibility = mz.cur < 604 ? '' : 'hidden';
+      if (done) { mzEl('completionBanner').style.visibility = here ? '' : 'hidden'; mzBeside(mzEl('completionBanner'), 8); }
+      const box = mzEl('mzError'), broken = state.loadFailed && !view;
+      show('mzError', broken || mz.failed); box.replaceChildren();
+      if (broken) addLoadError(box);
+      else if (mz.failed) {
+        box.innerHTML = '<div class="text-center"><p class="text-sm font-bold mb-3">تعذّر تحميل صفحات المصحف. اتأكد من الإنترنت وجرّب تاني.</p><button type="button" class="py-2 px-4 rounded-2xl bg-emerald-deep text-white text-sm font-extrabold">إعادة المحاولة</button></div>';
+        box.querySelector('button').addEventListener('click', mzLoad);
+      }
+    }
+    // الصفحة تملأ الشاشة تحت التبويبات، ويظهر طرف اللي تحتها
+    function mzSize(force) {
+      const reader = mzEl('reader'), W = reader.clientWidth;
+      if (!W) return;
+      const top = Math.round(reader.getBoundingClientRect().top + scrollY);
+      if (!scrollY || force || !mz.height) mz.height = innerHeight;
+      const sized = `${W}|${top}|${mz.height}`;
+      if (!force && mz.sized === sized) return;
+      mz.sized = sized;
+      const h = Math.max(470, Math.min(mz.height - top - 14, W * 1.92 + 95));
+      if (reader.style.height !== `${h}px`) { reader.style.height = `${h}px`; mz.shown.forEach(mzFit); mzGo(mz.cur, false); mzPlaceDock(); }
+    }
+    // شريط فوق الصفحة ظهر أو اختفى (تحديث، تسجيل دخول…): المساحة تتغير
+    if (window.ResizeObserver) new ResizeObserver(() => mzSize()).observe(document.body);
+    let mzWindow = [innerWidth, innerHeight];
+    addEventListener('resize', () => {
+      // سفاري يغيّر الارتفاع مع كل سحبة (شريط العنوان)، فلا نعيد الحساب إلا لو تغير بجد
+      if (scrollY > 0 && innerWidth === mzWindow[0] && Math.abs(innerHeight - mzWindow[1]) < 130) return;
+      mzWindow = [innerWidth, innerHeight]; mz.moved = false;
+      mzSize(true); mz.shown.forEach(mzFit); mzGo(mz.cur, false); mzPlaceDock();
+    });
+    // خفيفة خالص، وتوضح أول ما تلمس الشاشة، وبعد ما ترفع صباعك بـ ٣ ثواني تخف تاني
+    function mzLight(ms = 3000) {
+      mzEl('mzDock').classList.add('lit'); clearTimeout(mz.light);
+      if (ms) mz.light = setTimeout(() => mzEl('mzDock').classList.remove('lit'), ms);
+    }
+    addEventListener('pointerdown', () => mzLight(0), true);
+    addEventListener('pointerup', () => mzLight(), true);
+    addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') mzLight(); }, true); // السحب: ننتظر touchend
+    for (const e of ['touchend', 'touchcancel']) addEventListener(e, () => mzLight(), { capture: true, passive: true });
+    { // سحب الأزرار لأي مكان
+      const dock = mzEl('mzDock'); let from = null, dragged = false;
+      dock.addEventListener('pointerdown', e => { from = [e.clientX - dock.offsetLeft, e.clientY - dock.offsetTop, e.clientX, e.clientY]; dragged = false; });
+      addEventListener('pointermove', e => {
+        if (!from || (!dragged && Math.hypot(e.clientX - from[2], e.clientY - from[3]) < 8)) return;
+        dragged = mz.moved = true;
+        const box = mzEl('reader');
+        dock.style.left = `${Math.max(2, Math.min(box.clientWidth - dock.offsetWidth - 2, e.clientX - from[0]))}px`;
+        dock.style.top = `${Math.max(4, Math.min(box.clientHeight - dock.offsetHeight - 56, e.clientY - from[1]))}px`;
+      });
+      for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { from = null; });
+      dock.addEventListener('click', e => { if (dragged) { e.stopPropagation(); dragged = false; } }, true);
+    }
+    mzEl('mzPages').addEventListener('scroll', () => {
+      clearTimeout(mz.scroll);
+      mz.scroll = setTimeout(() => {
+        const box = mzEl('mzPages'), p = box.clientWidth ? Math.round(-box.scrollLeft / box.clientWidth) + 1 : mz.cur;
+        if (p !== mz.cur) mzArrive(p);
+      }, 80);
+    }, { passive: true });
+    mzEl('mzPrev').addEventListener('click', () => mzGo(mz.cur - 1));
+    mzEl('mzNext').addEventListener('click', () => mzGo(mz.cur + 1));
+    mzEl('mzBack').addEventListener('click', () => {
+      if (!mzHasWird()) mzShowWird();
+      else { showView(null); if (state.isPlayingAudio) playShown(); }
+    });
+    function mzSheet(open) {
+      mzEl('mzSheet').classList.toggle('hidden', !open);
+      mzEl('mzModes').classList.toggle('hidden', mzReciting()); mzEl('mzModesNote').classList.toggle('hidden', !mzReciting());
+      document.querySelectorAll('[name=playMode]').forEach(b => { b.checked = b.value === audioMode(); });
+      mzEl(open ? 'mzSheetClose' : 'mzSet').focus({ preventScroll: true });
+    }
+    mzEl('mzSet').addEventListener('click', () => mzSheet(true));
+    mzEl('mzSheetClose').addEventListener('click', () => mzSheet(false));
+    mzEl('mzSheet').addEventListener('click', e => { if (e.target === mzEl('mzSheet')) mzSheet(false); });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !mzEl('mzSheet').classList.contains('hidden')) mzSheet(false); });
+    addEventListener('online', () => {
+      if (mz.failed) { mzLoad(); return; }
+      mz.shown.forEach(page => { if (page.plain) mzFont(page.p).then(() => mzReady(page, true), () => {}); });
+    });
+    // صفحات الأوراد الجاية: تنزل وحدها في الخلفية مع الصوت
+    async function mzKeep(ayahs) {
+      if (!mz.pages || !window.caches) return;
+      try {
+        const cache = await caches.open(MUSHAF_CACHE);
+        for (const p of new Set(ayahs.flatMap(a => [mzPageOf(a), mzPageOf(a + 1)]))) {
+          if (await cache.match(mzFontUrl(p))) continue;
+          const res = await fetch(mzFontUrl(p));
+          if (res.ok) await cache.put(mzFontUrl(p), res);
+        }
+      } catch (e) {} // بدون نت: المرة الجاية
     }
 
     function dismissSplash() { document.getElementById('splashScreen').classList.add('fade-out'); }
@@ -1321,43 +1527,26 @@
         b.setAttribute('aria-selected', 'false');
       });
       const map = { home: ['homeView', 'tabHomeBtn'], recite: ['reciteView', 'tabReciteBtn'], board: ['boardView', 'tabBoardBtn'], insights: ['insightsView', 'tabInsightsBtn'], settings: ['settingsView', 'tabSettingsBtn'] };
+      document.body.dataset.tab = tab;
+      if (tab === 'home' || tab === 'recite') document.getElementById(`${tab}Reader`).append(document.getElementById('reader'));
       document.getElementById(map[tab][0]).classList.remove('hidden');
       const ab = document.getElementById(map[tab][1]);
       ab.className = 'py-2 px-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all bg-emerald-deep text-white shadow-sm';
       ab.setAttribute('aria-selected', 'true');
       if (tab === 'settings') { state.draftSettings = { ...state.settings }; renderSettingsForm(); }
       renderAll();
+      if (tab === 'home' || tab === 'recite') { mzSize(); mzShowWird(true); mzPlaceDock(); mzLight(); }
       if (tab === 'board') loadBoard();
     }
 
     function renderHome() {
       const chunk = getCurrentChunk();
-      const total = getChunkWords(chunk).length;
-      const pct = total ? Math.round((Math.min(state.revealedCount, total) / total) * 100) : 0;
       const modeLabel = state.settings.mode === 'shortSurahs' ? 'السور الصغيرة' : state.settings.mode === 'juz' ? `الجزء ${toAr(state.juzCursor)}` : 'بالترتيب';
 
       document.getElementById('dailyQuoteText').textContent = QUOTES[state.quoteIdx % QUOTES.length];
       document.getElementById('planSummaryText').textContent = `الخطة: ${modeLabel} · ${cleanDisplayText(chunk.surahTitle)}`;
       document.getElementById('streakBadge').textContent = `السلسلة: ${toAr(state.stats.streakDays)} يوم`;
       document.getElementById('reminderChip').textContent = remindLabel();
-      document.getElementById('widgetMeta').textContent = `${cleanDisplayText(chunk.surahTitle)} · ص ${toAr(chunk.pageNumber)}`;
-      document.getElementById('widgetChunkInfo').textContent = `الورد ${toAr(shownView().idx + 1)} / ${toAr(shownView().chunks.length)}`;
-      document.getElementById('widgetProgressPct').textContent = `${toAr(pct)}٪`;
-      document.getElementById('widgetProgressBar').style.width = `${pct}%`;
-
-      const card = document.getElementById('widgetCard');
-      THEMES.forEach(t => card.classList.toggle('theme-' + t.id, t.id === state.settings.widgetTheme));
-
-      const linesEl = document.getElementById('widgetLines');
-      linesEl.innerHTML = '';
-      addLoadError(linesEl);
-      addBasmalah(linesEl, chunk);
-      chunk.lines.forEach(line => {
-        const row = document.createElement('div'); row.className = 'widget-mushaf-line';
-        row.innerHTML = line.length ? line.map(t => t.ayah ? `<span class="ayah-badge">${escapeHtml(t.ayah)}</span>` : `<span>${escapeHtml(t.text)}</span>`).join(' ') : '<span class="opacity-20 text-xs">—</span>';
-        linesEl.appendChild(row);
-      });
-
       document.getElementById('headerAccountLabel').textContent = state.account.signedIn ? 'متصل' : 'زائر';
       document.getElementById('headerAccountDot').className = state.account.signedIn ? 'w-2 h-2 rounded-full bg-emerald-deep' : 'w-2 h-2 rounded-full bg-gold-muted';
     }
@@ -1371,35 +1560,20 @@
       document.getElementById('unsureNote').classList.toggle('hidden', !hearing.unsure.size);
 
       document.getElementById('reciteTitle').textContent = `${cleanDisplayText(chunk.surahTitle)} · ورد ${toAr(shownView().idx + 1)}/${toAr(shownView().chunks.length)}`;
-      document.getElementById('surahBanner').textContent = cleanDisplayText(chunk.surahTitle);
       document.getElementById('pageNumberBadge').textContent = `ص ${toAr(chunk.pageNumber)}`;
       document.getElementById('recitePct').textContent = `${toAr(pct)}٪`;
       document.getElementById('reciteProgressBar').style.width = `${pct}%`;
       document.getElementById('wordCountText').textContent = `تم تسميع ${toAr(rev)} من ${toAr(total)} كلمة`;
 
-      const linesEl = document.getElementById('reciteLines'); linesEl.innerHTML = ''; let cursor = 0;
-      addLoadError(linesEl);
-      addBasmalah(linesEl, chunk);
-      chunk.lines.forEach(line => {
-        const row = document.createElement('div'); row.className = 'mushaf-line';
-        line.forEach(tok => {
-          if (tok.ayah) { const b = document.createElement('span'); b.className = 'ayah-badge'; b.textContent = tok.ayah; row.appendChild(b); }
-          else {
-            const idx = cursor++; const sp = document.createElement('span'); sp.textContent = tok.text;
-            sp.className = idx < rev ? `recite-word revealed${hearing.unsure.has(idx) ? ' unsure' : idx === animateIdx ? ' just-revealed' : ''}` : (state.peekIndex === idx ? 'recite-word peek-slot' : 'recite-word hidden-slot');
-            row.appendChild(sp);
-          }
-        });
-        linesEl.appendChild(row);
-      });
-
-      document.getElementById('completionBanner').classList.toggle('hidden', !(rev >= total && total > 0));
+      document.getElementById('completionBanner').classList.toggle('hidden', !(state.activeTab === 'recite' && rev >= total && total > 0));
+      document.getElementById('completionTitle').textContent = isQuiz() ? 'ما شاء الله! خلصت الاختبار' : 'ما شاء الله، حفظته!';
       document.getElementById('quizLeaveBtn').classList.toggle('hidden', !isQuiz() || rev >= total);
       const v = shownView(), last = view && v.idx + 1 >= v.chunks.length && v.pos + 1 >= v.source.length;
-      document.getElementById('completionText').textContent = last ? 'تم تسجيل الإنجاز في تقاريرك.' : 'تم تسجيل الإنجاز في تقاريرك — جاهز للورد التالي.';
-      document.getElementById('nextWirdBtn').textContent = isQuiz() ? 'ادخل على سند' : last ? 'خلصت، ارجع لورد اليوم' : 'الورد التالي';
+      document.getElementById('completionText').textContent = last ? 'اتضاف لمحفوظك.' : 'اتضاف لمحفوظك، وجاهز للورد اللي بعده.';
+      document.getElementById('nextWirdBtn').textContent = isQuiz() ? 'ادخل على سند' : last ? 'خلصت، ارجع لورد اليوم' : 'الورد اللي بعده';
       const hb = document.getElementById('hintBtn');
-      hb.textContent = isQuiz() ? 'تلميح' : state.hintsLeft > 0 ? `تلميح (${toAr(state.hintsLeft)})` : 'تلميح (إعادة)';
+      hb.textContent = isQuiz() ? 'تلميح' : state.hintsLeft > 0 ? `تلميح ${toAr(state.hintsLeft)}` : 'إعادة';
+      mzPaint(animateIdx);
     }
 
     function renderInsights() {
@@ -1665,15 +1839,6 @@
 
     function stopDemo() {
       if (state.demoTimer) { clearInterval(state.demoTimer); state.demoTimer = null; }
-      if (!state.isListening) { document.getElementById('waveBars').classList.remove('listening-active'); document.getElementById('waveBars').classList.add('opacity-30'); }
-    }
-    function toggleDemo() {
-      return;
-      if (state.demoTimer) { stopDemo(); return; }
-      if (state.revealedCount >= getChunkWords(getCurrentChunk()).length) { state.revealedCount = 0; renderAll(); }
-      stopListening();
-      document.getElementById('waveBars').classList.add('listening-active'); document.getElementById('waveBars').classList.remove('opacity-30');
-      revealNextWord(); state.demoTimer = setInterval(() => { if (!revealNextWord()) stopDemo(); }, 650);
     }
 
     // عنصر صوت واحد فقط، فلا يمكن أن يعمل تشغيلان معاً
@@ -1698,13 +1863,14 @@
     function stopAudio() {
       state.isPlayingAudio = false; playRun++;
       try { player.pause(); } catch (e) {}
-      renderNav();
+      renderNav(); mzPaint();
     }
     function playNextAyahAudio() {
       if (!state.isPlayingAudio) return;
       if (state.audioCursor >= state.audioQueue.length) { wirdPlayed(); return; }
       const run = srcRun = ++playRun;
       const ayah = state.audioQueue[state.audioCursor];
+      mzPaint(); mzFollow(ayah);
       const start = src => {
         if (run !== playRun) return;
         player.src = src;
@@ -1787,14 +1953,15 @@
       keepTimer = setTimeout(async () => {
         // زائر يتفرج على الموقع أول مرة: لا نستهلك باقته
         if (!ownerUid && !state.stats.ayahsMemorized && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) return;
-        if (!window.caches || !reciter().folder || audioDownload || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
+        if (!window.caches || audioDownload || !navigator.onLine || (navigator.connection && navigator.connection.saveData)) return;
         const chunk = state.currentChunks[state.chunkIdx];
         if (!chunk || state.loadFailed) return;
         try {
           const ayahs = [];
           let v = { source: planSource(state.settings.mode), pos: planPos(), chunks: state.currentChunks, idx: state.chunkIdx };
           for (let i = 0; i < 15 && v; i++) { ayahs.push(...v.chunks[v.idx].globalAyahNumbers); v = await stepView(v, 1); }
-          if (!audioDownload && ayahs.some(a => !savedAudio.has(a))) { await saveAudio(ayahs, 1); renderOffline(); }
+          mzKeep(ayahs);
+          if (reciter().folder && !audioDownload && ayahs.some(a => !savedAudio.has(a))) { await saveAudio(ayahs, 1); renderOffline(); }
         } catch (e) { reportError('audio not kept', e); }
       }, 3000);
     }
@@ -1816,6 +1983,7 @@
       const ayahs = (n ? await juzAyahs(n) : await loadQuran()).map(a => a.number);
       if (ayahs.every(a => savedAudio.has(a))) { showToast('ده نازل على جهازك بالفعل'); return; }
       try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {} // حتى لا يحذفه المتصفح
+      mzKeep(ayahs);
       audioDownload = { done: 0, total: ayahs.length };
       let ok = false;
       try { ok = await saveAudio(ayahs, 3, done => { audioDownload.done = done; renderOffline(); }); } catch (e) { reportError('audio download', e); }
@@ -1846,6 +2014,7 @@
     // الورد خلص: ندخل على الذي بعده ونعرضه، أو نكرره لو المستخدم اختار ذلك
     async function wirdPlayed() {
       const run = playRun;
+      if (state.activeTab === 'recite' && !repeatOne()) { stopAudio(); return; } // في التسميع الورد بس
       if (!repeatOne()) {
         try {
           const next = await stepView(shownView(), 1, true);
@@ -1873,12 +2042,11 @@
       showDeafMic(false);
       clearTimeout(mic.reopen); clearInterval(mic.watchdog);
       closeRecognition(appleSpeech && !cut ? 4000 : 0); setAudioSession('auto');
-      document.getElementById('micContainer').classList.remove('mic-listening');
+      document.getElementById('mzDock').classList.remove('on');
       document.getElementById('transcriptBox').classList.add('hidden');
       document.getElementById('micStatus').textContent = 'اضغط على المايك وابدأ التسميع';
       renderAllowMic();
       document.getElementById('micReportBtn').classList.toggle('hidden', !appleSpeech || !micLog.length);
-      if (!state.demoTimer) { document.getElementById('waveBars').classList.remove('listening-active'); document.getElementById('waveBars').classList.add('opacity-30'); }
     }
     // مطابقة ما سمعه المايك (إملاء عادي) مع كلمات المصحف (رسم عثماني): «الكافرون» ← ٱلْكَٰفِرُونَ ، «يا أيها» ← يَٰٓأَيُّهَا
     // نفس المنطق موجود في lib/services/recitation_matcher.dart — أي تعديل هنا يلزم تكراره هناك.
@@ -2280,8 +2448,7 @@
       stopDemo(); stopAudio();
       try { player.removeAttribute('src'); player.load(); } catch (e) {} // الآيفون: يحرر الصوت للمايك
       state.isListening = true; hearing.resumed = false; mic.failures = 0; mic.heard = false; mic.unheard = 0; mic.stuckAt = -1; setAudioSession('play-and-record');
-      document.getElementById('micContainer').classList.add('mic-listening');
-      document.getElementById('waveBars').classList.add('listening-active'); document.getElementById('waveBars').classList.remove('opacity-30');
+      document.getElementById('mzDock').classList.add('on');
       document.getElementById('micStatus').textContent = 'جاري الاستماع...';
       const box = document.getElementById('transcriptBox'); box.textContent = 'سامعك… كمّل'; box.classList.remove('hidden');
       openRecognition();
@@ -2304,7 +2471,6 @@
     document.getElementById('tabInsightsBtn').addEventListener('click', () => switchTab('insights'));
     document.getElementById('tabSettingsBtn').addEventListener('click', () => switchTab('settings'));
     document.getElementById('headerAccountBtn').addEventListener('click', () => switchTab('settings'));
-    document.getElementById('openReciteFromHomeBtn').addEventListener('click', () => switchTab('recite'));
     document.getElementById('signInNowBtn').addEventListener('click', () => switchTab('settings'));
     document.getElementById('signInLaterBtn').addEventListener('click', () => {
       try { localStorage.setItem(SIGN_IN_LATER, String(Date.now())); } catch (e) {}
@@ -2312,6 +2478,7 @@
     });
 
     document.getElementById('widgetMemorizedBtn').addEventListener('click', advanceToNextWird);
+    document.getElementById('mzMem').addEventListener('click', advanceToNextWird);
     document.getElementById('nextWirdBtn').addEventListener('click', async () => { const quiz = isQuiz(); if ((!await advanceToNextWird() && !state.loadFailed) || quiz) switchTab('home'); });
     document.querySelectorAll('.play-btn').forEach(b => b.addEventListener('click', toggleAudio));
     document.querySelectorAll('[data-move]').forEach(b => b.addEventListener('click', () => openView(() => stepView(shownView(), Number(b.dataset.move)))));
@@ -2359,8 +2526,8 @@
       const chunks = buildFourLineChunks(rangeAyahs.slice(from - 1, to), '', 0);
       if (!play) stopAudio();
       showView({ source: { length: 1, load: async () => chunks }, pos: 0, chunks, idx: 0 });
-      if (play) playShown();
-      document.getElementById('reciteView').scrollIntoView({ behavior: 'smooth' });
+      if (play) { switchTab('home'); playShown(); } // عشان يشوف الآيات وهي بتتقري
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     document.querySelectorAll('[name=rangeKind]').forEach(b => b.addEventListener('change', fillRangeNumbers));
     rangeEl('rangeNumber').addEventListener('change', loadRangeAyahs);
@@ -3104,7 +3271,7 @@
     document.getElementById('reciterSelect').addEventListener('change', e => {
       stopAudio(); state.settings.reciter = e.target.value; saveState(); loadSavedAudio();
     });
-    document.querySelectorAll('[name=audioMode]').forEach(b => b.addEventListener('change', () => { try { localStorage.setItem('sanad_audio_mode', b.value); } catch (e) {} }));
+    document.querySelectorAll('[name=audioMode], [name=playMode]').forEach(b => b.addEventListener('change', () => { try { localStorage.setItem('sanad_audio_mode', b.value); } catch (e) {} }));
     document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
       const old = state.settings, next = { ...state.draftSettings, remindHour: old.remindHour, quizFreq: old.quizFreq, quizHour: old.quizHour, quizHour2: old.quizHour2, reciter: old.reciter };
       const restart = next.mode !== old.mode || (next.mode === 'juz' && next.startJuz !== old.startJuz) || (next.mode === 'surah' && next.startSurah !== old.startSurah);
@@ -3122,6 +3289,7 @@
     });
 
     renderAll();
+    mzLoad();
     loadSurahList().then(fillRangeNumbers);
     loadCurrentSource().then(resumeRecitation);
 

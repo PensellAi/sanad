@@ -29,6 +29,9 @@ class SanadAudioService {
 
   late final AudioPlayer _player = _createPlayer();
   final ValueNotifier<bool> isPlaying = ValueNotifier(false);
+
+  /// الآية التي تُقرأ الآن، أو 0.
+  final ValueNotifier<int> current = ValueNotifier(0);
   List<int> _currentAyahs = [];
   int _index = 0;
   VoidCallback? _onEnd;
@@ -68,6 +71,7 @@ class SanadAudioService {
 
   Future<void> _playCurrent(int run) async {
     final ayah = _currentAyahs[_index], saved = store.pathOf(ayah);
+    current.value = ayah;
     try {
       await (saved != null
               ? _player.setFilePath(saved)
@@ -92,6 +96,9 @@ class SanadAudioService {
     }
   }
 
+  @visibleForTesting
+  Future<void> endForTest() async => _onEnd?.call();
+
   /// رقم التشغيل الحالي: يتغير مع كل تشغيل أو إيقاف.
   int get run => _run;
 
@@ -112,6 +119,7 @@ class SanadAudioService {
     _started = false;
     if (!isPlaying.value) return;
     isPlaying.value = false;
+    current.value = 0;
     try {
       await _player.stop();
     } catch (_) {}

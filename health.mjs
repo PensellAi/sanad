@@ -26,6 +26,14 @@ export const checks = [
     const ayahs = quran.surahs.reduce((n, s) => n + s.ayahs.length, 0);
     must(ayahs === 6236, `${ayahs} ayahs`);
   }],
+  ['صفحات المصحف', async () => {
+    const { pages } = await (await get(SITE + 'assets/quran/mushaf-v1.json')).json();
+    must(pages.length === 604, `${pages.length} pages`);
+    await Promise.all([1, 302, 604].map(async p => {
+      const res = await get(`${SITE}assets/mushaf/p${p}.ttf`, { method: 'HEAD' });
+      must(res.ok, `p${p} HTTP ${res.status}`);
+    }));
+  }],
   ['صوت التلاوة', async () => {
     // من المتصفح لا نستطيع قراءة الرد من موقع آخر، فيكفي أنه وصل
     const res = await get('https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3', inBrowser ? { mode: 'no-cors' } : { method: 'HEAD' });

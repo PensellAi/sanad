@@ -75,7 +75,7 @@ class QuranApiService {
     return text;
   }
 
-  String _toArDigits(int n) {
+  static String arDigits(int n) {
     const ar = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
     return n.toString().split('').map((c) {
       final code = c.codeUnitAt(0) - 48;
@@ -129,7 +129,7 @@ class QuranApiService {
         for (final w in (p['words'] as List<String>)) {
           tokens.add(AyahToken.word(w));
         }
-        tokens.add(AyahToken.ayah(_toArDigits(p['ayahInSurah'] as int)));
+        tokens.add(AyahToken.ayah(arDigits(p['ayahInSurah'] as int)));
       }
 
       return DailyWird(
@@ -256,6 +256,13 @@ class QuranApiService {
     return out;
   });
 
+  Future<List<Map<String, dynamic>>> allAyahs() => _ayahs;
+  String cleanName(String name) => _clean(name);
+
+  /// كلمات آية من [allAyahs] كما تظهر في الورد.
+  List<String> wordsOf(Map<String, dynamic> ayah) => _splitWords(
+      _stripLeadingBasmalah(ayah['text'] as String, ayah['surah']['number'] as int, ayah['numberInSurah'] as int));
+
   /// بيانات سورة ('surah') أو جزء ('juz').
   Future<Map<String, dynamic>> _fetchRaw(String kind, int number) async {
     final fake = testSource;
@@ -280,7 +287,7 @@ class QuranApiService {
       _groupBySurahThenBalance(ayahs, _clean(data['name'] as String), data['number'] as int, 1);
 
   List<DailyWird> _juzWirds(int juz, List<dynamic> ayahs) =>
-      _groupBySurahThenBalance(ayahs, 'الجزء ${_toArDigits(juz)}', 0, juz);
+      _groupBySurahThenBalance(ayahs, 'الجزء ${arDigits(juz)}', 0, juz);
 
   Future<List<DailyWird>> fetchSurahChunks(int surahNumber) async {
     final data = await _fetchRaw('surah', surahNumber);
@@ -303,6 +310,6 @@ class QuranApiService {
   /// «البقرة · آية ١٤٢» لكل آية في الجزء بالترتيب.
   Future<List<String>> juzAyahLabels(int juz) async => [
         for (final a in (await _fetchRaw('juz', juz))['ayahs'] as List<dynamic>)
-          '${_clean(a['surah']['name'] as String)} · آية ${_toArDigits(a['numberInSurah'] as int)}',
+          '${_clean(a['surah']['name'] as String)} · آية ${arDigits(a['numberInSurah'] as int)}',
       ];
 }

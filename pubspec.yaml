@@ -37,6 +37,7 @@ flutter:
   assets:
     - assets/images/sanad_mascot.webp
     - assets/quran/quran-v1.json
+    - assets/quran/mushaf-v1.json
     - assets/messages.json
   fonts:
     - family: Amiri
