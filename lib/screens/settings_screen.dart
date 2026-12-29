@@ -82,7 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       cloudSyncEnabled: _cloudSync,
     );
     if (restart) {
-      plan = plan.copyWith(currentSurah: _startSurah, juzCursor: _startJuz, shortOrderIdx: 0, chunkIdx: 0);
+      plan = plan.copyWith(currentSurah: _startSurah, juzCursor: _startJuz, shortOrderIdx: 0, chunkIdx: 0).withReviewing(true);
     }
     await widget.onSavePlan(plan);
     if (!mounted) return;

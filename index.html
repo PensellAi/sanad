@@ -474,6 +474,7 @@
         </div>
         <div class="mt-3.5 space-y-2.5">
           <div id="signedOutPanel" class="space-y-2.5">
+            <div id="googleAccounts" class="space-y-2.5"></div>
             <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-extrabold shadow-sm active:scale-95">
               تسجيل الدخول بـ Google
             </button>
@@ -763,6 +764,7 @@
         guestOpenDate: '',
         memorized: '',   // أرقام الآيات المحفوظة كنطاقات "1-7,6222-6225"، مشتركة مع التطبيق
         bonusTier: 0,    // ثيمات فُتحت بنظام المشاركات القديم
+        review: false,   // رجع لأول البداية بنفسه: نمشي معاه في المحفوظ لحد أول ورد جديد
         themeTier: 0,    // آخر ثيم تم الاحتفال بفتحه
         username: '',
         refCode: newRefCode()
@@ -1029,6 +1031,11 @@
         if (!isJuz && state.currentSurah === 112) chunks = [FALLBACK_CHUNK];
       }
       if (seq !== loadSeq) return;
+      if (chunks) {
+        const place = await firstNewWird(planPos(), chunks, state.chunkIdx < chunks.length ? state.chunkIdx : 0).catch(() => null);
+        if (seq !== loadSeq) return;
+        if (place) chunks = setPlace(place);
+      }
       if (keepChoice !== true || !view || view.source.plan) view = null;
       state.loading = false; state.loadFailed = !chunks;
       if (chunks) {
@@ -1058,6 +1065,34 @@
         : { plan: true, length: 114, load: p => fetchSurahChunks(p + 1) };
     const planPos = () => state.settings.mode === 'juz' ? state.juzCursor - 1
       : state.settings.mode === 'shortSurahs' ? state.shortOrderIdx % SHORT_SURAH_ORDER.length : state.currentSurah - 1;
+    // ورد اليوم هو أول ورد لسه ما اتحفظش من مكان العلامة، حتى لو المحفوظ اتسمّع من التقليب أو من جهاز تاني
+    // (المقابل: firstNewWird في wird_source.dart). مكانه يُحسب من المحفوظ، فلا نعتبره تغييراً يغلب نسخة الحساب.
+    async function firstNewWird(pos, chunks, idx) {
+      const known = new Set(), source = planSource();
+      for (const m of String(state.stats.memorized || '').matchAll(/(\d+)(?:-(\d+))?/g)) for (let i = +m[1]; i <= +(m[2] || m[1]) && i <= 6236; i++) known.add(i);
+      const isNew = c => !(c.globalAyahNumbers || []).length || c.globalAyahNumbers.some(n => !known.has(n));
+      if (chunks[idx] && isNew(chunks[idx])) { state.stats.review = false; return null; }
+      if (state.stats.review) return null;
+      for (let n = 0; n <= source.length; n++) {
+        while (idx < chunks.length && !isNew(chunks[idx])) idx++;
+        if (idx < chunks.length) return { pos, chunks, idx };
+        pos = (pos + 1) % source.length; idx = 0; chunks = await source.load(pos);
+      }
+      state.stats.review = true; // حفظ الخطة كلها: يراجعها بالترتيب
+      return null;
+    }
+    function setPlace({ pos, chunks, idx }) {
+      if (state.settings.mode === 'juz') state.juzCursor = pos + 1;
+      else if (state.settings.mode === 'shortSurahs') { state.shortOrderIdx = pos; state.currentSurah = SHORT_SURAH_ORDER[pos]; }
+      else state.currentSurah = pos + 1;
+      state.chunkIdx = idx; state.currentChunks = chunks;
+      writeLocal();
+      return chunks;
+    }
+    async function settlePlace() {
+      const place = state.loadFailed ? null : await firstNewWird(planPos(), state.currentChunks, state.chunkIdx).catch(() => null);
+      if (place) setPlace(place);
+    }
     const todayView = () => ({ source: planSource(), pos: planPos(), chunks: state.currentChunks, idx: state.chunkIdx });
     const shownView = () => view || todayView();
     async function stepView(v, dir, wrap = false) {
@@ -1830,14 +1865,14 @@
 
       state.revealedCount = 0; state.peekIndex = null; state.hintsLeft = HINTS; state.usedHints = 0; state.selfRevealed = false;
       if (view) { // مراجعة أو اختيار المستخدم لا يحرّك علامة الحفظ: نكمل بالذي بعده في نفس الصفحة
-        saveState();
+        await settlePlace(); saveState();
         const more = shown.idx + 1 < shown.chunks.length || shown.pos + 1 < shown.source.length;
         if (more) { await openView(() => stepView(shown, 1)); renderAll(); }
         else { showView(null); showToast(quiz && !scored ? 'أحسنت! خلصت الاختبار' : quizWon ? 'ما شاء الله! عدّيت الاختبار من غير تلميح: +٣ نقط' : quiz ? 'أحسنت! +١ نقطة. المرة الجاية من غير تلميح وتاخد ٣ نقط' : 'ما شاء الله! خلصت اللي اخترته، ورجعنا لورد اليوم'); }
         return true;
       }
       if (state.chunkIdx + 1 < state.currentChunks.length) {
-        state.chunkIdx += 1; saveState(); renderAll();
+        state.chunkIdx += 1; await settlePlace(); saveState(); renderAll();
         showToast(`أحسنت! الورد التالي (${toAr(state.chunkIdx + 1)}/${toAr(state.currentChunks.length)})`);
         return;
       }
@@ -2630,7 +2665,7 @@
     // الحسابات تُحمّل بعد ظهور الصفحة: لو Firebase بطيء أو واقف، الحفظ والتسميع يعملان على الجهاز.
     const loadScript = src => withTimeout(new Promise((done, fail) => {
       const el = document.createElement('script');
-      el.src = src; el.crossOrigin = 'anonymous'; el.onload = done; el.onerror = () => fail(new Error('load ' + src));
+      el.async = false; el.src = src; el.crossOrigin = 'anonymous'; el.onload = done; el.onerror = () => fail(new Error('load ' + src));
       document.head.appendChild(el);
     }), 20000);
     let firebaseStarting = false;
@@ -2639,7 +2674,7 @@
       firebaseStarting = true;
       for (let attempt = 1; attempt <= 3 && !fbDb; attempt++) {
         try {
-          for (const part of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/10.12.5/firebase-${part}-compat.js`);
+          await Promise.all(['app', 'auth', 'firestore'].map(part => loadScript(`https://www.gstatic.com/firebasejs/10.12.5/firebase-${part}-compat.js`)));
           if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
           fbAuth = firebase.auth();
           fbDb = firebase.firestore();
@@ -2915,12 +2950,12 @@
       if ((other.lastWirdDate || '') > (s.lastWirdDate || '')) { s.lastWirdDate = other.lastWirdDate; s.streakDays = other.streakDays || 0; }
     }
 
-    async function pullFromFirestore(user, seq) {
+    async function pullFromFirestore(user, seq, profile) {
       if (!fbDb) return;
       pulling = true;
       const shown = view, revealed = state.revealedCount, hints = state.hintsLeft, used = state.usedHints;
       try {
-        const doc = await fbDb.collection('users').doc(user.uid).get();
+        const doc = await profile;
         if (seq !== authSeq) return;
         if (doc.exists) {
           const cloud = doc.data();
@@ -2987,6 +3022,33 @@
       renderHome();
     }
 
+    // Firebase يحفظ الدخول في IndexedDB، وسفاري أحياناً يفقدها أو يفشل في فتحها فيخرج المستخدم.
+    // نسخة ثانية في المكان الذي يبحث فيه Firebase بنفسه بعدها، وتُمسح مع الخروج.
+    const AUTH_COPY = `firebase:authUser:${firebaseConfig.apiKey}:[DEFAULT]`, GOOGLE_ACCOUNTS = 'sanad_google_accounts';
+    const googleAccounts = () => { try { return JSON.parse(localStorage.getItem(GOOGLE_ACCOUNTS)) || []; } catch (e) { return []; } };
+    function rememberAccount(user) {
+      try {
+        if (user) localStorage.setItem(AUTH_COPY, JSON.stringify(user.toJSON())); else localStorage.removeItem(AUTH_COPY);
+        const google = user && user.providerData.find(p => p.providerId === 'google.com');
+        if (google && google.email) localStorage.setItem(GOOGLE_ACCOUNTS, JSON.stringify([google.email, ...googleAccounts().filter(x => x !== google.email)].slice(0, 4)));
+      } catch (e) {}
+      if (user && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      renderGoogleAccounts();
+    }
+    // حسابات جوجل التي دخلت سند من هذا الجهاز: ضغطة على الحساب بدل كتابة الإيميل
+    function renderGoogleAccounts() {
+      const known = googleAccounts();
+      document.getElementById('googleAccounts').replaceChildren(...known.map(email => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dir = 'ltr'; b.textContent = email;
+        b.className = 'w-full py-2.5 px-4 rounded-2xl bg-white border border-gold-muted/40 text-ink text-xs font-extrabold active:scale-95';
+        b.addEventListener('click', () => googleSignIn(email));
+        return b;
+      }));
+      document.getElementById('googleSignInBtn').textContent = known.length ? 'حساب Google تاني' : 'تسجيل الدخول بـ Google';
+    }
+    renderGoogleAccounts();
+
     function watchAccount() {
       fbAuth.onAuthStateChanged(async (user) => {
         const seq = ++authSeq;
@@ -2994,19 +3056,23 @@
         const changed = (user ? user.uid : '') !== ownerUid;
         switchOwner(user ? user.uid : '', user && user.email);
         updateAuthUI(user); renderPush(); renderPushReminder(); renderBroadcast();
+        rememberAccount(user);
         if (!user) pushToken = savedPlan = '';
+        const profile = user && fbDb.collection('users').doc(user.uid).get(); // مع تحميل الورد، لا بعده: الدخول أسرع
+        if (profile) profile.catch(() => {}); // الخطأ يظهر في pullFromFirestore
         if (changed) await loadCurrentSource();
-        if (user && seq === authSeq) await pullFromFirestore(user, seq);
+        if (user && seq === authSeq) await pullFromFirestore(user, seq, profile);
         if (!user && seq === authSeq) guestDailyOpen();
       });
     }
     startFirebase();
 
-    document.getElementById('googleSignInBtn').addEventListener('click', async () => {
-      if (!fbAuth) { showToast('تعذّر تحميل Firebase'); return; }
+    document.getElementById('googleSignInBtn').addEventListener('click', () => googleSignIn());
+    async function googleSignIn(email) {
+      if (!fbAuth) { showToast('لسه بنجهّز الدخول، جرّب تاني بعد ثانية'); return; }
       try {
         const provider = new firebase.auth.GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: 'select_account' }); // يسأل بأنهي حساب، بدل ما يدخل بآخر واحد
+        provider.setCustomParameters(email ? { login_hint: email } : { prompt: 'select_account' }); // من غير حساب محدد: يسأل بأنهي حساب، بدل ما يدخل بآخر واحد
         await fbAuth.signInWithPopup(provider);
         showToast('تم تسجيل الدخول بحساب Google بنجاح!');
       } catch (e) {
@@ -3019,7 +3085,7 @@
         showToast(e.code === 'auth/popup-blocked' ? 'المتصفح منع نافذة جوجل. اسمح بالنوافذ المنبثقة وجرّب تاني'
           : e.code === 'auth/network-request-failed' ? 'مفيش اتصال بالإنترنت' : 'الدخول بجوجل ما اكتملش، جرّب تاني');
       }
-    });
+    }
 
     document.getElementById('emailFormBtn').addEventListener('click', () => document.getElementById('emailForm').classList.toggle('hidden'));
     document.getElementById('forgotPasswordBtn').addEventListener('click', async () => {
@@ -3102,6 +3168,7 @@
         try {
           localStorage.removeItem(storageKey(uid));
           localStorage.removeItem('sanad_ref_registered');
+          localStorage.setItem(GOOGLE_ACCOUNTS, JSON.stringify(googleAccounts().filter(x => x !== email))); renderGoogleAccounts();
           localStorage.removeItem(pendingKey(uid));
           const legacy = readRecord(LEGACY_KEY);
           if (legacy && legacy.account.email === email) localStorage.removeItem(LEGACY_KEY);
@@ -3311,13 +3378,13 @@
       state.settings = next;
       if (restart) { // تغيير التذكير مثلاً لا يُرجع المستخدم للبداية
         state.chunkIdx = 0; state.revealedCount = 0; state.hintsLeft = 3; state.selfRevealed = false;
-        state.shortOrderIdx = 0; state.currentSurah = next.startSurah; state.juzCursor = next.startJuz;
+        state.stats.review = true; state.shortOrderIdx = 0; state.currentSurah = next.startSurah; state.juzCursor = next.startJuz;
       }
       saveState(); switchTab('home'); showToast('تم حفظ الإعدادات وتحميل الورد'); await loadCurrentSource();
     });
     document.getElementById('resetProgressBtn').addEventListener('click', async () => {
       state.chunkIdx = 0; state.revealedCount = 0; state.hintsLeft = 3; state.selfRevealed = false;
-      state.shortOrderIdx = 0; state.currentSurah = state.settings.startSurah; state.juzCursor = state.settings.startJuz;
+      state.stats.review = true; state.shortOrderIdx = 0; state.currentSurah = state.settings.startSurah; state.juzCursor = state.settings.startJuz;
       saveState(); switchTab('home'); showToast('رجعنا لأول نقطة البداية، ومحفوظك زي ما هو'); await loadCurrentSource();
     });
 

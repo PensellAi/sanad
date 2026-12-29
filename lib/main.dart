@@ -371,7 +371,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       if (_sync.dirty) unawaited(_push());
       setState(() {});
       if (_plan.mode != before.mode || _plan.currentSurah != before.currentSurah || _plan.juzCursor != before.juzCursor ||
-          _plan.reciter != before.reciter || _plan.shortOrderIdx != before.shortOrderIdx || _plan.chunkIdx != before.chunkIdx || _plan.widgetTheme != before.widgetTheme) {
+          _plan.reciter != before.reciter || _plan.shortOrderIdx != before.shortOrderIdx || _plan.chunkIdx != before.chunkIdx || _plan.widgetTheme != before.widgetTheme ||
+          _plan.memorizedGlobalAyahs.length != before.memorizedGlobalAyahs.length) {
         await _loadCurrentSource(keepChoice: true);
       }
     } catch (e) {
@@ -682,10 +683,12 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       chunks = const [];
     }
     if (!mounted || seq != _loadSeq) return;
+    if (chunks.isNotEmpty && _plan.chunkIdx >= chunks.length) _plan = _plan.copyWith(chunkIdx: 0);
+    final place = await _firstNew(chunks);
+    if (!mounted || seq != _loadSeq) return;
     setState(() {
       _loading = false;
-      _chunks = chunks;
-      if (chunks.isNotEmpty && _plan.chunkIdx >= chunks.length) _plan = _plan.copyWith(chunkIdx: 0);
+      _settle(place);
       if (!keepChoice || (_view?.isPlan ?? true)) _view = null;
     });
     if (chunks.isEmpty) return setState(() => _openingQuiz = false);
@@ -693,6 +696,25 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     await _sync.savePlan(_plan);
     if (_pendingAyah != 0) unawaited(_openPendingAyah());
     await _pushWidget();
+  }
+
+  Future<(WirdPlan, List<DailyWird>)> _firstNew(List<DailyWird> chunks) async {
+    final plan = _plan;
+    try {
+      return await firstNewWird(plan, chunks);
+    } catch (e) {
+      reportError('plan place', e);
+      return (plan, chunks);
+    }
+  }
+
+  /// المكان فقط: النقاط قد تتحدّث أثناء الحساب.
+  void _settle((WirdPlan, List<DailyWird>) place) {
+    final (at, chunks) = place;
+    _chunks = chunks;
+    _plan = _plan
+        .copyWith(currentSurah: at.currentSurah, shortOrderIdx: at.shortOrderIdx, juzCursor: at.juzCursor, chunkIdx: at.chunkIdx)
+        .withReviewing(at.reviewing);
   }
 
   Future<void> _onPlanChanged(WirdPlan updated) async {
@@ -730,6 +752,9 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
 
       // مراجعة ورد آخر أو اختيار المستخدم لا يحرّك علامة الحفظ: نكمل بالذي بعده في نفس الصفحة.
       if (view != null) {
+        final place = await _firstNew(_chunks);
+        if (!mounted) return;
+        setState(() => _settle(place));
         await _persist();
         if (view.isQuiz) {
           _leaveQuiz();
@@ -743,8 +768,11 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         return;
       }
       if (_plan.chunkIdx + 1 < _chunks.length) {
+        _plan = _plan.copyWith(chunkIdx: _plan.chunkIdx + 1);
+        final place = await _firstNew(_chunks);
+        if (!mounted) return;
         setState(() {
-          _plan = _plan.copyWith(chunkIdx: _plan.chunkIdx + 1);
+          _settle(place);
           _tab = 0;
         });
         await _persist();

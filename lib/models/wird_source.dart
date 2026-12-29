@@ -36,6 +36,37 @@ class PlanSource extends WirdSource {
       };
 }
 
+/// ورد اليوم هو أول ورد لسه ما اتحفظش من مكان العلامة، حتى لو المحفوظ اتسمّع من التقليب أو من جهاز تاني.
+/// (المقابل: firstNewWird في index.html). [chunks]: أوراد الموضع الحالي في الخطة.
+Future<(WirdPlan, List<DailyWird>)> firstNewWird(WirdPlan plan, List<DailyWird> chunks) async {
+  if (chunks.isEmpty) return (plan, chunks);
+  final known = plan.memorizedGlobalAyahs.toSet();
+  bool isNew(DailyWird w) => w.globalAyahNumbers.isEmpty || !w.globalAyahNumbers.every(known.contains);
+  if (isNew(chunks[plan.chunkIdx])) return (plan.withReviewing(false), chunks);
+  if (plan.reviewing) return (plan, chunks);
+  final source = PlanSource(plan.mode);
+  var pos = PlanSource.positionOf(plan), idx = plan.chunkIdx, list = chunks;
+  for (var n = 0; n <= source.length; n++) {
+    while (idx < list.length && !isNew(list[idx])) {
+      idx++;
+    }
+    if (idx < list.length) {
+      return (
+        switch (plan.mode) {
+          StartMode.shortSurahs => plan.copyWith(shortOrderIdx: pos, currentSurah: QuranApiService.shortSurahOrder[pos], chunkIdx: idx),
+          StartMode.juz => plan.copyWith(juzCursor: pos + 1, chunkIdx: idx),
+          StartMode.surah => plan.copyWith(currentSurah: pos + 1, chunkIdx: idx),
+        },
+        list
+      );
+    }
+    pos = (pos + 1) % source.length;
+    idx = 0;
+    list = await source.load(pos);
+  }
+  return (plan.withReviewing(true), chunks); // حفظ الخطة كلها: يراجعها بالترتيب
+}
+
 /// من الآية [from] إلى الآية [to] (ترتيبها داخل السورة أو الجزء، يبدأ من 1).
 class AyahRange {
   final int? surah;

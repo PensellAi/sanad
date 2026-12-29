@@ -164,6 +164,39 @@ void main() {
     expect(SyncService.instance.loadPlan().chunkIdx, 1);
   });
 
+  testWidgets('ورد اليوم أول ورد لسه ما اتحفظش، حتى لو اتسمّع من التقليب، والرجوع للبداية يراجع', (t) async {
+    // الحساب محفوظ فيه ٦ سور من آخر المصحف، والعلامة في أول الخطة
+    const order = QuranApiService.shortSurahOrder;
+    final all = [for (var s = 1; s <= 114; s++) s];
+    List<int> ayahs(Iterable<int> surahs) => [for (final s in surahs) for (var a = 1; a < 100; a++) s * 100 + a];
+    final six = ayahs(order.take(6));
+    final plan = WirdPlan(memorizedGlobalAyahs: six, totalCompletedAyahs: six.length);
+    await _boot(t, plan, all);
+    expect([_home(t).nav.isToday, _home(t).wird.surahNumber, SyncService.instance.loadPlan().shortOrderIdx], [true, order[6], 6]);
+    // سمّع اللي بعده من التقليب: العلامة تفضل على أول ورد ناقص، ولما يكمله تعدّي الاتنين
+    final today = _home(t).wird.globalAyahNumbers;
+    _home(t).nav.onNext!();
+    await _settle(t);
+    final ahead = _home(t).wird.globalAyahNumbers;
+    await t.tap(find.text('التسميع'));
+    await _settle(t);
+    RecitationScreen screen() => t.widget(find.byType(RecitationScreen));
+    await screen().onCompleted();
+    await _settle(t);
+    screen().nav.onToday();
+    await _settle(t);
+    expect(screen().wird.globalAyahNumbers, today);
+    await screen().onCompleted();
+    await _settle(t);
+    expect([today, ahead], isNot(contains(_home(t).wird.globalAyahNumbers)));
+    // رجع للبداية بنفسه
+    await _boot(t, plan.withReviewing(true), all);
+    expect([_home(t).wird.surahNumber, SyncService.instance.loadPlan().reviewing], [order[0], true]);
+    // حفظ الخطة كلها: لا يلف بلا نهاية
+    await _boot(t, WirdPlan(memorizedGlobalAyahs: ayahs(all)), all);
+    expect([_home(t).wird.surahNumber, SyncService.instance.loadPlan().reviewing], [order[0], true]);
+  });
+
   testWidgets('السابق والتالي يعبران بين السور، وزر يرجع لورد اليوم', (t) async {
     await _boot(t, surah80, [79, 80, 81]);
     List<int> at() => [_home(t).wird.surahNumber, _home(t).wird.globalAyahNumbers.first];

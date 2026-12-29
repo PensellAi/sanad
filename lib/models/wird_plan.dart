@@ -166,7 +166,11 @@ class WirdPlan {
   static const defaultUsername = 'حافظ للقرآن';
 
   /// إحصاءات تعرضها نسخة الويب ويحدّثها التطبيق معها.
-  static const sharedStatKeys = ['linesCompleted', 'surahsCompleted', 'weekKey', 'weekWirds'];
+  static const sharedStatKeys = ['linesCompleted', 'surahsCompleted', 'weekKey', 'weekWirds', 'review'];
+
+  /// رجع لأول البداية بنفسه: نمشي معاه في المحفوظ لحد أول ورد جديد.
+  bool get reviewing => sharedStats['review'] == true;
+  WirdPlan withReviewing(bool v) => reviewing == v ? this : copyWith(sharedStats: {...sharedStats, 'review': v});
 
   static String newRefCode() {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -220,6 +224,7 @@ class WirdPlan {
               : 1,
       lastWirdDate: today,
       sharedStats: {
+        ...p.sharedStats,
         'linesCompleted': stat('linesCompleted') + 4,
         'surahsCompleted': stat('surahsCompleted') + (surahFinished ? 1 : 0),
         'weekKey': week,
