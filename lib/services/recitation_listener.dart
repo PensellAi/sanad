@@ -1,9 +1,9 @@
-import 'error_reporter.dart';
 import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'error_reporter.dart';
 
 /// يبقي المايك شغالاً طول التسميع.
 ///
@@ -50,7 +50,12 @@ class RecitationListener {
   Future<bool> start() async {
     if (_want) return true;
     _want = true;
-    final ok = await _speech.initialize();
+    var ok = false;
+    try {
+      ok = await _speech.initialize();
+    } catch (e) {
+      reportError('mic', e); // موبايل من غير خدمة تعرف صوتي
+    }
     if (!ok) _want = false;
     if (!_want) return ok;
     // إضافة المايك تتجاهل المستمعين في كل initialize بعد الأول، فتظل مربوطة بشاشة مغلقة.

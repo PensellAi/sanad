@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../services/audio_service.dart';
 
 /// شريط التنقل بين الأوراد، مشترك بين صفحتي الورد والتسميع.
 class WirdNavigation extends StatelessWidget {
@@ -62,29 +61,4 @@ class WirdNavigation extends StatelessWidget {
       ],
     );
   }
-}
-
-/// زر التشغيل ومعه اختيار: نكمل بالورد التالي أم نكرر نفس الورد.
-class RepeatOneSwitch extends StatelessWidget {
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  const RepeatOneSwitch({super.key, required this.value, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-        valueListenable: SanadAudioService.instance.isPlaying,
-        builder: (_, playing, __) => SwitchListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          value: value,
-          onChanged: onChanged,
-          secondary: Icon(value ? Icons.repeat_one : Icons.playlist_play, color: const Color(0xFF1B5E4A)),
-          title: const Text('كرّر نفس الورد', style: TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text(value
-              ? 'الورد ده هيتعاد لحد ما توقفه'
-              : playing
-                  ? 'لما يخلص هيدخل على الورد اللي بعده'
-                  : 'التشغيل بيدخل على الورد اللي بعده لوحده'),
-        ),
-      );
 }

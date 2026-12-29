@@ -103,7 +103,7 @@ class SanadWidgetProvider : HomeWidgetProvider() {
                 )
                 setTextColor(R.id.btn_memorized, if (look.dark) Color.parseColor("#1B5E4A") else Color.WHITE)
                 // Always explicitly re-set button labels & intents so RemoteViews never renders blank!
-                setTextViewText(R.id.btn_memorized, "حفظتها")
+                setTextViewText(R.id.btn_memorized, "حفظته")
                 setTextViewText(R.id.btn_play, if (WidgetAudioService.isPlaying) "⏹ إيقاف" else "▶ تشغيل")
                 setOnClickPendingIntent(R.id.btn_memorized, reciteIntent)
                 setOnClickPendingIntent(R.id.btn_play, playPendingIntent)

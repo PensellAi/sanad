@@ -498,7 +498,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       return;
     }
     if (uri?.host != 'recite') return;
-    setState(() => _tab = 1);
+    _openTab(1);
     _pendingAyah = int.tryParse(uri!.queryParameters['ayah'] ?? '') ?? 0;
     if (!_loading && _chunks.isNotEmpty) _openPendingAyah();
   }
@@ -552,7 +552,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   /// اختبار مفاجئ: جزء عشوائي من المحفوظ، من زرار التسميع أو من الإشعار.
   Future<void> _startQuiz() async {
     _pendingQuiz = false;
-    setState(() => _tab = 1);
+    _openTab(1);
     final memorized = _plan.memorizedGlobalAyahs;
     if (memorized.isEmpty) return _toast('سمّع ورد واحد الأول، وبعدها هنختبرك في اللي حفظته');
     try {
@@ -606,7 +606,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   Future<void> _toggleAudio() async {
     if (_audio.isPlaying.value) return _audio.stop();
     final memorized = _plan.memorizedGlobalAyahs;
-    if (_view == null && _tab == 0 && _plan.audioMode == AudioMode.playMemorized && memorized.isNotEmpty) {
+    if (_view == null && _tab == 0 && _playMode == AudioMode.playMemorized && memorized.isNotEmpty) {
       return _openRange(RangesSource.memorized(memorized), play: true);
     }
     await _play();
@@ -615,7 +615,6 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
   Future<void> _onWirdPlayed() async {
     if (!mounted || (_view == null && _chunks.isEmpty)) return _audio.stop();
     final run = _audio.run;
-    if (_tab == 1 && !_sync.repeatOne) return _audio.stop(); // في التسميع: الورد بس
     if (!_sync.repeatOne) {
       try {
         final next = await _shown.step(1, wrap: true);
@@ -772,9 +771,27 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _setRepeatOne(bool v) async {
-    await _sync.setRepeatOne(v);
-    if (mounted) setState(() {});
+  /// «كرّر نفس الورد» محفوظ على الجهاز لأن الودجت يستخدمه، والباقي مع الخطة.
+  AudioMode get _playMode => _sync.repeatOne ? AudioMode.repeatOne : _plan.audioMode;
+
+  Future<void> _setPlayMode(AudioMode mode) async {
+    await _sync.setRepeatOne(mode == AudioMode.repeatOne);
+    if (!mounted) return;
+    setState(() {
+      if (mode != AudioMode.repeatOne) _plan = _plan.copyWith(audioMode: mode);
+    });
+    await _persist();
+  }
+
+  bool _autoListen = false;
+
+  /// التسميع من الذاكرة: يوقف الصوت. [listen]: المايك يفتح لوحده.
+  void _openTab(int tab, {bool listen = false}) {
+    if (tab == 1) unawaited(_audio.stop());
+    setState(() {
+      _tab = tab;
+      _autoListen = listen;
+    });
   }
 
   WirdNavigation get _navigation {
@@ -802,10 +819,9 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         loading: _loading || _moving,
         nav: _navigation,
         onTogglePlay: _toggleAudio,
-        repeatOne: _sync.repeatOne,
-        onRepeatOne: _setRepeatOne,
-        onAudioMode: (mode) => _onQuickSetting(_plan.copyWith(audioMode: mode)),
-        onOpenRecitation: () => setState(() => _tab = 1),
+        playMode: _playMode,
+        onPlayMode: _setPlayMode,
+        onOpenRecitation: () => _openTab(1, listen: true),
         onPickTheme: _onPickTheme,
       ),
       _chunks.isEmpty ? unavailable : RecitationScreen(
@@ -813,9 +829,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         nav: _navigation,
         theme: _plan.widgetTheme,
         loading: _moving,
-        onTogglePlay: _toggleAudio,
-        repeatOne: _sync.repeatOne,
-        onRepeatOne: _setRepeatOne,
+        autoListen: _autoListen,
         onOpenRange: _openRange,
         onQuiz: _startQuiz,
         isQuiz: quiz != null,
@@ -854,6 +868,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         signedIn: !_isGuest,
         onSavePlan: _onPlanChanged,
         onQuickSetting: _onQuickSetting,
+        playMode: _playMode,
+        onPlayMode: _setPlayMode,
       ),
     ];
 
@@ -895,7 +911,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         selectedIndex: _tab,
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFFE8F2EE),
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: _openTab,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.widgets_outlined), selectedIcon: Icon(Icons.widgets, color: Color(0xFF1B5E4A)), label: 'ورد اليوم'),
           NavigationDestination(icon: Icon(Icons.mic_none), selectedIcon: Icon(Icons.mic, color: Color(0xFF1B5E4A)), label: 'التسميع'),

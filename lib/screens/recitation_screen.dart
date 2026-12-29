@@ -16,9 +16,7 @@ class RecitationScreen extends StatefulWidget {
   final WirdNavigation nav;
   final WidgetTheme theme;
   final bool loading;
-  final VoidCallback onTogglePlay;
-  final bool repeatOne;
-  final ValueChanged<bool> onRepeatOne;
+  final bool autoListen; // جاي من «حفظته»: المايك يفتح لوحده
   final Future<void> Function(RangesSource source, {required bool play}) onOpenRange;
   final Future<void> Function() onQuiz;
   final bool isQuiz;
@@ -33,9 +31,7 @@ class RecitationScreen extends StatefulWidget {
     required this.nav,
     this.theme = WidgetTheme.classic,
     required this.loading,
-    required this.onTogglePlay,
-    required this.repeatOne,
-    required this.onRepeatOne,
+    this.autoListen = false,
     required this.onOpenRange,
     required this.onQuiz,
     this.isQuiz = false,
@@ -85,7 +81,9 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _checkMic();
+    _checkMic().then((_) {
+      if (mounted && widget.autoListen && !widget.isQuiz && !_listening) _toggleListen();
+    });
     if (Mushaf.instance == null) {
       Mushaf.load().then((_) {
         if (mounted) setState(() {});
@@ -317,12 +315,6 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
           theme: widget.theme,
           loading: widget.loading,
           isQuiz: widget.isQuiz,
-          onTogglePlay: () async {
-            await _stopListening();
-            widget.onTogglePlay();
-          },
-          repeatOne: widget.repeatOne,
-          onRepeatOne: widget.onRepeatOne,
           reciting: Reciting(
             revealed: _progress.revealed,
             unsure: {..._progress.unsure},
@@ -363,8 +355,6 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             label: const Text('ابدأ اختبار مفاجئ من محفوظك', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
-        const SizedBox(height: 10),
-        if (!widget.isQuiz) RepeatOneSwitch(value: widget.repeatOne, onChanged: widget.onRepeatOne),
         const SizedBox(height: 10),
         if (!widget.isQuiz) RangePicker(loading: widget.loading, onOpen: (source, {required play}) async {
           await _stopListening();

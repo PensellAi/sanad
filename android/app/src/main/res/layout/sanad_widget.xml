@@ -111,7 +111,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:background="@drawable/sanad_btn_primary"
-            android:text="حفظتها"
+            android:text="حفظته"
             android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:textStyle="bold" />

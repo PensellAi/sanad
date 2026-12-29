@@ -247,7 +247,7 @@ void main() {
     _home(t).nav.onNext!(); // الصوت يتبع المستخدم
     await _settle(t);
     expect(player.urls.last, 8103);
-    _home(t).onRepeatOne(true);
+    _home(t).onPlayMode(AudioMode.repeatOne);
     await _settle(t);
     await ayahEnds();
     await ayahEnds();
@@ -259,34 +259,51 @@ void main() {
     expect([player.urls.length, SanadAudioService.instance.isPlaying.value], [n, false]);
   });
 
-  testWidgets('في التسميع: التشغيل يشغّل الورد بس ويقف، ومع التكرار يعيده. و«شغّلها أسمعها» تفتح صفحة الورد', (t) async {
+  testWidgets('اختيار التشغيل واحد من تلاتة، والتسميع يوقف الصوت، و«شغّلها أسمعها» تفتح صفحة الورد', (t) async {
     final player = _FakePlayer();
     SanadAudioService.newPlayer = () => player;
-    await _boot(t, surah80.copyWith(memorizedGlobalAyahs: [1, 2, 3], audioMode: AudioMode.playMemorized), [80]);
+    await _boot(t, surah80.copyWith(memorizedGlobalAyahs: [1, 2, 3], audioMode: AudioMode.playMemorized), [1, 80]);
     final audio = SanadAudioService.instance;
     await audio.stop();
-    await t.tap(find.text('التسميع'));
-    await t.pump();
-    RecitationScreen screen() => t.widget(find.byType(RecitationScreen));
-    Future<void> playWird() async {
-      screen().onTogglePlay();
+    Future<int> plays() async {
+      _home(t).onTogglePlay();
       await _settle(t);
-      expect(audio.current.value, 8001); // الورد نفسه، مش كل المحفوظ
-      await audio.endForTest();
-      await _settle(t);
+      return audio.current.value;
     }
 
-    await playWird();
-    expect([audio.isPlaying.value, screen().wird.globalAyahNumbers.first], [false, 8001]);
-    screen().onRepeatOne(true);
+    _home(t).onPlayMode(AudioMode.repeatOne);
     await _settle(t);
-    await playWird();
-    expect([audio.isPlaying.value, audio.current.value, screen().wird.globalAyahNumbers.first], [true, 8001, 8001]);
-    await audio.stop();
-    screen().onOpenRange(const RangesSource([AyahRange.surah(80, 3, 4)]), play: true);
+    expect([_home(t).playMode, SyncService.instance.repeatOne, await plays()], [AudioMode.repeatOne, true, 8001]); // مش المحفوظ
+    await t.tap(find.text('التسميع'));
+    await _settle(t);
+    expect([audio.isPlaying.value, find.text('تشغيل').evaluate().length], [false, 0]);
+    t.widget<RecitationScreen>(find.byType(RecitationScreen)).onOpenRange(const RangesSource([AyahRange.surah(80, 3, 4)]), play: true);
     await _settle(t);
     expect([find.byType(HomeScreen).evaluate().length, _home(t).wird.globalAyahNumbers.first, audio.isPlaying.value], [1, 8003, true]);
     await audio.stop();
+    _home(t).nav.onToday();
+    await _settle(t);
+    _home(t).onPlayMode(AudioMode.playMemorized);
+    await _settle(t);
+    expect([_home(t).playMode, SyncService.instance.repeatOne, SyncService.instance.loadPlan().audioMode], [AudioMode.playMemorized, false, AudioMode.playMemorized]);
+    expect(await plays(), isNot(8001)); // كل المحفوظ
+    await audio.stop();
+  });
+
+  testWidgets('«حفظته» تفتح التسميع والمايك شغال، والتبويب لوحده لا', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugin.csdcorp.com/speech_to_text'), (_) async => true);
+    await _boot(t, surah80, [80]);
+    await t.tap(find.text('التسميع'));
+    await _settle(t);
+    expect(find.byTooltip('وقف التسميع'), findsNothing);
+    await t.tap(find.text('ورد اليوم').last);
+    await _settle(t);
+    await t.tap(find.text('حفظته').first);
+    await _settle(t);
+    expect(find.byTooltip('وقف التسميع'), findsOneWidget);
+    await t.tap(find.byTooltip('وقف التسميع'));
+    await _settle(t);
+    expect(find.byTooltip('ابدأ التسميع'), findsOneWidget);
   });
 
   testWidgets('الودجت: قائمة الأوراد، وفتح الورد المعروض فيه', (t) async {

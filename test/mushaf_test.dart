@@ -87,7 +87,6 @@ void main() {
     late DailyWird wird;
     var played = 0, memorized = 0, today = 0;
     AudioMode? picked;
-    bool? repeat;
 
     Future<void> show(WidgetTester t, {Reciting? reciting, bool isToday = true, DailyWird? of}) async {
       MushafFonts.instance = MushafFonts(fetch: _bundled);
@@ -102,10 +101,7 @@ void main() {
             wird: wird,
             nav: WirdNavigation(label: 'ورد اليوم', place: '', isToday: isToday, onPrev: null, onNext: null, onToday: () => today++),
             onTogglePlay: () => played++,
-            repeatOne: false,
-            onRepeatOne: (v) => repeat = v,
-            audioMode: reciting == null ? AudioMode.repeatWird : null,
-            onAudioMode: (v) => picked = v,
+            onPlayMode: (v) => picked = v,
             onMemorized: () => memorized++,
             reciting: reciting,
           ),
@@ -179,13 +175,16 @@ void main() {
       expect((t.getTopLeft(find.byType(AnimatedOpacity)).dy - mid.dy).abs(), greaterThan(60));
     });
 
-    testPage('إعدادات التشغيل القديمة موجودة كلها', (t) async {
+    testPage('إعدادات التشغيل: اختيار واحد من تلاتة', (t) async {
       await show(t);
       await t.tap(find.byTooltip('إعدادات التشغيل'));
       await t.pumpAndSettle();
-      await t.tap(find.text('كرّر نفس الورد'));
-      await t.tap(find.text('كل اللي حفظته'));
-      expect([repeat, picked], [true, AudioMode.playMemorized]);
+      for (final (text, mode) in [('كرّر نفس الورد', AudioMode.repeatOne), ('كل اللي حفظته', AudioMode.playMemorized), ('الورد المعروض، ويكمّل على اللي بعده', AudioMode.repeatWird)]) {
+        await t.tap(find.text(text));
+        await t.pumpAndSettle();
+        final chosen = t.widgetList<RadioListTile<AudioMode>>(find.byType(RadioListTile<AudioMode>)).where((r) => r.value == r.groupValue);
+        expect([picked, chosen.single.value], [mode, mode]);
+      }
       await t.tap(find.text('تمام'));
       await t.pumpAndSettle();
       expect(find.text('إعدادات التشغيل'), findsNothing);
@@ -197,7 +196,7 @@ void main() {
     testPage('التسميع: كلمات الورد مخفية وتظهر واحدة واحدة، والمايك وحده أثناء السماع', (t) async {
       await show(t, reciting: reciting(0));
       final first = wird.allWords.take(4).join(' ');
-      expect([spoken(t).contains(first), find.text('حفظته').evaluate().length, find.text('تشغيل').evaluate().length], [false, 0, 2]);
+      expect([spoken(t).contains(first), find.text('حفظته').evaluate().length, find.text('تشغيل').evaluate().length, find.byTooltip('إعدادات التشغيل').evaluate().length], [false, 0, 0, 0]);
       await show(t, reciting: reciting(4));
       expect([spoken(t).contains(first), spoken(t).contains(wird.allWords[4])], [true, false]);
       await show(t, reciting: reciting(4, listening: true));

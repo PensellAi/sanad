@@ -13,9 +13,8 @@ class HomeScreen extends StatelessWidget {
   final bool loading;
   final WirdNavigation nav;
   final VoidCallback onTogglePlay;
-  final bool repeatOne;
-  final ValueChanged<bool> onRepeatOne;
-  final ValueChanged<AudioMode> onAudioMode;
+  final AudioMode playMode;
+  final ValueChanged<AudioMode> onPlayMode;
   final VoidCallback onOpenRecitation;
   final ValueChanged<WidgetTheme> onPickTheme;
 
@@ -24,13 +23,12 @@ class HomeScreen extends StatelessWidget {
     required this.plan,
     this.pointsNote = '',
     required this.wird,
-    required this.onAudioMode,
     required this.onOpenRecitation,
     required this.onPickTheme,
     required this.nav,
     required this.onTogglePlay,
-    required this.repeatOne,
-    required this.onRepeatOne,
+    required this.playMode,
+    required this.onPlayMode,
     this.loading = false,
   });
 
@@ -49,10 +47,8 @@ class HomeScreen extends StatelessWidget {
           theme: theme,
           loading: loading,
           onTogglePlay: onTogglePlay,
-          repeatOne: repeatOne,
-          onRepeatOne: onRepeatOne,
-          audioMode: plan.audioMode,
-          onAudioMode: onAudioMode,
+          playMode: playMode,
+          onPlayMode: onPlayMode,
           onMemorized: onOpenRecitation,
         ),
         Padding(
@@ -87,7 +83,7 @@ class HomeScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 11, color: Color(0xFF1B5E4A)),
           ),
         ]),
-        RepeatOneSwitch(value: repeatOne, onChanged: onRepeatOne),
+        const SizedBox(height: 10),
         const PinWidgetButton(),
         const SizedBox(height: 10),
         Container(

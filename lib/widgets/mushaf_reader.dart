@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../models/widget_theme.dart';
 import '../models/wird_plan.dart';
+import '../screens/play_mode_options.dart';
 import '../screens/wird_navigation.dart';
 import '../services/audio_service.dart';
 import '../services/error_reporter.dart';
@@ -41,11 +42,9 @@ class MushafReader extends StatefulWidget {
   final WidgetTheme theme;
   final bool loading;
   final bool isQuiz;
-  final VoidCallback onTogglePlay;
-  final bool repeatOne;
-  final ValueChanged<bool> onRepeatOne;
-  final AudioMode? audioMode; // null في التسميع: يشغّل الورد فقط
-  final ValueChanged<AudioMode>? onAudioMode;
+  final VoidCallback? onTogglePlay; // التسميع من غير تشغيل: الورد من الذاكرة
+  final AudioMode playMode;
+  final ValueChanged<AudioMode>? onPlayMode;
   final VoidCallback? onMemorized;
   final Reciting? reciting;
 
@@ -54,14 +53,12 @@ class MushafReader extends StatefulWidget {
     required this.height,
     required this.wird,
     required this.nav,
-    required this.onTogglePlay,
-    required this.repeatOne,
-    required this.onRepeatOne,
+    this.onTogglePlay,
+    this.playMode = AudioMode.repeatWird,
+    this.onPlayMode,
     this.theme = WidgetTheme.classic,
     this.loading = false,
     this.isQuiz = false,
-    this.audioMode,
-    this.onAudioMode,
     this.onMemorized,
     this.reciting,
   });
@@ -379,7 +376,7 @@ class _MushafReaderState extends State<MushafReader> {
                 onTap: r.onMic,
               ),
             ],
-            if (!widget.isQuiz && !listening)
+            if (r == null)
               ValueListenableBuilder<bool>(
                 valueListenable: _audio.isPlaying,
                 builder: (_, playing, __) => _round(
@@ -464,9 +461,9 @@ class _MushafReaderState extends State<MushafReader> {
               arrow(Icons.chevron_right, 'الصفحة التالية', _page + 1),
             ]),
             const SizedBox(width: 6),
-            if (!widget.isQuiz)
+            if (widget.reciting == null)
               Row(mainAxisSize: MainAxisSize.min, spacing: 5, children: [
-                if (widget.reciting == null) pill('حفظته', _green, Colors.white, widget.onMemorized),
+                pill('حفظته', _green, Colors.white, widget.onMemorized),
                 ValueListenableBuilder<bool>(
                   valueListenable: _audio.isPlaying,
                   builder: (_, playing, __) => pill(playing ? 'إيقاف' : 'تشغيل', _playColor, _playText, widget.onTogglePlay,
@@ -486,8 +483,7 @@ class _MushafReaderState extends State<MushafReader> {
   }
 
   Future<void> _settings() {
-    var repeat = widget.repeatOne;
-    var mode = widget.audioMode;
+    var mode = widget.playMode;
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -495,50 +491,25 @@ class _MushafReaderState extends State<MushafReader> {
       builder: (context) => Directionality(
         textDirection: TextDirection.rtl,
         child: StatefulBuilder(builder: (context, set) {
-          void pick(AudioMode? v) {
-            set(() => mode = v);
-            widget.onAudioMode?.call(v!);
-          }
-
           void go(VoidCallback? f) {
             Navigator.pop(context);
             f?.call();
           }
 
-          const bold = TextStyle(fontWeight: FontWeight.bold, fontSize: 15);
-          const muted = TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF5F7069));
           final nav = widget.nav;
           return SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const Text('إعدادات التشغيل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _green)),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text('كرّر نفس الورد', style: bold),
-                  value: repeat,
+                const Text('زرار التشغيل يشغّل إيه؟', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF5F7069))),
+                PlayModeOptions(
+                  value: mode,
                   onChanged: (v) {
-                    set(() => repeat = v!);
-                    widget.onRepeatOne(v!);
+                    set(() => mode = v);
+                    widget.onPlayMode?.call(v);
                   },
                 ),
-                if (mode == null)
-                  const Text('في التسميع بيشغّل الورد بس.', style: muted)
-                else ...[
-                  const Text('زرار التشغيل يشغّل إيه؟', style: muted),
-                  for (final (value, label) in const [
-                    (AudioMode.repeatWird, 'الورد المعروض، ويكمّل على اللي بعده'),
-                    (AudioMode.playMemorized, 'كل اللي حفظته'),
-                  ])
-                    RadioListTile<AudioMode>(
-                      contentPadding: EdgeInsets.zero,
-                      value: value,
-                      groupValue: mode,
-                      onChanged: pick,
-                      title: Text(label, style: bold),
-                    ),
-                ],
                 const Divider(color: Color(0xFFEADDBF), height: 24),
                 Text(nav.place.isEmpty ? nav.label : '${nav.label} · ${nav.place}',
                     textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, color: _green)),

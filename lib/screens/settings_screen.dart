@@ -6,6 +6,7 @@ import 'account_card.dart';
 import 'broadcast_card.dart';
 import 'offline_audio_card.dart';
 import 'pin_widget_button.dart';
+import 'play_mode_options.dart';
 import 'reciter_card.dart';
 import 'reminders_card.dart';
 
@@ -14,12 +15,16 @@ class SettingsScreen extends StatefulWidget {
   final bool signedIn;
   final Future<void> Function(WirdPlan) onSavePlan;
   final ValueChanged<WirdPlan> onQuickSetting;
+  final AudioMode playMode;
+  final ValueChanged<AudioMode> onPlayMode;
 
   const SettingsScreen({
     super.key,
     required this.plan,
     required this.onSavePlan,
     required this.onQuickSetting,
+    required this.playMode,
+    required this.onPlayMode,
     this.signedIn = false,
   });
 
@@ -31,7 +36,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late StartMode _mode;
   late int _startJuz;
   late int _startSurah;
-  late AudioMode _audioMode;
   late bool _cloudSync;
   List<SurahMeta> _surahs = const [];
 
@@ -48,7 +52,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // تسجيل الدخول أثناء فتح الشاشة يستبدل الخطة: لا نحفظ فوقها قيماً قديمة.
     final a = old.plan, b = widget.plan;
     if (a.mode != b.mode || a.startJuz != b.startJuz || a.startSurah != b.startSurah ||
-        a.audioMode != b.audioMode || a.cloudSyncEnabled != b.cloudSyncEnabled) {
+        a.cloudSyncEnabled != b.cloudSyncEnabled) {
       _readPlan();
     }
   }
@@ -57,7 +61,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _mode = widget.plan.mode;
     _startJuz = widget.plan.startJuz;
     _startSurah = widget.plan.startSurah;
-    _audioMode = widget.plan.audioMode;
     _cloudSync = widget.plan.cloudSyncEnabled;
   }
 
@@ -76,7 +79,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       mode: _mode,
       startJuz: _startJuz,
       startSurah: _startSurah,
-      audioMode: _audioMode,
       cloudSyncEnabled: _cloudSync,
     );
     if (restart) {
@@ -148,21 +150,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         const Divider(height: 28),
-        const Text('وضع تشغيل الصوت والتكرار', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A))),
-        RadioListTile<AudioMode>(
-          value: AudioMode.repeatWird,
-          groupValue: _audioMode,
-          title: const Text('تشغيل الورد المعروض'),
-          subtitle: const Text('ولما يخلص يدخل على اللي بعده، أو يتكرر لو اخترت «كرّر نفس الورد»'),
-          onChanged: (v) => setState(() => _audioMode = v!),
-        ),
-        RadioListTile<AudioMode>(
-          value: AudioMode.playMemorized,
-          groupValue: _audioMode,
-          title: const Text('تشغيل كل ما تم حفظه'),
-          subtitle: const Text('مراجعة مستمرة لكل الآيات التي أتممت تسميعها'),
-          onChanged: (v) => setState(() => _audioMode = v!),
-        ),
+        const Text('زرار التشغيل في صفحة الورد يشغّل إيه؟', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1B5E4A))),
+        PlayModeOptions(value: widget.playMode, onChanged: widget.onPlayMode),
         const Divider(height: 28),
         SwitchListTile(
           value: _cloudSync,

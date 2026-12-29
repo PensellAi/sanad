@@ -96,9 +96,6 @@ class SanadAudioService {
     }
   }
 
-  @visibleForTesting
-  Future<void> endForTest() async => _onEnd?.call();
-
   /// رقم التشغيل الحالي: يتغير مع كل تشغيل أو إيقاف.
   int get run => _run;
 

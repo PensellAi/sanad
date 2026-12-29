@@ -9,7 +9,8 @@ enum StartMode {
 }
 
 enum AudioMode {
-  repeatWird,       // تكرار ورد اليوم
+  repeatOne,        // كرّر نفس الورد: محفوظ على الجهاز، لأن الودجت يستخدمه (SyncService.repeatOne)
+  repeatWird,       // الورد المعروض، ويكمّل على اللي بعده
   playMemorized,    // تشغيل كل ما تم حفظه
 }
 

@@ -477,6 +477,7 @@
             <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-2xl bg-emerald-deep hover:bg-emerald-dark text-white text-xs font-extrabold shadow-sm active:scale-95">
               تسجيل الدخول بـ Google
             </button>
+            <p id="googleHelp" class="hidden text-xs font-bold leading-relaxed rounded-2xl border border-gold-muted/50 bg-parchment p-3 text-ink">صفحة جوجل وقفت معاك؟ ادخل من غيرها بنفس الجيميل:<br>١. اكتب الجيميل بتاعك تحت، واضغط «نسيت كلمة المرور؟».<br>٢. هتوصلك رسالة، اختار منها كلمة مرور لسند.<br>٣. ارجع هنا وادخل بالجيميل وكلمة المرور دي.<br>لو دي أول مرة ليك على سند، اختار كلمة مرور واضغط «إنشاء حساب جديد».</p>
             <button id="emailFormBtn" type="button" class="w-full py-2 text-xs font-bold text-emerald-deep underline">أو ادخل بإيميل وكلمة مرور</button>
             <div id="emailForm" class="hidden space-y-2.5">
             <p class="text-xs font-bold leading-relaxed" style="color:#9C7B37">دي كلمة مرور خاصة بسند، مش كلمة مرور الجيميل بتاعك.<br>أول مرة؟ اختار كلمة جديدة واضغط «إنشاء حساب جديد».</p>
@@ -599,6 +600,7 @@
 
         <div class="space-y-2.5 text-sm font-bold text-ink">
           <div class="text-sm font-extrabold text-ink">زرار التشغيل في صفحة الورد يشغّل إيه؟</div>
+          <label class="flex items-center gap-2"><input type="radio" name="audioMode" value="repeatOne"> كرّر نفس الورد</label>
           <label class="flex items-center gap-2"><input type="radio" name="audioMode" value="repeatWird"> الورد المعروض، ويكمّل على اللي بعده</label>
           <label class="flex items-center gap-2"><input type="radio" name="audioMode" value="playMemorized"> كل اللي حفظته</label>
         </div>
@@ -619,13 +621,12 @@
   <div id="mzSheet" class="hidden" role="dialog" aria-label="إعدادات التشغيل">
     <div>
       <h2 class="text-lg font-extrabold text-emerald-deep">إعدادات التشغيل</h2>
-      <label class="text-ink"><input type="checkbox" class="repeat-one"> كرّر نفس الورد</label>
-      <div id="mzModes">
+      <div>
         <p class="text-sm font-bold text-muted">زرار التشغيل يشغّل إيه؟</p>
+        <label class="text-ink"><input type="radio" name="playMode" value="repeatOne"> كرّر نفس الورد</label>
         <label class="text-ink"><input type="radio" name="playMode" value="repeatWird"> الورد المعروض، ويكمّل على اللي بعده</label>
         <label class="text-ink"><input type="radio" name="playMode" value="playMemorized"> كل اللي حفظته</label>
       </div>
-      <p id="mzModesNote" class="text-sm font-bold text-muted">في التسميع بيشغّل الورد بس.</p>
       <div class="space-y-2.5" style="border-top:1px solid #EADDBF;padding-top:12px">
         <p class="nav-label text-sm font-extrabold text-emerald-deep text-center"></p>
         <div class="grid grid-cols-2 gap-2">
@@ -1160,7 +1161,7 @@
         el.disabled = !ok || (el.dataset.move === '1' ? v.idx + 1 >= v.chunks.length && v.pos + 1 >= v.source.length : v.idx === 0 && v.pos === 0);
         el.style.opacity = el.disabled ? '0.4' : '1';
       });
-      document.querySelectorAll('#reader .play-btn, #mzSet').forEach(el => el.classList.toggle('hidden', isQuiz()));
+      document.querySelectorAll('#reader .play-btn, #mzSet').forEach(el => el.classList.toggle('hidden', mzReciting())); // التسميع من غير تشغيل: الورد من الذاكرة
       document.body.classList.toggle('quiz-mode', isQuiz());
       document.getElementById('quizHead').classList.toggle('hidden', !isQuiz());
       if (isQuiz()) {
@@ -1481,8 +1482,7 @@
     });
     function mzSheet(open) {
       mzEl('mzSheet').classList.toggle('hidden', !open);
-      mzEl('mzModes').classList.toggle('hidden', mzReciting()); mzEl('mzModesNote').classList.toggle('hidden', !mzReciting());
-      document.querySelectorAll('[name=playMode]').forEach(b => { b.checked = b.value === audioMode(); });
+      showPlayMode();
       mzEl(open ? 'mzSheetClose' : 'mzSet').focus({ preventScroll: true });
     }
     mzEl('mzSet').addEventListener('click', () => mzSheet(true));
@@ -1517,7 +1517,7 @@
 
     function switchTab(tab) {
       state.activeTab = tab;
-      if (tab === 'recite') renderAllowMic();
+      if (tab === 'recite') { renderAllowMic(); stopAudio(); }
       stopDemo(); stopListening();
       if (tab !== 'recite' && isQuiz()) showView(null); // الخروج من الاختبار يقفله، فلا يظهر نصه في صفحة الورد
       ['homeView', 'reciteView', 'boardView', 'insightsView', 'settingsView'].forEach(id => document.getElementById(id).classList.add('hidden'));
@@ -1641,7 +1641,7 @@
       document.getElementById('quizHourRow').classList.toggle('hidden', quizFreq() === 'off');
       document.getElementById('quizHour2Row').classList.toggle('hidden', quizFreq() !== 'twice');
       document.getElementById('quizHourLabel').textContent = quizFreq() === 'twice' ? 'الاختبار الأول الساعة كام؟' : 'نختبرك الساعة كام؟';
-      document.querySelectorAll('[name=audioMode]').forEach(b => { b.checked = b.value === audioMode(); });
+      showPlayMode();
       renderPush();
 
       const ab = document.getElementById('accountBadge');
@@ -1787,7 +1787,7 @@
       const chunk = getCurrentChunk();
       const wordTotal = getChunkWords(chunk).length;
       if (!wordTotal || state.revealedCount < wordTotal) {
-        switchTab('recite'); showToast('سمّع الورد الأول عشان يتحسب في محفوظك'); return;
+        switchTab('recite'); return;
       }
       const quiz = isQuiz(), scored = quiz && state.usedHints < 2 && !state.selfRevealed && scoredQuizzes() < QUIZZES_PER_DAY;
       const quizWon = scored && !state.usedHints;
@@ -2014,7 +2014,6 @@
     // الورد خلص: ندخل على الذي بعده ونعرضه، أو نكرره لو المستخدم اختار ذلك
     async function wirdPlayed() {
       const run = playRun;
-      if (state.activeTab === 'recite' && !repeatOne()) { stopAudio(); return; } // في التسميع الورد بس
       if (!repeatOne()) {
         try {
           const next = await stepView(shownView(), 1, true);
@@ -2026,9 +2025,19 @@
     }
     function repeatOne() { try { return localStorage.getItem('sanad_repeat_one') === '1'; } catch (e) { return false; } }
     function audioMode() { try { return localStorage.getItem('sanad_audio_mode') === 'playMemorized' ? 'playMemorized' : 'repeatWird'; } catch (e) { return 'repeatWird'; } }
+    // اختيار واحد من تلاتة، في إعدادات التشغيل وفي صفحة الإعدادات
+    const playMode = () => repeatOne() ? 'repeatOne' : audioMode();
+    function setPlayMode(v) {
+      try {
+        localStorage.setItem('sanad_repeat_one', v === 'repeatOne' ? '1' : '0');
+        if (v !== 'repeatOne') localStorage.setItem('sanad_audio_mode', v);
+      } catch (e) {}
+      showPlayMode();
+    }
+    function showPlayMode() { document.querySelectorAll('[name=audioMode], [name=playMode]').forEach(b => { b.checked = b.value === playMode(); }); }
     async function toggleAudio() {
       if (state.isPlayingAudio) { stopAudio(); return; }
-      if (view || state.activeTab !== 'home' || audioMode() !== 'playMemorized' || !state.stats.memorized) { playShown(); return; }
+      if (view || state.activeTab !== 'home' || playMode() !== 'playMemorized' || !state.stats.memorized) { playShown(); return; }
       if (await openView(async () => {
         const ranges = await memorizedRanges(), load = async p => buildFourLineChunks(ranges[p], '', 0);
         return { source: { length: ranges.length, load }, pos: 0, chunks: await load(0), idx: 0 };
@@ -2271,7 +2280,7 @@
     }
     // أول لمسة في الصفحة (غير زر المايك) تسمح لنا بالنطق بعدها بدون لمسة
     if (appleSpeech && window.speechSynthesis) document.addEventListener('click', e => {
-      if (e.target.closest('#micBtn')) return;
+      if (e.target.closest('#micBtn, #mzMem, #widgetMemorizedBtn')) return;
       try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); speechSynthesis.cancel(); } catch (x) {}
     }, { once: true, capture: true });
     // المايك مفتوح ولا يصل شيء. لا نقفله: قد يكون المستخدم ساكتاً فقط
@@ -2477,21 +2486,20 @@
       document.getElementById('signInReminder').classList.add('hidden');
     });
 
-    document.getElementById('widgetMemorizedBtn').addEventListener('click', advanceToNextWird);
-    document.getElementById('mzMem').addEventListener('click', advanceToNextWird);
+    // «حفظته»: يفتح التسميع والمايك شغال. في نفس الضغطة، لأن الآيفون لا يفتح المايك بعد انتظار
+    function reciteNow() {
+      const page = state.activeTab;
+      advanceToNextWird();
+      if (page === 'home' && state.activeTab === 'recite' && !state.isListening && !state.speechBlocked && (window.SpeechRecognition || window.webkitSpeechRecognition)) toggleListening();
+    }
+    document.getElementById('widgetMemorizedBtn').addEventListener('click', reciteNow);
+    document.getElementById('mzMem').addEventListener('click', reciteNow);
     document.getElementById('nextWirdBtn').addEventListener('click', async () => { const quiz = isQuiz(); if ((!await advanceToNextWird() && !state.loadFailed) || quiz) switchTab('home'); });
     document.querySelectorAll('.play-btn').forEach(b => b.addEventListener('click', toggleAudio));
     document.querySelectorAll('[data-move]').forEach(b => b.addEventListener('click', () => openView(() => stepView(shownView(), Number(b.dataset.move)))));
     document.querySelectorAll('.nav-today').forEach(b => b.addEventListener('click', () => {
       showView(null); if (state.isPlayingAudio) playShown();
     }));
-    document.querySelectorAll('.repeat-one').forEach(b => {
-      b.checked = repeatOne();
-      b.addEventListener('change', () => {
-        try { localStorage.setItem('sanad_repeat_one', b.checked ? '1' : '0'); } catch (e) {}
-        document.querySelectorAll('.repeat-one').forEach(x => { x.checked = b.checked; });
-      });
-    });
 
     // ===== «عايز تسمّع أو تسمع حاجة معينة؟» =====
     const rangeEl = id => document.getElementById(id);
@@ -2981,6 +2989,10 @@
         await fbAuth.signInWithPopup(provider);
         showToast('تم تسجيل الدخول بحساب Google بنجاح!');
       } catch (e) {
+        if (appleSpeech) { // صفحة جوجل ساعات بتقف على الآيفون
+          document.getElementById('googleHelp').classList.remove('hidden');
+          document.getElementById('emailForm').classList.remove('hidden');
+        }
         if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) return;
         reportError('google sign-in', e);
         showToast(e.code === 'auth/popup-blocked' ? 'المتصفح منع نافذة جوجل. اسمح بالنوافذ المنبثقة وجرّب تاني'
@@ -3271,7 +3283,7 @@
     document.getElementById('reciterSelect').addEventListener('change', e => {
       stopAudio(); state.settings.reciter = e.target.value; saveState(); loadSavedAudio();
     });
-    document.querySelectorAll('[name=audioMode], [name=playMode]').forEach(b => b.addEventListener('change', () => { try { localStorage.setItem('sanad_audio_mode', b.value); } catch (e) {} }));
+    document.querySelectorAll('[name=audioMode], [name=playMode]').forEach(b => b.addEventListener('change', () => setPlayMode(b.value)));
     document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
       const old = state.settings, next = { ...state.draftSettings, remindHour: old.remindHour, quizFreq: old.quizFreq, quizHour: old.quizHour, quizHour2: old.quizHour2, reciter: old.reciter };
       const restart = next.mode !== old.mode || (next.mode === 'juz' && next.startJuz !== old.startJuz) || (next.mode === 'surah' && next.startSurah !== old.startSurah);

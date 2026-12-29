@@ -98,7 +98,7 @@ struct SanadWidgetEntryView: View {
 
             Spacer(minLength: 2)
             HStack {
-                Text("حفظتها")
+                Text("حفظته")
                     .font(.caption.bold())
                     .foregroundColor(entry.look.background)
                     .padding(.horizontal, 14)
@@ -124,7 +124,7 @@ struct SanadWidget: Widget {
             SanadWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("سند — ٤ سطور يومياً")
-        .description("يعرض وردك اليومي من القرآن الكريم مع زر حفظتها.")
+        .description("يعرض وردك اليومي من القرآن الكريم مع زر حفظته.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
