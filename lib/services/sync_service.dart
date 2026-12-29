@@ -76,6 +76,10 @@ class SyncService {
     } catch (_) {}
   }
 
+  /// أسماء أخفاها المستخدم من الترتيب على جهازه هو.
+  Set<String> get hiddenUsers => (_prefs.getStringList('sanad_hidden_users') ?? const []).toSet();
+  Future<void> setHiddenUsers(Set<String> uids) => _prefs.setStringList('sanad_hidden_users', [...uids]);
+
   /// كود الدعوة المسجّل فعلاً على السيرفر: لا نعيد التأكد منه مع كل فتح.
   String? get registeredRefCode => _prefs.getString('sanad_ref_registered');
   Future<void> setRegisteredRefCode(String v) => _prefs.setString('sanad_ref_registered', v);

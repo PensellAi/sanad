@@ -5,6 +5,11 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    // صاحب التطبيق (نفس البريد في cloud_service.dart و index.html)
+    function isOwner() {
+      return signedIn() && request.auth.token.get('email', '') == 'sanadquranapp@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
     function next() { return request.resource.data; }
     function prev() { return resource.data; }
     function changedOnly(keys) { return next().diff(prev()).affectedKeys().hasOnly(keys); }
@@ -12,9 +17,10 @@ service cloud.firestore {
       return string(request.time.year()) + '-' + (request.time.month() < 10 ? '0' : '') + string(request.time.month());
     }
 
-    // ملف المستخدم الخاص: صاحبه فقط
+    // ملف المستخدم الخاص: صاحبه، وصاحب التطبيق يقرأ فقط (قائمة المستخدمين في الإعدادات)
     match /users/{uid} {
       allow get, delete: if isMe(uid);
+      allow read: if isOwner();
       allow create, update: if isMe(uid)
         && next().keys().hasOnly(['email', 'settings', 'stats', 'currentSurah', 'shortOrderIdx', 'chunkIdx', 'juzCursor', 'updatedAt'])
         && next().email == request.auth.token.get('email', '');
@@ -34,10 +40,6 @@ service cloud.firestore {
 
     // رسالة لكل المسجّلين: يكتبها صاحب التطبيق فقط
     match /broadcasts/{id} {
-      function isOwner() {
-        return signedIn() && request.auth.token.get('email', '') == 'sanadquranapp@gmail.com'
-          && request.auth.token.get('email_verified', false) == true;
-      }
       allow read: if isOwner();
       allow create: if isOwner()
         && next().keys().hasOnly(['title', 'body', 'sent', 'createdAt'])
@@ -45,6 +47,23 @@ service cloud.firestore {
         && next().body is string && next().body.size() > 0 && next().body.size() <= 300
         && next().sent == false
         && next().createdAt == request.time;
+    }
+
+    // بلاغ عن اسم في ترتيب الشهر: واحد من كل مستخدم عن كل حساب، والاسم لازم يكون المكتوب فعلاً.
+    match /name_reports/{id} {
+      allow read, delete: if isOwner() || (signedIn() && prev().by == request.auth.uid);
+      allow create, update: if signedIn()
+        && next().keys().hasOnly(['uid', 'name', 'by', 'at'])
+        && next().uid is string && next().uid != request.auth.uid
+        && next().by == request.auth.uid
+        && id == next().uid + '_' + request.auth.uid
+        && next().at == request.time
+        && get(/databases/$(db)/documents/leaderboards_v2/$(currentMonth())/users/$(next().uid)).data.username == next().name;
+    }
+    // moderation/names: أسماء أخفاها صاحب التطبيق، وكل الأجهزة تخفيها في الترتيب
+    match /moderation/{id} {
+      allow read: if signedIn();
+      allow write: if isOwner();
     }
 
     // كود الدعوة -> صاحبه. لا يُعدّل، ولا يسرد أو يحذف المستخدم إلا أكواده

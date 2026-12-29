@@ -1,4 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+import 'moderation_service.dart';
 
 class LeaderboardEntry {
   final String uid;
@@ -6,6 +8,7 @@ class LeaderboardEntry {
   final int monthlyPoints;
   final int completedWirds;
   final int verifiedReferrals;
+  final bool nameHidden; // صاحب التطبيق أخفى الاسم عن الكل
 
   const LeaderboardEntry({
     required this.uid,
@@ -13,15 +16,23 @@ class LeaderboardEntry {
     required this.monthlyPoints,
     required this.completedWirds,
     required this.verifiedReferrals,
+    this.nameHidden = false,
   });
 
-  factory LeaderboardEntry.fromMap(String uid, Map<String, dynamic> map) => LeaderboardEntry(
+  static const _defaultName = 'حافظ للقرآن';
+
+  /// [hidden]: من ModerationService.hiddenNames.
+  factory LeaderboardEntry.fromMap(String uid, Map<String, dynamic> map, [Map<String, String> hidden = const {}]) {
+    final name = (map['username'] as String?) ?? _defaultName, off = hidden[uid] == name;
+    return LeaderboardEntry(
         uid: uid,
-        username: (map['username'] as String?) ?? 'حافظ للقرآن',
+        username: off ? _defaultName : name,
+        nameHidden: off,
         monthlyPoints: (map['monthlyPoints'] as num?)?.toInt() ?? 0,
         completedWirds: (map['completedWirds'] as num?)?.toInt() ?? 0,
         verifiedReferrals: (map['verifiedReferrals'] as num?)?.toInt() ?? 0,
       );
+  }
 }
 
 typedef Leaderboard = ({List<LeaderboardEntry> top, LeaderboardEntry? me, int? myRank});
@@ -61,16 +72,24 @@ class LeaderboardService {
     final key = '$uid|${currentMonthKey()}|$cacheKey';
     final cached = _cache;
     if (cached != null && cached.key == key && DateTime.now().difference(cached.at) < const Duration(minutes: 5)) return cached.data;
-    final data = await _load(uid).timeout(const Duration(seconds: 15));
+    final data = await (testLoad?.call() ?? _load(uid)).timeout(const Duration(seconds: 15));
     _cache = (key: key, at: DateTime.now(), data: data);
     return data;
   }
 
+  @visibleForTesting
+  static Future<Leaderboard> Function()? testLoad;
+
   ({String key, DateTime at, Leaderboard data})? _cache;
 
+  void forget() => _cache = null;
+
   Future<Leaderboard> _load(String uid) async {
-    final top = (await users().orderBy('monthlyPoints', descending: true).limit(20).get(_fromServer))
-        .docs.map((d) => LeaderboardEntry.fromMap(d.id, d.data())).toList();
+    final (board, hidden) = await (
+      users().orderBy('monthlyPoints', descending: true).limit(20).get(_fromServer),
+      ModerationService.instance.hiddenNames(),
+    ).wait;
+    final top = [for (final d in board.docs) LeaderboardEntry.fromMap(d.id, d.data(), hidden)];
     if (top.any((e) => e.uid == uid)) return (top: top, me: null, myRank: null);
     final mine = await users().doc(uid).get(_fromServer);
     if (!mine.exists) return (top: top, me: null, myRank: null);

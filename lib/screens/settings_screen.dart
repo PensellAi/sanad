@@ -4,6 +4,7 @@ import '../services/cloud_service.dart';
 import '../services/quran_api_service.dart';
 import 'account_card.dart';
 import 'broadcast_card.dart';
+import 'owner_card.dart';
 import 'offline_audio_card.dart';
 import 'pin_widget_button.dart';
 import 'play_mode_options.dart';
@@ -98,7 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         AccountCard(signedIn: widget.signedIn),
         const SizedBox(height: 12),
-        if (widget.signedIn && CloudService.instance.isOwner) ...[const BroadcastCard(), const SizedBox(height: 12)],
+        if (widget.signedIn && CloudService.instance.isOwner) ...[const OwnerCard(), const SizedBox(height: 12), const BroadcastCard(), const SizedBox(height: 12)],
         RemindersCard(plan: widget.plan, onChanged: widget.onQuickSetting),
         const Divider(height: 28),
         ReciterCard(plan: widget.plan, onChanged: widget.onQuickSetting),

@@ -7,6 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sanad/services/moderation_service.dart';
+import 'package:sanad/services/leaderboard_service.dart';
+import 'package:sanad/screens/owner_card.dart';
+import 'package:sanad/screens/leaderboard_screen.dart';
 import 'package:sanad/main.dart';
 import 'package:sanad/models/cloud_progress.dart';
 import 'package:sanad/models/quran_meta.dart';
@@ -52,6 +56,38 @@ Future<void> _settle(WidgetTester t) async {
   for (var i = 0; i < 6; i++) {
     await t.runAsync(() => Future.delayed(const Duration(milliseconds: 10)));
     await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+class _FakeModeration extends ModerationService {
+  final log = <String>[];
+  var _reports = <NameReport>[(uid: 'b', name: 'اسم وحش', ids: ['b_1', 'b_2'])];
+  final _off = <String, String>{};
+
+  @override
+  Future<void> report(String uid, String name) async => log.add('report $uid $name');
+  @override
+  Future<int> countUsers() async => 2;
+  @override
+  Future<List<NameReport>> reports() async => _reports;
+  @override
+  Future<Map<String, String>> hiddenNames() async => {..._off};
+  @override
+  Future<List<AppUser>> users(String after) async => [
+        (uid: 'a', name: '', email: 'old@t.test', ayahs: 4, lastSeen: null),
+        (uid: 'b', name: 'منى', email: 'mona@t.test', ayahs: 30, lastSeen: DateTime(2026, 12, 29)),
+      ];
+  @override
+  Future<void> resolve(NameReport r, {required bool hide}) async {
+    log.add('${hide ? 'hide' : 'ignore'} ${r.uid} ${r.name}');
+    if (hide) _off[r.uid] = r.name;
+    _reports = [];
+  }
+
+  @override
+  Future<void> restore(String uid) async {
+    log.add('restore $uid');
+    _off.remove(uid);
   }
 }
 
@@ -708,6 +744,83 @@ void main() {
     await t.binding.handlePopRoute();
     await _settle(t);
     expect(closed, contains('SystemNavigator.pop'));
+  });
+
+  group('أسماء الترتيب وصاحب التطبيق', () {
+    late _FakeModeration mod;
+    setUp(() => ModerationService.instance = mod = _FakeModeration());
+    tearDown(() {
+      ModerationService.instance = ModerationService();
+      LeaderboardService.testLoad = null;
+    });
+
+    test('الاسم المخفي: يختفي هو بس، والاسم الجديد يظهر', () {
+      final hidden = ModerationService.parseHidden({'names': {'u1': 'وحش', 'x': 5}});
+      expect(hidden, {'u1': 'وحش'});
+      expect(ModerationService.parseHidden(null), isEmpty);
+      LeaderboardEntry e(String uid, String name) => LeaderboardEntry.fromMap(uid, {'username': name, 'monthlyPoints': 3}, hidden);
+      expect((e('u1', 'وحش').username, e('u1', 'وحش').nameHidden), ('حافظ للقرآن', true));
+      expect((e('u1', 'أحمد').username, e('u1', 'أحمد').nameHidden), ('أحمد', false));
+      expect(e('u2', 'وحش').username, 'وحش');
+    });
+
+    test('بلاغات نفس الاسم مع بعض، والأكتر أولاً', () {
+      final g = ModerationService.group([
+        (id: 'a_1', uid: 'a', name: 'س'), (id: 'b_1', uid: 'b', name: 'ص'), (id: 'b_2', uid: 'b', name: 'ص'), (id: 'b_3', uid: 'b', name: 'ع'),
+      ]);
+      expect([for (final r in g) (r.name, r.ids.length)], [('ص', 2), ('س', 1), ('ع', 1)]);
+    });
+
+    testWidgets('إبلاغ: يوصل، والاسم يختفي من الجهاز ويرجع لو حب', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      await t.runAsync(() => SyncService.instance.init());
+      LeaderboardEntry e(String uid, String name, int p) => LeaderboardEntry.fromMap(uid, {'username': name, 'monthlyPoints': p});
+      LeaderboardService.testLoad = () async => (top: [e('bad', 'اسم وحش', 9), e('me', 'أنا', 5)], me: null, myRank: null);
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: LeaderboardScreen(
+          uid: 'me', username: 'أنا', refCode: 'SANAD-ABCD2345', myMonthlyPoints: 5, onUpdateUsername: (_) async {}, onSignIn: () {}))));
+      await t.pumpAndSettle();
+      expect(find.byIcon(Icons.flag_outlined), findsOneWidget, reason: 'مش على اسمي');
+      await t.ensureVisible(find.byIcon(Icons.flag_outlined));
+      await t.tap(find.byIcon(Icons.flag_outlined));
+      await t.pumpAndSettle();
+      await t.tap(find.text('إبلاغ عن الاسم'));
+      await t.pumpAndSettle();
+      expect(mod.log, isEmpty, reason: 'نسأل الأول');
+      await t.tap(find.text('إبلاغ'));
+      await t.pumpAndSettle();
+      expect(mod.log, ['report bad اسم وحش']);
+      expect(find.text('اسم وحش'), findsNothing);
+      expect(SyncService.instance.hiddenUsers, {'bad'});
+      await t.tap(find.byIcon(Icons.flag_outlined));
+      await t.pumpAndSettle();
+      expect(find.text('إبلاغ عن الاسم'), findsNothing);
+      await t.tap(find.text('إظهار الاسم'));
+      await t.pumpAndSettle();
+      expect(find.text('اسم وحش'), findsOneWidget);
+    });
+
+    testWidgets('كارت صاحب التطبيق: العدد، والقائمة، والبلاغات', (t) async {
+      await t.pumpWidget(const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: OwnerCard()))));
+      await t.pumpAndSettle();
+      expect(find.text('المستخدمين المسجّلين: ٢'), findsOneWidget);
+      expect(find.text('بلاغات الأسماء (١)'), findsOneWidget);
+      await t.tap(find.text('أخفي الاسم'));
+      await t.pumpAndSettle();
+      expect(mod.log, ['hide b اسم وحش']);
+      expect(find.text('مفيش بلاغات.'), findsOneWidget);
+      await t.tap(find.text('رجّعه'));
+      await t.pumpAndSettle();
+      expect(mod.log.last, 'restore b');
+      await t.tap(find.text('المستخدمين المسجّلين: ٢'));
+      await t.pumpAndSettle();
+      final first = t.getTopLeft(find.text('منى')).dy, second = t.getTopLeft(find.text('لسه ما كتبش اسم')).dy;
+      expect(first < second, true, reason: 'آخر نشاط أولاً');
+      expect(find.textContaining('حافظ ٣٠ آية · آخر نشاط ٢٩/١٢/٢٠٢٦'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'OLD@');
+      await t.pumpAndSettle();
+      expect(find.text('منى'), findsNothing);
+      expect(find.textContaining('old@t.test'), findsOneWidget);
+    });
   });
 
   testWidgets('كارت إذن المايك: يظهر بدون إذن، ويختفي بعد السماح أو الرجوع من الإعدادات', (t) async {

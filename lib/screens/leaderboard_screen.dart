@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/error_reporter.dart';
 import '../services/leaderboard_service.dart';
+import '../services/moderation_service.dart';
+import '../services/sync_service.dart';
 
 class LeaderboardScreen extends StatefulWidget {
   final String uid; // '' = زائر
@@ -71,6 +73,52 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         });
       }
     }
+  }
+
+  // ===== إبلاغ عن اسم، أو إخفاؤه من هذا الجهاز فقط =====
+  late Set<String> _hidden = SyncService.instance.hiddenUsers;
+
+  Future<void> _setHidden(String uid, bool hide) async {
+    setState(() => _hidden = hide ? {..._hidden, uid} : ({..._hidden}..remove(uid)));
+    await SyncService.instance.setHiddenUsers(_hidden);
+  }
+
+  Future<void> _report(LeaderboardEntry e) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('تبلّغ عن الاسم ده؟'),
+        content: Text('«${e.username}»\n\nهنراجعه، ولو مش لائق هنخفيه عن الكل. صاحبه مش هيعرف مين بلّغ.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('إبلاغ')),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    try {
+      await ModerationService.instance.report(e.uid, e.username);
+      if (mounted) await _setHidden(e.uid, true);
+      messenger.showSnackBar(const SnackBar(content: Text('شكراً ليك. البلاغ وصل، وأخفينا الاسم من عندك')));
+    } catch (err) {
+      reportError('name report', err);
+      messenger.showSnackBar(const SnackBar(content: Text('البلاغ ما اتبعتش. اتأكد من النت وجرّب تاني')));
+    }
+  }
+
+  Widget _nameMenu(LeaderboardEntry e) {
+    final hidden = _hidden.contains(e.uid);
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'إبلاغ أو إخفاء',
+      icon: const Icon(Icons.flag_outlined, size: 18, color: Color(0xFF9AA8A2)),
+      padding: EdgeInsets.zero,
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        if (!hidden && !e.nameHidden) PopupMenuItem(value: () => _report(e), child: const Text('إبلاغ عن الاسم')),
+        PopupMenuItem(value: () => _setHidden(e.uid, !hidden), child: Text(hidden ? 'إظهار الاسم' : 'إخفاء الاسم من عندي')),
+      ],
+    );
   }
 
   Future<void> _saveName() async {
@@ -205,7 +253,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           for (final (i, e) in _top20.indexed)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 6, 8),
               decoration: BoxDecoration(
                 color: e.uid == widget.uid ? const Color(0xFFE8F2EE) : i == 0 ? const Color(0xFFF7F1E3) : Colors.white,
                 borderRadius: BorderRadius.circular(18),
@@ -230,7 +278,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      e.uid == widget.uid ? '${e.username} (أنت)' : e.username,
+                      e.uid == widget.uid ? '${e.username} (أنت)' : _hidden.contains(e.uid) ? 'اسم مخفي' : e.username,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                     ),
@@ -239,6 +287,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     '${e.monthlyPoints} نقطة',
                     style: const TextStyle(color: Color(0xFF1B5E4A), fontWeight: FontWeight.w800, fontSize: 13),
                   ),
+                  if (e.uid != widget.uid) SizedBox(width: 32, height: 32, child: _nameMenu(e)),
                 ],
               ),
             ),

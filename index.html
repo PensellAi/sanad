@@ -512,6 +512,22 @@
         </div>
       </div>
 
+      <!-- المستخدمين وبلاغات الأسماء: لصاحب التطبيق فقط (المقابل: owner_card.dart) -->
+      <div id="ownerCard" class="hidden bg-gold-light rounded-3xl border border-gold-muted/50 p-5 shadow-sm space-y-2.5">
+        <button id="ownerUsersBtn" type="button" class="w-full text-right">
+          <span class="block text-sm font-extrabold text-emerald-deep">المستخدمين المسجّلين: <span id="ownerCount">…</span></span>
+          <span id="ownerUsersHint" class="text-xs text-muted">اضغط عشان تشوفهم كلهم</span>
+        </button>
+        <div id="ownerUsers" class="hidden space-y-2">
+          <input id="ownerSearch" type="search" placeholder="دوّر بالاسم أو الإيميل" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink">
+          <div id="ownerList" class="space-y-2" style="max-height:60vh;overflow-y:auto"></div>
+          <p id="ownerListMsg" class="text-xs text-muted text-center"></p>
+          <button id="ownerMoreBtn" type="button" class="hidden w-full py-2.5 px-3 rounded-xl bg-emerald-deep text-white text-xs font-bold">حمّل كمان</button>
+        </div>
+        <h3 id="reportsTitle" class="text-sm font-extrabold text-emerald-deep">بلاغات الأسماء</h3>
+        <div id="reportsList" class="space-y-2"></div>
+      </div>
+
       <!-- إشعار لكل المسجّلين: لصاحب التطبيق فقط (firestore.rules ترفض غيره) -->
       <div id="broadcastCard" class="hidden bg-gold-light rounded-3xl border border-gold-muted/50 p-5 shadow-sm space-y-2.5">
         <h3 class="text-sm font-extrabold text-emerald-deep">ابعت إشعار لكل المسجّلين</h3>
@@ -1758,12 +1774,45 @@
       const points = state.stats.points[monthKey()] || 0;
       const key = [uid, monthKey(), points, publicName()].join('|');
       if (boardCache.key === key && Date.now() - boardCache.at < 5 * 60000) return boardCache.data;
-      const top = await withTimeout(
-        fbDb.collection(BOARD).doc(monthKey()).collection('users').orderBy('monthlyPoints', 'desc').limit(20).get({ source: 'server' }), 15000);
-      const rows = top.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const [top, off] = await Promise.all([withTimeout(
+        fbDb.collection(BOARD).doc(monthKey()).collection('users').orderBy('monthlyPoints', 'desc').limit(20).get({ source: 'server' }), 15000), hiddenNames()]);
+      const rows = top.docs.map(doc => ({ id: doc.id, ...doc.data() })).map(d => off[d.id] === d.username ? { ...d, username: 'حافظ للقرآن', nameHidden: true } : d);
       const data = { rows, ahead: points && !rows.some(d => d.id === uid) ? await countAhead(points) : null };
       boardCache = { key, at: Date.now(), data };
       return data;
+    }
+
+    // أسماء أخفاها صاحب التطبيق عن الكل: الحساب والاسم. لو صاحبه كتب اسماً غيره، يظهر الجديد
+    async function hiddenNames() {
+      try { return ((await withTimeout(fbDb.collection('moderation').doc('names').get({ source: 'server' }), 15000)).data() || {}).names || {}; }
+      catch (e) { reportError('hidden names', e); return {}; } // القواعد القديمة، أو النت قطع: الترتيب نفسه أهم
+    }
+    // أسماء أخفاها المستخدم من عنده هو، على هذا الجهاز
+    const HIDDEN_USERS = 'sanad_hidden_users';
+    const hiddenUsers = () => { try { return JSON.parse(localStorage.getItem(HIDDEN_USERS)) || []; } catch (e) { return []; } };
+    function hideUser(uid, hide) {
+      const next = hiddenUsers().filter(x => x !== uid); if (hide) next.push(uid);
+      try { localStorage.setItem(HIDDEN_USERS, JSON.stringify(next)); } catch (e) {}
+      loadBoard();
+    }
+    async function reportName(d) {
+      if (!confirm(`تبلّغ عن الاسم ده؟\n\n«${d.username}»\n\nهنراجعه، ولو مش لائق هنخفيه عن الكل. صاحبه مش هيعرف مين بلّغ.`)) return;
+      const me = syncUid;
+      try {
+        await withTimeout(fbDb.collection('name_reports').doc(`${d.id}_${me}`).set({ uid: d.id, name: d.username, by: me, at: serverNow() }), 15000);
+        showToast('شكراً ليك. البلاغ وصل، وأخفينا الاسم من عندك'); hideUser(d.id, true);
+      } catch (e) { reportError('name report', e); showToast('البلاغ ما اتبعتش. اتأكد من النت وجرّب تاني'); }
+    }
+    // علم صغير جنب كل اسم: يفتح «إبلاغ» و«إخفاء» تحت الصف
+    function nameMenu(d, row) {
+      const flag = document.createElement('button'), menu = document.createElement('div'), hidden = hiddenUsers().includes(d.id);
+      flag.type = 'button'; flag.textContent = '⚑'; flag.setAttribute('aria-label', 'إبلاغ أو إخفاء'); flag.className = 'name-flag shrink-0 px-2 py-1 text-muted'; flag.style.opacity = '0.6';
+      menu.className = 'hidden flex gap-2 w-full'; row.style.flexWrap = 'wrap';
+      const add = (text, action) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = 'flex-1 py-2 px-3 rounded-xl bg-parchment border border-gold-muted/40 text-ink text-xs font-bold'; b.addEventListener('click', action); menu.appendChild(b); };
+      if (!hidden && !d.nameHidden) add('إبلاغ عن الاسم', () => reportName(d));
+      add(hidden ? 'إظهار الاسم' : 'إخفاء الاسم من عندي', () => hideUser(d.id, !hidden));
+      flag.addEventListener('click', () => menu.classList.toggle('hidden'));
+      row.append(flag, menu);
     }
 
     let boardSeq = 0;
@@ -1786,8 +1835,9 @@
           row.className = `flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-sm font-bold ${isMe ? 'bg-emerald-soft border-emerald-deep/30' : i < 3 ? 'bg-gold-light border-gold-muted/60' : 'bg-white border-gold-muted/25'}`;
           const cell = (text, cls) => { const e = document.createElement('span'); e.textContent = text; e.className = cls; row.appendChild(e); };
           cell(toAr(rank), 'w-8 text-center text-gold-dark font-extrabold shrink-0');
-          cell(isMe ? `${d.username} (أنت)` : d.username, 'flex-1 min-w-0 truncate text-ink');
+          cell(isMe ? `${d.username} (أنت)` : hiddenUsers().includes(d.id) ? 'اسم مخفي' : d.username, 'flex-1 min-w-0 truncate text-ink');
           cell(`${toAr(d.monthlyPoints)} نقطة`, 'text-emerald-deep font-extrabold shrink-0');
+          if (!isMe) nameMenu(d, row);
           list.appendChild(row);
         });
         msg.textContent = !rows.length ? 'لسه مفيش نقاط الشهر ده — كن أول واحد!' : '';
@@ -1801,13 +1851,14 @@
       }
     }
     // عدد من نقاطهم أعلى: استعلام تجميع على السيرفر بدل قراءة كل المستخدمين (غير متاح في مكتبة compat).
-    async function countAhead(points) {
-      const res = await fetchRetry(`${FIRESTORE_REST}/projects/${firebaseConfig.projectId}/databases/(default)/documents/${BOARD}/${monthKey()}:runAggregationQuery`, {
+    const countAhead = points => countDocs(`/${BOARD}/${monthKey()}`, { from: [{ collectionId: 'users' }], where: { fieldFilter: { field: { fieldPath: 'monthlyPoints' }, op: 'GREATER_THAN', value: { integerValue: String(points) } } } });
+    async function countDocs(parent, structuredQuery) {
+      const res = await fetchRetry(`${FIRESTORE_REST}/projects/${firebaseConfig.projectId}/databases/(default)/documents${parent}:runAggregationQuery`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${await fbAuth.currentUser.getIdToken()}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ structuredAggregationQuery: {
           aggregations: [{ alias: 'n', count: {} }],
-          structuredQuery: { from: [{ collectionId: 'users' }], where: { fieldFilter: { field: { fieldPath: 'monthlyPoints' }, op: 'GREATER_THAN', value: { integerValue: String(points) } } } }
+          structuredQuery
         } })
       });
       return Number((await res.json())[0].result.aggregateFields.n.integerValue);
@@ -3145,8 +3196,8 @@
       const batch = fbDb.batch();
       batch.delete(fbDb.collection('users').doc(uid));
       codes.docs.forEach(d => batch.delete(d.ref));
-      try {
-        (await fbDb.collection('push_tokens').where('uid', '==', uid).get({ source: 'server' })).docs.forEach(d => batch.delete(d.ref));
+      for (const [name, field] of [['push_tokens', 'uid'], ['name_reports', 'by']]) try {
+        (await fbDb.collection(name).where(field, '==', uid).get({ source: 'server' })).docs.forEach(d => batch.delete(d.ref));
       } catch (e) { if (e.code !== 'permission-denied') throw e; } // القواعد القديمة على السيرفر: لا يوجد منها شيء بعد
       pushToken = savedPlan = '';
       for (let m = new Date(Date.UTC(2026, 0, 1)); m <= new Date(); m.setUTCMonth(m.getUTCMonth() + 1)) {
@@ -3330,11 +3381,92 @@
     async function renderBroadcast() {
       const user = fbAuth && fbAuth.currentUser, owner = !!user && user.email === OWNER_EMAIL && user.emailVerified;
       document.getElementById('broadcastCard').classList.toggle('hidden', !owner);
+      renderOwner(owner);
       if (!owner) return;
       try {
         const m = (await fbDb.collection('broadcasts').orderBy('createdAt', 'desc').limit(1).get({ source: 'server' })).docs[0]?.data();
         document.getElementById('broadcastLast').textContent = m ? `آخر رسالة: «${m.title}» — ${m.result || (m.sent ? 'بتتبعت دلوقتي' : 'مستنية دورها')}` : '';
       } catch (e) { reportError('last broadcast', e); }
+    }
+    // ===== المستخدمين وبلاغات الأسماء (المقابل: owner_card.dart و moderation_service.dart) =====
+    const USERS_PAGE = 500; // كل مستخدم يظهر في القائمة يكلّف قراءة واحدة من الباقة
+    const make = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
+    let ownerUsers = [], usersAfter = null;
+    async function renderOwner(owner) {
+      const el = id => document.getElementById(id);
+      el('ownerCard').classList.toggle('hidden', !owner);
+      el('ownerUsers').classList.add('hidden'); ownerUsers = []; usersAfter = null; el('ownerList').replaceChildren(); el('reportsList').replaceChildren();
+      if (!owner) return;
+      try { el('ownerCount').textContent = toAr(await countDocs('', { from: [{ collectionId: 'users' }] })); }
+      catch (e) { reportError('users count', e); el('ownerCount').textContent = 'العدد ما ظهرش. اتأكد من النت، وإن قواعد Firebase الجديدة اتنشرت'; }
+      await renderReports();
+    }
+    async function loadOwnerUsers() {
+      const el = id => document.getElementById(id);
+      el('ownerMoreBtn').classList.add('hidden'); el('ownerListMsg').textContent = 'جاري التحميل…';
+      try {
+        let q = fbDb.collection('users').orderBy(firebase.firestore.FieldPath.documentId()).limit(USERS_PAGE);
+        if (usersAfter) q = q.startAfter(usersAfter);
+        const docs = (await q.get({ source: 'server' })).docs;
+        if (docs.length) usersAfter = docs[docs.length - 1].id;
+        ownerUsers.push(...docs.map(d => { const u = d.data(), s = u.stats || {}; return { name: s.username || '', email: u.email || '', ayahs: s.ayahsMemorized || 0, seen: u.updatedAt && u.updatedAt.toDate ? u.updatedAt.toDate() : null }; }));
+        ownerUsers.sort((a, b) => (b.seen || 0) - (a.seen || 0)); // آخر من استخدم سند أولاً
+        el('ownerMoreBtn').classList.toggle('hidden', docs.length < USERS_PAGE);
+        if (docs.length < USERS_PAGE) el('ownerCount').textContent = toAr(ownerUsers.length);
+        showOwnerUsers();
+      } catch (e) { reportError('users list', e); el('ownerListMsg').textContent = 'القائمة ما حمّلتش. جرّب تاني'; el('ownerMoreBtn').classList.remove('hidden'); }
+    }
+    function showOwnerUsers() {
+      const q = document.getElementById('ownerSearch').value.trim().toLowerCase();
+      const shown = ownerUsers.filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
+      document.getElementById('ownerList').replaceChildren(...shown.map((u, i) => {
+        const row = make('div', '', 'rounded-2xl border border-gold-muted/25 bg-white px-3 py-2.5');
+        const d = u.seen, email = make('p', u.email, 'text-xs text-muted truncate');
+        email.dir = 'ltr'; email.style.textAlign = 'right';
+        row.append(make('p', `${toAr(i + 1)}. ${u.name || 'لسه ما كتبش اسم'}`, 'text-sm font-bold text-ink truncate'), email,
+          make('p', `حافظ ${toAr(u.ayahs)} آية${d ? ` · آخر نشاط ${toAr(d.getDate())}/${toAr(d.getMonth() + 1)}/${toAr(d.getFullYear())}` : ''}`, 'text-xs text-muted'));
+        return row;
+      }));
+      document.getElementById('ownerListMsg').textContent = shown.length ? '' : 'مفيش حد بالاسم ده';
+    }
+    document.getElementById('ownerUsersBtn').addEventListener('click', () => {
+      const open = document.getElementById('ownerUsers').classList.toggle('hidden');
+      document.getElementById('ownerUsersHint').textContent = open ? 'اضغط عشان تشوفهم كلهم' : 'اضغط عشان تقفل القائمة';
+      if (!open && !ownerUsers.length) loadOwnerUsers();
+    });
+    document.getElementById('ownerSearch').addEventListener('input', showOwnerUsers);
+    document.getElementById('ownerMoreBtn').addEventListener('click', loadOwnerUsers);
+
+    const namesDoc = () => fbDb.collection('moderation').doc('names');
+    async function renderReports() {
+      const list = document.getElementById('reportsList'), title = document.getElementById('reportsTitle');
+      try {
+        const docs = (await fbDb.collection('name_reports').limit(200).get({ source: 'server' })).docs, groups = new Map();
+        docs.forEach(d => { const { uid, name } = d.data(), k = JSON.stringify([uid, name]); if (!groups.has(k)) groups.set(k, { uid, name, refs: [] }); groups.get(k).refs.push(d.ref); });
+        const hidden = await hiddenNames();
+        title.textContent = `بلاغات الأسماء${groups.size ? ` (${toAr(groups.size)})` : ''}`;
+        const button = (text, cls, action, done) => {
+          const b = make('button', text, `flex-1 py-2.5 px-3 rounded-xl text-xs font-bold ${cls}`); b.type = 'button';
+          b.addEventListener('click', async () => {
+            b.disabled = true;
+            try { await action(); boardCache.key = ''; showToast(done); await renderReports(); }
+            catch (e) { b.disabled = false; reportError('moderation', e); showToast('ما اتنفذش. اتأكد من النت وجرّب تاني'); }
+          });
+          return b;
+        };
+        const row = (name, note, ...buttons) => {
+          const box = make('div', '', 'rounded-2xl border border-gold-muted/25 bg-white px-3 py-2.5 space-y-2'), line = make('div', '', 'flex gap-2');
+          line.append(...buttons); box.append(make('p', `«${name}»`, 'text-sm font-bold text-ink'), make('p', note, 'text-xs text-muted'), line); return box;
+        };
+        const resolve = (g, hide) => { const batch = fbDb.batch(); if (hide) batch.set(namesDoc(), { names: { [g.uid]: g.name } }, { merge: true }); g.refs.forEach(r => batch.delete(r)); return batch.commit(); };
+        list.replaceChildren(
+          ...(groups.size ? [] : [make('p', 'مفيش بلاغات.', 'text-xs text-muted')]),
+          ...[...groups.values()].sort((a, b) => b.refs.length - a.refs.length).map(g => row(g.name, `عدد البلاغات: ${toAr(g.refs.length)}`,
+            button('أخفي الاسم', 'bg-emerald-deep text-white', () => resolve(g, true), 'الاسم اختفى من الترتيب عند الكل'),
+            button('تجاهل', 'bg-parchment border border-gold-muted/40 text-ink', () => resolve(g, false), 'اتجاهلنا البلاغ'))),
+          ...Object.entries(hidden).map(([uid, name]) => row(name, 'أخفيته من الترتيب',
+            button('رجّعه', 'bg-parchment border border-gold-muted/40 text-ink', () => namesDoc().set({ names: { [uid]: firebase.firestore.FieldValue.delete() } }, { merge: true }), 'الاسم رجع يظهر'))));
+      } catch (e) { reportError('reports', e); list.replaceChildren(make('p', 'البلاغات ما ظهرتش. اتأكد من النت، وإن قواعد Firebase الجديدة اتنشرت', 'text-xs text-muted')); }
     }
     document.getElementById('broadcastBtn').addEventListener('click', async () => {
       const titleEl = document.getElementById('broadcastTitle'), bodyEl = document.getElementById('broadcastBody'), btn = document.getElementById('broadcastBtn');

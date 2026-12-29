@@ -58,5 +58,9 @@ npx firebase-tools deploy --only firestore:indexes --project sanadquran-c88e9
 - **المطلوب مرة واحدة:** نشر `firestore.rules`، ثم Firebase ← Project settings ← Service accounts ← Generate new private key، ونسخ محتوى الملف كله في GitHub ← Settings ← Secrets and variables ← Actions باسم `FIREBASE_SERVICE_ACCOUNT`. الملف ده سر: يتمسح من الجهاز بعد النسخ ولا يُرفع في المشروع. من غيره الإرسال يتخطى نفسه بدون خطأ.
 - GitHub يوقف الإرسال المجدول لو مفيش أي commit لمدة ٦٠ يوم، ويرجع بزرار Enable workflow.
 
+## المستخدمين وبلاغات الأسماء
+- بطاقة في الإعدادات تظهر لحساب `sanadquranapp@gmail.com` فقط: عدد المسجّلين وقائمتهم (`users`)، والبلاغات (`name_reports`). الزوار من غير حساب مش محسوبين. فتح القائمة يكلّف قراءة عن كل مستخدم.
+- «أخفي الاسم» يكتب الحساب والاسم في `moderation/names`، وكل الأجهزة تعرض «حافظ للقرآن» مكانه. لو صاحبه كتب اسماً تانياً يظهر الجديد. محتاج نشر `firestore.rules`.
+
 ## مصدر النص
 Tanzil (برواية حفص، الرسم العثماني)، رخصة CC BY 3.0 — https://tanzil.net

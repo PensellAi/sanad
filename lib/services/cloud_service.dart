@@ -120,7 +120,7 @@ class CloudService {
   Future<void> deleteData(String uid) async {
     final codes = await _db.collection('ref_codes').where('uid', isEqualTo: uid).get(_fromServer);
     final batch = _db.batch()..delete(_userDoc(uid));
-    for (final doc in [...codes.docs, ...await _webPushDocs(uid)]) {
+    for (final doc in [...codes.docs, ...await _ownDocs('push_tokens', 'uid', uid), ...await _ownDocs('name_reports', 'by', uid)]) {
       batch.delete(doc.reference);
     }
     final now = DateTime.now().toUtc();
@@ -133,10 +133,10 @@ class CloudService {
     await batch.commit();
   }
 
-  /// إشعارات نسخة الويب لنفس الحساب.
-  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _webPushDocs(String uid) async {
+  /// إشعارات نسخة الويب لنفس الحساب، والبلاغات التي كتبها.
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _ownDocs(String collection, String field, String uid) async {
     try {
-      return (await _db.collection('push_tokens').where('uid', isEqualTo: uid).get(_fromServer)).docs;
+      return (await _db.collection(collection).where(field, isEqualTo: uid).get(_fromServer)).docs;
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') return const []; // القواعد القديمة على السيرفر: لا يوجد منها شيء بعد
       rethrow;
