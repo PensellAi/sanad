@@ -88,6 +88,19 @@ void main() {
       p.hear(['أفلا يعلم إذا بعثر']);
       expect(p.revealed, 8);
     });
+    test('التلميح والمايك شغال: يكمّل في نفس الجملة، سواء قال الكلمة أو لا', () {
+      for (final said in ['وإنه لحب الخير أفلا يعلم إذا', 'وإنه لحب الخير لشديد أفلا يعلم إذا']) {
+        final p = start();
+        p.hear(['وإنه لحب الخير']);
+        p.hint();
+        p.hear(['وإنه لحب الخير']); // تحديث متأخر بنفس الكلام
+        expect(p.revealed, 4);
+        p.hint();
+        expect(p.revealed, 5);
+        p.hear(['$said بعثر']);
+        expect(p.revealed, 8);
+      }
+    });
     test('التلميح ثم نص جديد', () {
       final p = start();
       p.hear(['وإنه لحب الخير']);

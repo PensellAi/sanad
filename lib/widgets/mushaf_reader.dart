@@ -148,6 +148,7 @@ class _MushafReaderState extends State<MushafReader> {
     final a = old.wird.globalAyahNumbers, b = widget.wird.globalAyahNumbers;
     if (a.length != b.length || (a.isNotEmpty && a.first != b.first)) {
       _measure();
+      _turn?.cancel(); // تقليبة كانت للورد السابق
       _dockAt = null;
       if (_mushaf != null) _afterBuild(() => _go(_target));
     } else if (widget.reciting != null && widget.reciting!.revealed != old.reciting?.revealed && _mushaf != null) {
@@ -387,7 +388,7 @@ class _MushafReaderState extends State<MushafReader> {
                   onTap: widget.onTogglePlay,
                 ),
               ),
-            if (r != null && !listening) _round(label: r.hintLabel, color: _soft, ink: _green, onTap: r.onHint),
+            if (r != null) _round(label: r.hintLabel, color: _soft, ink: _green, onTap: r.onHint),
           ]),
         ),
       ),

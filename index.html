@@ -94,7 +94,7 @@
     #mzDock .green { background: #1B5E4A; color: #fff; }
     #mzDock .play-btn { background: #F3E3B9; color: #4A3710; }
     #mzDock.on #micBtn { background: #B3392B; animation: mzPulse 1.2s infinite; }
-    #mzDock.on #hintBtn, #mzDock.on .play-btn { display: none; }
+    #mzDock.on .play-btn { display: none; }
     @keyframes mzPulse { 50% { box-shadow: 0 0 0 9px rgba(179,57,43,.22); } }
     #mzCount { white-space: nowrap; padding: 0 3px; font-size: 12px; font-weight: 700; color: #8A6A2B; cursor: grab; }
     #transcriptBox { position: absolute; z-index: 4; top: 9px; left: 12px; right: 12px; height: 18px; line-height: 18px; background: #E8F2EE; color: #1B5E4A; border-radius: 4px; font-size: 12px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
@@ -2672,6 +2672,7 @@
       state.revealedCount += 1;
       state.peekIndex = null;
       hearingFrom(state.revealedCount, hearing.last.length);
+      if (state.isListening) document.getElementById('transcriptBox').textContent = 'سامعك… كمّل';
       renderAll(idx);
       if (state.revealedCount >= total) {
         stopDemo(); stopListening();

@@ -222,7 +222,7 @@ void main() {
     Reciting reciting(int n, {bool listening = false}) => Reciting(
         revealed: n, unsure: const {}, listening: listening, heard: 'سامعك… كمّل', hintLabel: 'تلميح', onMic: () {}, onHint: () {});
 
-    testPage('التسميع: كلمات الورد مخفية وتظهر واحدة واحدة، والمايك وحده أثناء السماع', (t) async {
+    testPage('التسميع: كلمات الورد مخفية وتظهر واحدة واحدة، والتلميح يفضل مع المايك', (t) async {
       await show(t, reciting: reciting(0));
       final first = wird.allWords.take(4).join(' ');
       expect([spoken(t).contains(first), find.text('حفظته').evaluate().length, find.text('تشغيل').evaluate().length, find.byTooltip('إعدادات التشغيل').evaluate().length], [false, 0, 0, 0]);
@@ -230,7 +230,7 @@ void main() {
       expect([spoken(t).contains(first), spoken(t).contains(wird.allWords[4])], [true, false]);
       await show(t, reciting: reciting(4, listening: true));
       await t.pump(const Duration(seconds: 4));
-      expect([dock(t), find.text('تلميح').evaluate().length, find.byIcon(Icons.mic).evaluate().length, find.text('سامعك… كمّل').evaluate().length], [.5, 0, 1, 1]);
+      expect([dock(t), find.text('تلميح').evaluate().length, find.byIcon(Icons.mic).evaluate().length, find.text('سامعك… كمّل').evaluate().length], [.5, 1, 1, 1]);
     });
 
     testPage('الصفحة تتقلب مع الصوت، ومع الكلمة الجاية في التسميع', (t) async {
@@ -254,6 +254,23 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
       expect(page(t), from + 1);
+    });
+
+    testPage('ورد جديد وصل قبل ما الصفحة تتقلب: يفتح على صفحته هو', (t) async {
+      final chunks = (await t.runAsync(() => QuranApiService.instance.fetchSurahChunks(2)))!;
+      final i = List.generate(chunks.length - 1, (i) => i).firstWhere((i) => chunks[i].pageNumber != chunks[i + 1].pageNumber);
+      final two = chunks[i].joined(chunks[i + 1]);
+      await show(t, of: two, reciting: reciting(0));
+      Widget reader(DailyWird w, int n) => MaterialApp(home: Scaffold(body: MushafReader(height: 560, wird: w,
+          nav: WirdNavigation(label: '', place: '', isToday: true, onPrev: null, onNext: null, onToday: () {}), reciting: reciting(n))));
+      await t.pumpWidget(reader(two, two.allWords.length - 1)); // التقليب بعد لحظة
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pumpWidget(reader(chunks[i], 0));
+      for (var n = 0; n < 6; n++) {
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      expect(page(t), chunks[i].pageNumber);
+      expect(find.text('ارجع للورد'), findsNothing);
     });
 
     testPage('خط لم ينزل: الصفحة تظهر بالخط العادي', (t) async {
