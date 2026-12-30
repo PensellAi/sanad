@@ -56,13 +56,12 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
       setState(() => _progress.hear(alternates));
       if (_progress.done) _stopListening();
     },
+    onOffline: (off) {
+      if (mounted && off != _offline) setState(() => _offline = off);
+    },
     onStopped: (message) {
       if (!mounted) return;
-      setState(() {
-        _listening = false;
-        _offline = _mic.needsInternet;
-      });
-      if (_offline) return; // الرسالة تظهر تحت المايك
+      setState(() => _listening = _offline = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     },
   );
@@ -71,7 +70,8 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   int _hintsLeft = _hints;
   int _usedHints = 0; // تبقى حتى مع الإعادة: الكلمة اتشافت خلاص
   bool _listening = false;
-  bool _offline = false; // ضغط على المايك بدون نت، ولا يوجد تعرف صوتي عربي على الموبايل
+  bool _offline = false; // النت فاصل أثناء التسميع: الرسالة تختفي وحدها لما يرجع
+  bool _resumeMic = false; // خرج يفتح النت
   bool _micAllowed = true;
   late RecitationProgress _progress = _newProgress();
 
@@ -93,8 +93,15 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) _stopListening();
-    if (state == AppLifecycleState.resumed) _checkMic(); // قد يكون راجعاً من الإعدادات
+    if (state == AppLifecycleState.paused) {
+      _resumeMic = _offline && _listening;
+      _stopListening();
+    }
+    if (state == AppLifecycleState.resumed) {
+      _checkMic(); // قد يكون راجعاً من الإعدادات
+      if (_resumeMic && !_listening) _toggleListen();
+      _resumeMic = false;
+    }
   }
 
   Future<void> _checkMic() async {
@@ -115,11 +122,11 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
         oldWidget.wird.displayText != widget.wird.displayText ||
         oldWidget.isQuiz != widget.isQuiz) {
       _stopListening();
+      _resumeMic = false;
       setState(() {
         _progress = _newProgress();
         _hintsLeft = _hints;
         _usedHints = 0;
-        _offline = false;
       });
     }
   }
@@ -128,10 +135,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     if (_listening) return _stopListening();
     if (_progress.done) return;
     if (!_micAllowed && !await _askMic() || !mounted) return;
-    setState(() {
-      _listening = true;
-      _offline = false;
-    });
+    setState(() => _listening = true);
     _progress.begin();
     await SanadAudioService.instance.silenceAll();
     if (!mounted || !_listening) return;
@@ -145,7 +149,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
   Future<void> _stopListening() async {
     if (_listening && mounted) {
       setState(() {
-        _listening = false;
+        _listening = _offline = false;
         _progress.pending = '';
       });
     }
@@ -219,6 +223,26 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
     ];
   }
 
+  Widget _offlineNote() => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF7A4B12),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const [BoxShadow(color: Color(0x5C0A281E), blurRadius: 26, offset: Offset(0, 10))],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('النت فاصل، ومش قادر أسمعك',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          const Text('افتح النت، وهكمّل معاك من نفس المكان على طول',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+          TextButton(
+            onPressed: _stopListening,
+            child: const Text('وقف المايك', style: TextStyle(color: Color(0xFFF3E3B9), fontWeight: FontWeight.w800)),
+          ),
+        ]),
+      );
+
   Widget _banner() {
     final last = !widget.nav.isToday && widget.nav.onNext == null;
     return Container(
@@ -289,25 +313,6 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
           ),
           const SizedBox(height: 10),
         ],
-        if (_offline) ...[
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF7F1E3),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0x55C5A059)),
-            ),
-            child: Column(children: [
-              Text(
-                'جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.\n${widget.isQuiz ? 'ادخل على سند، واختبر نفسك لما النت يرجع.' : 'تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.'}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF1F2D27), fontSize: 13, fontWeight: FontWeight.w700, height: 1.6),
-              ),
-              if (!widget.isQuiz && widget.nav.onNext != null) TextButton(onPressed: widget.nav.onNext, child: const Text('الورد اللي بعده')),
-            ]),
-          ),
-          const SizedBox(height: 10),
-        ],
         MushafReader(
           height: MushafReader.heightFor(screen, above: widget.isQuiz ? 130 : 0),
           wird: widget.wird,
@@ -323,7 +328,7 @@ class _RecitationScreenState extends State<RecitationScreen> with WidgetsBinding
             hintLabel: widget.isQuiz ? 'تلميح' : _hintsLeft > 0 ? 'تلميح\n($_hintsLeft)' : 'إعادة',
             onMic: _toggleListen,
             onHint: _useHint,
-            banner: _progress.done && _progress.total > 0 ? _banner() : null,
+            banner: _progress.done && _progress.total > 0 ? _banner() : _offline && _listening ? _offlineNote() : null,
           ),
         ),
         Padding(

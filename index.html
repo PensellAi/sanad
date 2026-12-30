@@ -98,7 +98,9 @@
     @keyframes mzPulse { 50% { box-shadow: 0 0 0 9px rgba(179,57,43,.22); } }
     #mzCount { white-space: nowrap; padding: 0 3px; font-size: 12px; font-weight: 700; color: #8A6A2B; cursor: grab; }
     #transcriptBox { position: absolute; z-index: 4; top: 9px; left: 12px; right: 12px; height: 18px; line-height: 18px; background: #E8F2EE; color: #1B5E4A; border-radius: 4px; font-size: 12px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-    #completionBanner { position: absolute; z-index: 6; left: 14px; right: 14px; background: #1B5E4A; color: #fff; border-radius: 20px; padding: 14px; text-align: center; box-shadow: 0 10px 26px rgba(10,40,30,.36); }
+    #offlineMic { background: #7A4B12 !important; }
+    #offlineMic button { margin-top: 8px; min-height: 40px; padding: 0 20px; font-size: 14px; font-weight: 800; color: #F3E3B9; }
+    #completionBanner, #offlineMic { position: absolute; z-index: 6; left: 14px; right: 14px; background: #1B5E4A; color: #fff; border-radius: 20px; padding: 14px; text-align: center; box-shadow: 0 10px 26px rgba(10,40,30,.36); }
     #nextWirdBtn { margin-top: 8px; background: #C5A059; color: #14251E; border-radius: 24px; min-height: 44px; padding: 0 26px; font-size: 15px; font-weight: 800; }
     #mzError { position: absolute; inset: 0 0 53px; z-index: 6; background: #FFFDF7; border: 1.5px solid #C5A059; border-radius: 6px; display: grid; place-content: center; padding: 20px; }
     #mzSheet { position: fixed; inset: 0; z-index: 40; background: rgba(15,30,24,.5); display: flex; align-items: flex-end; justify-content: center; }
@@ -209,6 +211,11 @@
             <p id="completionText" class="text-xs font-semibold"></p>
             <button id="nextWirdBtn" type="button">الورد اللي بعده</button>
           </div>
+          <div id="offlineMic" class="hidden" role="status">
+            <b class="block text-lg">النت فاصل، ومش قادر أسمعك</b>
+            <p id="offlineMicText" class="text-xs font-semibold"></p>
+            <button id="offlineMicBtn" type="button">وقف المايك</button>
+          </div>
           <div id="mzFoot">
             <div><button id="mzPrev" type="button" class="ar" aria-label="الصفحة السابقة">›</button><span id="mzNo"></span><button id="mzBack" type="button" class="hidden">ارجع للورد</button><button id="mzNext" type="button" class="ar" aria-label="الصفحة التالية">‹</button></div>
             <div><button id="widgetMemorizedBtn" type="button">حفظته</button><button type="button" class="play-btn"></button><button id="mzSet" type="button" aria-label="إعدادات التشغيل"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div>
@@ -257,10 +264,6 @@
           <div id="allowMic" class="hidden w-full rounded-2xl border border-gold-muted/50 bg-parchment p-3 space-y-2 text-center">
             <p id="allowMicText" class="text-xs font-bold text-ink leading-relaxed"></p>
             <button id="allowMicBtn" type="button" class="w-full py-2.5 rounded-2xl bg-emerald-deep text-white text-xs font-extrabold">🎤 اسمح بالمايك</button>
-          </div>
-          <div id="offlineMic" class="hidden bg-gold-light border border-gold-muted/50 rounded-2xl p-3 space-y-2.5 text-center">
-            <p class="text-sm font-bold text-ink leading-relaxed">جهازك مش متصل بالنت، ومش هقدر أسمعك دلوقتي.<span class="not-quiz"><br>تقدر تدخل على الورد اللي بعده، وتسمّع لما النت يرجع.</span></p>
-            <button type="button" data-move="1" class="not-quiz px-4 py-2 rounded-full bg-emerald-soft border border-emerald-deep/20 text-emerald-deep text-xs font-bold">الورد اللي بعده</button>
           </div>
           <div id="deafMic" class="hidden w-full rounded-2xl border border-gold-muted/50 bg-parchment p-3 space-y-2 text-center">
             <p id="deafMicText" class="text-xs font-bold text-ink leading-relaxed"></p>
@@ -905,85 +908,24 @@
       return text;
     }
 
-    function sliceSingleSurahBalanced(ayahs, fallbackSurahTitle, fallbackSurahNum) {
-      if (!ayahs.length) return [];
-      let totalWords = 0;
-      const prepared = ayahs.map(a => {
-        const sNum = a.surah ? a.surah.number : fallbackSurahNum;
-        const sTitle = a.surah ? a.surah.name : fallbackSurahTitle;
-        const words = splitQuranWords(stripLeadingBasmalah(a.text || '', sNum, a.numberInSurah));
-        totalWords += words.length;
-        return { words, ayahInSurah: a.numberInSurah, ayahGlobal: a.number, page: a.page || 1, surahNum: sNum, surahTitle: sTitle };
-      });
+    // عدد آيات كل ورد في المصحف بالترتيب، حرف لكل ورد (أساس 36). يكتبها tools/make_wirds.py هنا وفي wird_split.dart
+    const WIRD_SIZES = '523222322211221112121222223223121111112211122111211211112111112122112121112113212211222111112111111221122212311221211211321111111122111112122122111111111123111111111121212111111111111111121111211111122211111421212111211121211111231122211312121231212222212111121222111322212122111211112222232122131112211111112221122222121121111112221311122122111111111121111212111111122112122321111211122221111111211221111111221111221221111212122112131112112222121121221122211112111111111121111111112121122112122111111112111121222111111111211121112221221112212111111121212223122222212312312112222122211112211222211122221121222111122122221212122121111222221111111111111211112112221333233221221212221122112221111212222221111112223111112222212224334331121212112111111211221112111112111111312123211132123222112222112221222121221111121112211212231122112212121111122112111221111111112111111111221112122211122111111111221112212211111211111221111111121211111212211112211212111111111112122223222232221132112121223222122113222121232112212212223112122221212222232211122223322212112211331232122222223112223211211111122122112111121222222321111113311111222122222211232111211112212211131222211111122212111121111231211221312121232233344433343444443443545533543322121333211212211222232323221222211211121122211111112222121221121122311313212212122312222223232222222111222212222223222222122122324233211111111321123222322111122112223323212223342232332432233323233323322333133233223444435433347821524233323312332411223223343224222222222222234232222232222122333333331222222221222232132322132122212212221221121132123112212221222112215342333314233324344334233333324423333322233122321122112111111211212232111211111112122222221112332222322233223222322222434444444445246365546665554655546445465444645545523323222113233322213122223221111223334222232322222113122121111112121221211123221122322112111112122233222221222112122122111122112212322222252113332121211112222122221231222423221122122221211131232122312222231112122221112222221111122232111111122123322121222211112112123311131221121233122221111131432121122211211173233324332233323353323332236455465565555556675265454665555766543333232122334434453454455211111111422211123322212112111221223223112121142112222221222123121212221222212212121242212221423221123122221222212212121224222211121211122224232212121253222323243113333222333222434432364445544345533423222122222222233112212211121122121122121152121221322222221311131112111213111111222221111224344345442242675543544445495333444443387623321666663334554544456754655355745665886797565555767313221121211112111111111211111113231111211111121222211121121111112211232122121122221112222212212211121131121112111113333332332264566564244625455766646676555334553323433343327444198d19754676876234453433a97576697777387766668a897788667667575426775734889784686696447785967775688a9532215392568395473635456';
+    const wirdStarts = new Set();
+    [...WIRD_SIZES].reduce((ayah, n) => { wirdStarts.add(ayah); return ayah + parseInt(n, 36); }, 1);
 
-      function makeChunk(slice, idx, total) {
-        const first = slice[0];
-        const tokens = [];
-        const globals = [];
-        slice.forEach(p => {
-          globals.push(p.ayahGlobal);
-          p.words.forEach(w => tokens.push({ text: w }));
-          tokens.push({ ayah: toAr(p.ayahInSurah) });
-        });
+    // كل ورد من سورة واحدة وصفحة واحدة، وآياته كاملة. مدى اختاره المستخدم من نص ورد: يبدأ من مكانه وينتهي مع الورد
+    function buildChunks(ayahs) {
+      const slices = [];
+      ayahs.forEach((a, i) => { if (!i || wirdStarts.has(a.number)) slices.push([]); slices[slices.length - 1].push(a); });
+      return slices.map((slice, i) => {
+        const first = slice[0], surah = first.surah.number;
         return {
-          surahTitle: first.surahTitle,
-          surahNumber: first.surahNum,
-          pageNumber: first.page,
-          chunkIndex: idx,
-          totalChunks: total,
-          showBasmalah: first.ayahInSurah === 1 && first.surahNum !== 1 && first.surahNum !== 9,
-          globalAyahNumbers: globals,
-          lines: [tokens]
+          surahTitle: first.surah.name, surahNumber: surah, pageNumber: first.page, chunkIndex: i, totalChunks: slices.length,
+          showBasmalah: first.numberInSurah === 1 && surah !== 1 && surah !== 9,
+          globalAyahNumbers: slice.map(a => a.number),
+          lines: [slice.flatMap(a => [...splitQuranWords(stripLeadingBasmalah(a.text, surah, a.numberInSurah)).map(text => ({ text })), { ayah: toAr(a.numberInSurah) }])]
         };
-      }
-
-      if (totalWords <= 36 || prepared.length === 1) {
-        return [makeChunk(prepared, 0, 1)];
-      }
-
-      let numChunks = Math.round(totalWords / 20);
-      if (numChunks < 2) numChunks = 2;
-      if (numChunks > prepared.length) numChunks = prepared.length;
-
-      const rawSlices = [];
-      let startIdx = 0, consumedWords = 0;
-      for (let c = 0; c < numChunks; c++) {
-        const remainingChunks = numChunks - c;
-        if (remainingChunks === 1) {
-          rawSlices.push(prepared.slice(startIdx));
-          break;
-        }
-        const ideal = (totalWords - consumedWords) / remainingChunks;
-        const maxEnd = prepared.length - (remainingChunks - 1);
-        let bestEnd = startIdx + 1;
-        let running = prepared[startIdx].words.length;
-        let bestDiff = Math.abs(running - ideal);
-        let sum = running;
-        for (let i = startIdx + 1; i < maxEnd; i++) {
-          sum += prepared[i].words.length;
-          const diff = Math.abs(sum - ideal);
-          if (diff <= bestDiff) { bestDiff = diff; bestEnd = i + 1; running = sum; }
-          else if (sum > ideal) break;
-        }
-        rawSlices.push(prepared.slice(startIdx, bestEnd));
-        consumedWords += running;
-        startIdx = bestEnd;
-      }
-      return rawSlices.map((sl, i) => makeChunk(sl, i, rawSlices.length));
-    }
-
-    function buildFourLineChunks(ayahs, fallbackSurahTitle, fallbackSurahNum) {
-      const grouped = new Map();
-      ayahs.forEach(a => {
-        const sNum = a.surah ? a.surah.number : fallbackSurahNum;
-        if (!grouped.has(sNum)) grouped.set(sNum, []);
-        grouped.get(sNum).push(a);
       });
-      const out = [];
-      for (const [sNum, list] of grouped.entries()) {
-        out.push(...sliceSingleSurahBalanced(list, fallbackSurahTitle, sNum));
-      }
-      return out.length ? out : [FALLBACK_CHUNK];
     }
 
     // نص المصحف كله ملف واحد مع الموقع (١١٤ سورة)، بدل خدمة خارجية قد تتوقف أو ترفض عند الزحام.
@@ -1008,8 +950,8 @@
     }
     const surahAyahs = async n => (await loadQuran()).filter(a => a.surah.number === n);
     const juzAyahs = async n => (await loadQuran()).filter(a => a.juz === n);
-    const fetchSurahChunks = async n => buildFourLineChunks(await surahAyahs(n), '', n);
-    const fetchJuzChunks = async n => buildFourLineChunks(await juzAyahs(n), '', 0);
+    const fetchSurahChunks = async n => buildChunks(await surahAyahs(n));
+    const fetchJuzChunks = async n => buildChunks(await juzAyahs(n));
 
     async function loadSurahList() {
       const select = document.getElementById('surahSelect');
@@ -1081,14 +1023,15 @@
         : { plan: true, length: 114, load: p => fetchSurahChunks(p + 1) };
     const planPos = () => state.settings.mode === 'juz' ? state.juzCursor - 1
       : state.settings.mode === 'shortSurahs' ? state.shortOrderIdx % SHORT_SURAH_ORDER.length : state.currentSurah - 1;
-    // ورد اليوم هو أول ورد لسه ما اتحفظش من مكان العلامة، حتى لو المحفوظ اتسمّع من التقليب أو من جهاز تاني
+    // ورد اليوم هو أول ورد لسه ما اتحفظش في السورة أو الجزء الحالي، حتى لو المحفوظ اتسمّع من التقليب أو من جهاز تاني.
+    // لا نعتمد على رقم الورد المحفوظ: تقسيم الأوراد يتغير، ونسخة أقدم قد ترسل رقماً بتقسيمها
     // (المقابل: firstNewWird في wird_source.dart). مكانه يُحسب من المحفوظ، فلا نعتبره تغييراً يغلب نسخة الحساب.
     async function firstNewWird(pos, chunks, idx) {
       const known = new Set(), source = planSource();
       for (const m of String(state.stats.memorized || '').matchAll(/(\d+)(?:-(\d+))?/g)) for (let i = +m[1]; i <= +(m[2] || m[1]) && i <= 6236; i++) known.add(i);
       const isNew = c => !(c.globalAyahNumbers || []).length || c.globalAyahNumbers.some(n => !known.has(n));
-      if (chunks[idx] && isNew(chunks[idx])) { state.stats.review = false; return null; }
-      if (state.stats.review) return null;
+      if (state.stats.review && chunks[idx] && !isNew(chunks[idx])) return null;
+      state.stats.review = false; idx = 0;
       for (let n = 0; n <= source.length; n++) {
         while (idx < chunks.length && !isNew(chunks[idx])) idx++;
         if (idx < chunks.length) return { pos, chunks, idx };
@@ -1138,20 +1081,19 @@
       });
       return out;
     }
-    // اختبار مفاجئ: ورد أو وردان متتاليان (أو سورة صغيرة كاملة) من المحفوظ (المقابل: QuizSource.pick)
+    // اختبار مفاجئ: ورد واحد من المحفوظ، فيكون في صفحة واحدة مثل أي ورد (المقابل: QuizSource.pick)
     async function pickQuiz() {
       const ranges = await memorizedRanges(), known = ranges.flat(), avoid = (getCurrentChunk().globalAyahNumbers || [])[0];
       let chunk;
       for (let i = 0; i < 6; i++) {
         const ayah = known[Math.floor(Math.random() * known.length)];
-        const chunks = buildFourLineChunks(ranges.find(r => r.includes(ayah)), '', 0), at = chunks.findIndex(c => c.globalAyahNumbers.includes(ayah.number));
-        const more = Math.random() < 0.5 && chunks[at + 1];
-        chunk = !more ? chunks[at] : { ...chunks[at], globalAyahNumbers: [...chunks[at].globalAyahNumbers, ...more.globalAyahNumbers], lines: [...chunks[at].lines, ...more.lines] };
+        const chunks = buildChunks(ranges.find(r => r.includes(ayah))), at = chunks.findIndex(c => c.globalAyahNumbers.includes(ayah.number));
+        chunk = chunks[at];
         if (chunk.globalAyahNumbers[0] !== avoid) break;
       }
       // آيتان قبل بداية الاختبار، ليعرف من أين يبدأ
       const all = await loadQuran(), first = all[chunk.globalAyahNumbers[0] - 1], n = Math.min(2, first.numberInSurah - 1);
-      const before = !n ? '' : buildFourLineChunks(all.slice(first.number - 1 - n, first.number - 1), '', 0)
+      const before = !n ? '' : buildChunks(all.slice(first.number - 1 - n, first.number - 1))
         .flatMap(c => c.lines.flat()).map(t => t.text || `(${t.ayah})`).join(' ');
       return quizView(chunk, before);
     }
@@ -1460,7 +1402,10 @@
       const rec = mzReciting(), chunk = getCurrentChunk(), done = !mzEl('completionBanner').classList.contains('hidden');
       const show = (id, on) => mzEl(id).classList.toggle('hidden', !on), here = mzHasWird(), other = !!view && !isQuiz();
       show('mzCount', rec); show('micBtn', rec); show('hintBtn', rec); show('mzMem', !rec); show('widgetMemorizedBtn', !rec);
-      show('mzDock', !done && !!chunk.globalAyahNumbers.length);
+      const cutOff = !done && rec && state.micOffline;
+      show('offlineMic', cutOff);
+      if (cutOff) mzBeside(mzEl('offlineMic'), 8);
+      show('mzDock', !done && !cutOff && !!chunk.globalAyahNumbers.length);
       mzEl('mzCount').textContent = `${toAr(state.revealedCount)} من ${toAr(getChunkWords(chunk).length)}`;
       mzEl('micBtn').setAttribute('aria-label', state.isListening ? 'وقف التسميع' : 'ابدأ التسميع');
       mzEl('mzNo').textContent = (innerWidth < 350 ? '' : 'صفحة ') + toAr(mz.cur);
@@ -1571,7 +1516,7 @@
     function switchTab(tab) {
       state.activeTab = tab;
       if (tab === 'recite') { renderAllowMic(); stopAudio(); }
-      stopDemo(); stopListening();
+      stopDemo(); stopListening(); showOfflineMic(false);
       if (tab !== 'recite' && isQuiz()) showView(null); // الخروج من الاختبار يقفله، فلا يظهر نصه في صفحة الورد
       ['homeView', 'reciteView', 'boardView', 'insightsView', 'settingsView'].forEach(id => document.getElementById(id).classList.add('hidden'));
       ['tabHomeBtn', 'tabReciteBtn', 'tabBoardBtn', 'tabInsightsBtn', 'tabSettingsBtn'].forEach(id => {
@@ -2146,7 +2091,7 @@
       if (state.isPlayingAudio) { stopAudio(); return; }
       if (view || state.activeTab !== 'home' || playMode() !== 'playMemorized' || !state.stats.memorized) { playShown(); return; }
       if (await openView(async () => {
-        const ranges = await memorizedRanges(), load = async p => buildFourLineChunks(ranges[p], '', 0);
+        const ranges = await memorizedRanges(), load = async p => buildChunks(ranges[p]);
         return { source: { length: ranges.length, load }, pos: 0, chunks: await load(0), idx: 0 };
       })) playShown();
     }
@@ -2511,25 +2456,37 @@
     }
     document.getElementById('allowMicBtn').addEventListener('click', () => { if (micDenied) reopenPage(); else if (!state.isListening) toggleListening(); });
 
-    // نفس رسالة _offline في recitation_screen.dart
-    const showOfflineMic = on => document.getElementById('offlineMic').classList.toggle('hidden', !on);
-    window.addEventListener('online', () => {
-      const card = document.getElementById('offlineMic').classList;
-      if (card.contains('hidden')) return;
+    // نفس رسالة _offlineNote في recitation_screen.dart: تختفي وحدها لما النت يرجع، والمايك يكمّل من نفس المكان
+    let offlineCheck = 0;
+    function showOfflineMic(on) {
+      clearInterval(offlineCheck); state.micOffline = on;
+      document.getElementById('offlineMicText').textContent = appleSpeech ? 'افتح النت، وكمّل من نفس المكان' : 'افتح النت، وهكمّل معاك من نفس المكان على طول';
+      if (on) offlineCheck = setInterval(internetBack, 4000);
+      if (mz.pages) mzChrome();
+    }
+    const netWorks = ms => withTimeout(fetch(`./version.json?${Date.now()}`, { cache: 'no-store' }), ms).then(() => true, () => false);
+    async function internetBack() {
+      if (!state.micOffline || !navigator.onLine || document.hidden || !await netWorks(3500) || !state.micOffline) return;
       showOfflineMic(false);
-      document.getElementById('micStatus').textContent = 'النت رجع. اضغط على المايك وابدأ التسميع';
-    });
+      if (state.activeTab !== 'recite' || state.isListening) return;
+      if (appleSpeech) { document.getElementById('micStatus').textContent = 'النت رجع. اضغط على المايك وكمّل'; showToast('النت رجع. اضغط على المايك وكمّل'); } // الآيفون لا يفتح المايك إلا بلمسة
+      else toggleListening();
+    }
+    window.addEventListener('online', internetBack);
+    document.getElementById('offlineMicBtn').addEventListener('click', () => showOfflineMic(false));
     // متصل بشبكة لكن من غير نت فعلاً: الآيفون لا يبلغنا، ويفضل المايك ساكت
     async function checkInternet() {
       const opened = mic.checking = {};
       mic.netOk = false;
-      try { await withTimeout(fetch(`./version.json?${Date.now()}`, { cache: 'no-store' }), 8000); mic.netOk = true; }
-      catch (e) { if (mic.checking === opened && state.isListening && !mic.heard) { mic.failed = 'network'; giveUpListening(); } }
+      mic.netOk = await netWorks(8000);
+      if (!mic.netOk && mic.checking === opened && state.isListening && !mic.heard) { mic.failed = 'network'; giveUpListening(); }
     }
-    function giveUpListening() {
+    async function giveUpListening() {
       const why = mic.failed; mic.idle = null;
       stopListening();
-      if (!navigator.onLine || (why === 'network' && !mic.netOk)) { showOfflineMic(true); return; }
+      // النت قد يفصل في نص التسميع، والموبايل لسه شايف نفسه متصل بالواي فاي
+      if (!navigator.onLine || (why === 'network' && (!mic.netOk || !await netWorks(3500)))) { if (state.activeTab === 'recite' && !state.isListening) showOfflineMic(true); return; }
+      if (state.isListening) return;
       if (why === 'network' && appleSpeech) { showDeafMic(true); return; } // النت شغال: ده عطل السمع في الآيفون
       showToast(`المايك وقف. اضغط عليه وجرّب تاني${why ? ` (${why})` : ''}`);
     }
@@ -2647,7 +2604,7 @@
     }
     function openRange(play) {
       const from = Number(rangeEl('rangeFrom').value), to = Number(rangeEl('rangeTo').value);
-      const chunks = buildFourLineChunks(rangeAyahs.slice(from - 1, to), '', 0);
+      const chunks = buildChunks(rangeAyahs.slice(from - 1, to));
       if (!play) stopAudio();
       showView({ source: { length: 1, load: async () => chunks }, pos: 0, chunks, idx: 0 });
       if (play) { switchTab('home'); playShown(); } // عشان يشوف الآيات وهي بتتقري
@@ -3013,6 +2970,7 @@
 
     async function pullFromFirestore(user, seq, profile) {
       if (!fbDb) return;
+      profile = profile || fbDb.collection('users').doc(user.uid).get(); // إعادة المحاولة بعد رجوع النت
       pulling = true;
       const shown = view, revealed = state.revealedCount, hints = state.hintsLeft, used = state.usedHints;
       try {

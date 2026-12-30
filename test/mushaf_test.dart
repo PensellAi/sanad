@@ -2,18 +2,30 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sanad/models/quran_meta.dart';
 import 'package:sanad/models/wird_plan.dart';
+import 'package:sanad/models/wird_source.dart';
+import 'package:sanad/models/wird_split.dart';
 import 'package:sanad/screens/insights_screen.dart';
+import 'package:sanad/screens/recitation_screen.dart';
 import 'package:sanad/screens/wird_navigation.dart';
 import 'package:sanad/services/audio_service.dart';
 import 'package:sanad/services/mushaf.dart';
 import 'package:sanad/services/quran_api_service.dart';
+import 'package:sanad/services/recitation_listener.dart';
 import 'package:sanad/widgets/mushaf_page.dart';
 import 'package:sanad/widgets/mushaf_reader.dart';
 
 Future<Uint8List> _bundled(int page) => File('assets/mushaf/p$page.ttf').readAsBytes();
+
+Future<void> _settle(WidgetTester t) async {
+  for (var i = 0; i < 6; i++) {
+    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 10)));
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +59,43 @@ void main() {
       }
     }
     expect([expected, headers, basmalas, words > 77000], [6237, 114, 112, true]); // الفاتحة بسملتها آية، والتوبة بدون
+  });
+
+  test('كل ورد من سورة واحدة وصفحة واحدة، وآياته كاملة، وطوله من سطرين لأربعة', () async {
+    final api = QuranApiService.instance, all = await api.allAyahs(), mushaf = await Mushaf.load();
+    double lines(DailyWird w) => mushaf.linesOf(w.globalAyahNumbers);
+    final bySurah = [for (var s = 1; s <= 114; s++) ...await api.fetchSurahChunks(s)];
+    final byJuz = [for (var j = 1; j <= 30; j++) ...await api.fetchJuzChunks(j)];
+    List<String> keys(List<DailyWird> l) => [for (final w in l) w.globalAyahNumbers.join(',')];
+    expect(keys(byJuz), keys(bySurah)); // نفس الأوراد بأي طريقة حفظ
+    expect([for (final w in bySurah) ...w.globalAyahNumbers], [for (var a = 1; a <= 6236; a++) a]);
+    var good = 0;
+    (int, int) place(int a) => (all[a - 1]['page'] as int, all[a - 1]['surah']['number'] as int);
+    for (final w in bySurah) {
+      final ids = w.globalAyahNumbers, size = lines(w), here = place(ids.first);
+      expect({for (final a in ids) place(a)}, {here});
+      expect(w.pageNumber, here.$1);
+      if (size > 1.999 && size < 4.001) { good++; continue; }
+      // خارج الحدود فقط لو ضم الآية المجاورة أو فصلها لا يصلح
+      if (size < 2) {
+        for (final a in [ids.first - 1, ids.last + 1]) {
+          if (a < 1 || a > 6236 || place(a) != here || all[a - 1]['juz'] != all[ids.first - 1]['juz']) continue;
+          final next = bySurah.firstWhere((x) => x.globalAyahNumbers.contains(a));
+          expect(size + lines(next), greaterThan(4), reason: '$ids');
+        }
+      }
+    }
+    expect([bySurah.length, good / bySurah.length > .87], [2841, true]);
+    expect([for (final s in [112, 113, 114, 108]) (await api.fetchSurahChunks(s)).length], [1, 1, 1, 1]);
+    expect(wirdStarts.length, 2841);
+  });
+
+  test('التقسيم اتغير: يكمّل من أول آية لسه ما اتحفظتش، مش من رقم الورد القديم', () async {
+    final chunks = await QuranApiService.instance.fetchSurahChunks(2);
+    final known = [for (var a = 8; a < 8 + 40; a++) a]; // أول ٤٠ آية من البقرة، ورقم الورد القديم أبعد
+    final plan = WirdPlan(mode: StartMode.surah, startSurah: 2, currentSurah: 2, chunkIdx: 60, memorizedGlobalAyahs: known);
+    final (at, _) = await firstNewWird(plan, chunks);
+    expect(chunks[at.chunkIdx].globalAyahNumbers, contains(48));
   });
 
   test('كل صفحة لها خط كامل', () async {
@@ -272,6 +321,44 @@ void main() {
       expect(page(t), chunks[i].pageNumber);
       expect(find.text('ارجع للورد'), findsNothing);
     });
+
+    testPage('النت فاصل: الرسالة على الصفحة، وتختفي مع وقف المايك أو رجوع النت', (t) async {
+    const speech = 'plugin.csdcorp.com/speech_to_text';
+    final m = t.binding.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(const MethodChannel(speech), (c) async => true);
+    RecitationListener.testOnline = () async => false;
+    addTearDown(() => RecitationListener.testOnline = null);
+    Future<void> networkError() async {
+      await m.handlePlatformMessage(speech, const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('notifyError', '{"errorMsg":"error_network","permanent":true}')), (_) {});
+      await _settle(t);
+    }
+
+    Future<void> listen() async {
+      await t.tap(find.byTooltip('ابدأ التسميع'));
+      await _settle(t);
+      expect(find.byTooltip('وقف التسميع'), findsOneWidget);
+      await networkError(); // نجرب التعرف الموجود على الموبايل
+      await networkError();
+      expect(find.text('النت فاصل، ومش قادر أسمعك'), findsOneWidget);
+    }
+
+    await show(t);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: RecitationScreen(
+        wird: wird, loading: false, nav: WirdNavigation(label: '', place: '', isToday: true, onPrev: null, onNext: null, onToday: () {}), onQuiz: () async {}, onOpenRange: (_, {required play}) async {}, onCompleted: ({hints = 0}) async {}))));
+    await _settle(t);
+    await listen();
+    await t.tap(find.text('وقف المايك'));
+    await _settle(t);
+    expect([find.text('النت فاصل، ومش قادر أسمعك').evaluate().length, find.byTooltip('ابدأ التسميع').evaluate().length], [0, 1]);
+    await listen();
+    RecitationListener.testOnline = () async => true; // النت رجع
+    await t.pump(const Duration(seconds: 4));
+    await _settle(t);
+    expect([find.text('النت فاصل، ومش قادر أسمعك').evaluate().length, find.byTooltip('وقف التسميع').evaluate().length], [0, 1]);
+    await t.tap(find.byTooltip('وقف التسميع'));
+    await _settle(t);
+  });
 
     testPage('خط لم ينزل: الصفحة تظهر بالخط العادي', (t) async {
       await show(t);

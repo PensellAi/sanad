@@ -41,11 +41,12 @@ void _fakeSurahs(List<int> surahs) {
       'name': 'سورة $s',
       'ayahs': [
         for (var a = 1; a <= 6; a++)
-          {'number': s * 100 + a, 'numberInSurah': a, 'text': List.filled(10, 'كلمة').join(' ')},
+          {'number': s * 100 + a, 'numberInSurah': a, 'juz': 30, 'page': 1, 'surah': {'number': s, 'name': 'سورة $s'}, 'text': List.filled(10, 'كلمة').join(' ')},
       ],
     };
   };
-  addTearDown(() => QuranApiService.testSource = null);
+  QuranApiService.testStart = (ayah) => ayah.isOdd;
+  addTearDown(() => QuranApiService.testSource = QuranApiService.testStart = null);
 }
 
 const _channel = MethodChannel('home_widget');
@@ -302,7 +303,7 @@ void main() {
   testWidgets('الصوت يدخل على الورد التالي ويعرضه، أو يكرر نفس الورد', (t) async {
     final player = _FakePlayer();
     SanadAudioService.newPlayer = () => player;
-    await _boot(t, surah80.copyWith(chunkIdx: 2), [79, 80, 81]);
+    await _boot(t, surah80.copyWith(chunkIdx: 2, memorizedGlobalAyahs: [8001, 8002, 8003, 8004]), [79, 80, 81]);
     Future<void> ayahEnds() async {
       player.state.add(ProcessingState.completed);
       await _settle(t);
@@ -485,30 +486,6 @@ void main() {
     expect([unavailable, audio.isPlaying.value], [1, false]);
   });
 
-  testWidgets('المايك بدون نت: رسالة واضحة، والورد التالي متاح', (t) async {
-    const speech = 'plugin.csdcorp.com/speech_to_text';
-    final m = t.binding.defaultBinaryMessenger;
-    m.setMockMethodCallHandler(const MethodChannel(speech), (c) async => true);
-    Future<void> networkError() async {
-      await m.handlePlatformMessage(speech, const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('notifyError', '{"errorMsg":"error_network","permanent":true}')), (_) {});
-      await _settle(t);
-    }
-    await _boot(t, surah80, [80]);
-    await t.tap(find.text('التسميع'));
-    await t.pump();
-    await t.tap(find.byIcon(Icons.mic).first);
-    await _settle(t);
-    expect(find.byTooltip('وقف التسميع'), findsOneWidget);
-    await networkError(); // نجرب التعرف الموجود على الموبايل
-    await networkError();
-    expect([find.textContaining('جهازك مش متصل بالنت').evaluate().length, find.byTooltip('وقف التسميع').evaluate().length], [1, 0]);
-    await t.tap(find.text('الورد اللي بعده'));
-    await _settle(t);
-    expect([find.textContaining('2 / 3').evaluate().length, find.textContaining('جهازك مش متصل بالنت').evaluate().length], [1, 0]);
-    expect(SyncService.instance.loadPlan().chunkIdx, 0);
-  });
-
   testWidgets('تذكير التسجيل: بعد أول ورد فقط، و«بعدين» تخفيه أسبوعاً', (t) async {
     final reminder = find.textContaining('سجّل دخولك عشان');
     await _boot(t, surah80, [80]);
@@ -574,14 +551,14 @@ void main() {
   });
 
   testWidgets('نهاية السورة تنقل للتالية', (t) async {
-    await _boot(t, surah80.copyWith(chunkIdx: 2), [80, 81]);
+    await _boot(t, surah80.copyWith(chunkIdx: 2, memorizedGlobalAyahs: [8001, 8002, 8003, 8004]), [80, 81]);
     await _recite(t);
     expect(_home(t).wird.surahNumber, 81);
     expect(_home(t).plan.chunkIdx, 0);
   });
 
   testWidgets('حفظ إعداد لا يعيد التقدم، وتغيير البداية يعيده', (t) async {
-    await _boot(t, surah80.copyWith(chunkIdx: 2), [78, 80]);
+    await _boot(t, surah80.copyWith(chunkIdx: 2, memorizedGlobalAyahs: [8001, 8002, 8003, 8004]), [78, 80]);
     t.view.physicalSize = const Size(1200, 7000);
     await t.tap(find.text('الإعدادات'));
     await _settle(t);

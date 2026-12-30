@@ -88,6 +88,8 @@ class Mushaf {
     return ((lines + 1e-6).floor(), lines / _ayahLines.fold(0.0, (a, b) => a + b) * 100);
   }
 
+  double linesOf(Iterable<int> ayahs) => ayahs.fold(0.0, (n, a) => n + _ayahLines[a]);
+
   int pageOf(int ayah) => ayah > 0 && ayah < 6237 ? _ayahPage[ayah] : 1;
 
   /// الآية الطويلة قد تكمل في الصفحة التالية.

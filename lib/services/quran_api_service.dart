@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/wird_plan.dart';
+import '../models/wird_split.dart';
 import '../models/wird_source.dart';
 
 class SurahMeta {
@@ -83,141 +84,34 @@ class QuranApiService {
     }).join();
   }
 
-  /// تقسيم ذكي ومتوازن لقسم «ورد اليوم»:
-  /// 1) كل ورد يخص سورة واحدة فقط (لا يجمع سورتين أبداً).
-  /// 2) لا يقطع أي آية في المنتصف (ينتهي دائماً عند رقم آية كامل).
-  /// 3) السور القصيرة (≤ 36 كلمة) تُعرض كاملة في ورد واحد.
-  /// 4) السور الأكبر تُقسّم بالتساوي (نص ونص / ثلث وثلث...) بدون ترك سطر وحيد في الآخر.
-  List<DailyWird> _sliceSingleSurahBalanced(
-    List<Map<String, dynamic>> ayahs,
-    String fallbackTitle,
-    int fallbackSurahNumber,
-    int fallbackJuz,
-  ) {
-    if (ayahs.isEmpty) return const [];
-
-    final prepared = <Map<String, dynamic>>[];
-    int totalWords = 0;
-
-    for (final a in ayahs) {
-      final sMap = a['surah'] as Map<String, dynamic>?;
-      final sNum = sMap != null ? (sMap['number'] as int) : fallbackSurahNumber;
-      final sTitle = sMap != null ? _clean(sMap['name'] as String) : fallbackTitle;
-      final aInSurah = (a['numberInSurah'] as int?) ?? 1;
-      final words = _splitWords(_stripLeadingBasmalah((a['text'] as String?) ?? '', sNum, aInSurah));
-      totalWords += words.length;
-      prepared.add({
-        'words': words,
-        'ayahInSurah': aInSurah,
-        'globalNum': (a['number'] as int?) ?? 1,
-        'page': (a['page'] as int?) ?? 1,
-        'juz': (a['juz'] as int?) ?? fallbackJuz,
-        'surahNum': sNum,
-        'surahTitle': sTitle,
-      });
+  /// كل ورد من سورة واحدة وصفحة واحدة، وآياته كاملة (wird_split.dart).
+  /// مدى اختاره المستخدم من نص ورد: يبدأ من مكانه وينتهي مع الورد.
+  List<DailyWird> _wirds(List<dynamic> ayahs) {
+    final slices = <List<Map<String, dynamic>>>[];
+    for (final a in ayahs.cast<Map<String, dynamic>>()) {
+      final number = a['number'] as int;
+      if (slices.isEmpty || (testStart?.call(number) ?? wirdStarts.contains(number))) slices.add([]);
+      slices.last.add(a);
     }
-
-    DailyWird buildChunk(List<Map<String, dynamic>> slice) {
-      final first = slice.first;
-      final sNum = first['surahNum'] as int;
-      final showBasmalah = (first['ayahInSurah'] as int) == 1 && sNum != 1 && sNum != 9;
-      final tokens = <AyahToken>[];
-      final globals = <int>[];
-
-      for (final p in slice) {
-        globals.add(p['globalNum'] as int);
-        for (final w in (p['words'] as List<String>)) {
-          tokens.add(AyahToken.word(w));
-        }
-        tokens.add(AyahToken.ayah(arDigits(p['ayahInSurah'] as int)));
-      }
-
-      return DailyWird(
-        surahTitle: first['surahTitle'] as String,
-        surahNumber: sNum,
-        pageNumber: first['page'] as int,
-        juzNumber: first['juz'] as int,
-        showBasmalah: showBasmalah,
-        globalAyahNumbers: globals,
-        tokens: tokens,
-      );
-    }
-
-    // 1) لو السورة قصيرة (حتى ~36 كلمة): تبقى كاملة في ورد واحد
-    if (totalWords <= 36 || prepared.length == 1) {
-      return [buildChunk(prepared)];
-    }
-
-    // 2) احسب عدد الأوراد المتوازن (حوالي ~20 كلمة للورد بدون بقايا سطر يتيم)
-    int numChunks = (totalWords / 20.0).round();
-    if (numChunks < 2) numChunks = 2;
-    if (numChunks > prepared.length) numChunks = prepared.length;
-
-    final chunks = <DailyWird>[];
-    int startIdx = 0;
-    int consumedWords = 0;
-
-    for (int c = 0; c < numChunks; c++) {
-      final remainingChunks = numChunks - c;
-      if (remainingChunks == 1) {
-        chunks.add(buildChunk(prepared.sublist(startIdx)));
-        break;
-      }
-
-      final remainingWords = totalWords - consumedWords;
-      final idealChunkWords = remainingWords / remainingChunks;
-      final maxEnd = prepared.length - (remainingChunks - 1);
-
-      int bestEnd = startIdx + 1;
-      int running = (prepared[startIdx]['words'] as List<String>).length;
-      double bestDiff = (running - idealChunkWords).abs();
-
-      int sum = running;
-      for (int i = startIdx + 1; i < maxEnd; i++) {
-        sum += (prepared[i]['words'] as List<String>).length;
-        final diff = (sum - idealChunkWords).abs();
-        if (diff <= bestDiff) {
-          bestDiff = diff;
-          bestEnd = i + 1;
-          running = sum;
-        } else if (sum > idealChunkWords) {
-          break;
-        }
-      }
-
-      chunks.add(buildChunk(prepared.sublist(startIdx, bestEnd)));
-      consumedWords += running;
-      startIdx = bestEnd;
-    }
-
-    return chunks;
+    return [for (final s in slices) _wird(s)];
   }
 
-  /// يضمن عدم دمج سورتين في ورد واحد حتى داخل استدعاء الجزء (Juz)
-  List<DailyWird> _groupBySurahThenBalance(
-    List<dynamic> ayahs,
-    String fallbackTitle,
-    int fallbackSurahNumber,
-    int fallbackJuz,
-  ) {
-    final grouped = <int, List<Map<String, dynamic>>>{};
-    final order = <int>[];
-
-    for (final raw in ayahs) {
-      final a = raw as Map<String, dynamic>;
-      final sNum = (a['surah'] as Map<String, dynamic>?)?['number'] as int? ?? fallbackSurahNumber;
-      if (!grouped.containsKey(sNum)) {
-        grouped[sNum] = [];
-        order.add(sNum);
-      }
-      grouped[sNum]!.add(a);
-    }
-
-    final result = <DailyWird>[];
-    for (final sNum in order) {
-      result.addAll(_sliceSingleSurahBalanced(grouped[sNum]!, fallbackTitle, sNum, fallbackJuz));
-    }
-    return result.isNotEmpty ? result : [WirdRepository.fallbackIkhlas];
+  DailyWird _wird(List<Map<String, dynamic>> ayahs) {
+    final first = ayahs.first, surah = first['surah']['number'] as int;
+    return DailyWird(
+      surahTitle: _clean(first['surah']['name'] as String),
+      surahNumber: surah,
+      pageNumber: first['page'] as int,
+      juzNumber: first['juz'] as int,
+      showBasmalah: first['numberInSurah'] == 1 && surah != 1 && surah != 9,
+      globalAyahNumbers: [for (final a in ayahs) a['number'] as int],
+      tokens: [
+        for (final a in ayahs) ...[
+          for (final w in wordsOf(a)) AyahToken.word(w),
+          AyahToken.ayah(arDigits(a['numberInSurah'] as int)),
+        ],
+      ],
+    );
   }
 
   Future<List<SurahMeta>> fetchAllSurahs() async {
@@ -275,6 +169,8 @@ class QuranApiService {
 
   @visibleForTesting
   static Future<Map<String, dynamic>> Function(String kind, int number)? testSource;
+  @visibleForTesting
+  static bool Function(int ayah)? testStart;
 
   /// نسخ النص التي كانت تُحفظ على الجهاز مع كل سورة: لم تعد مستخدمة.
   static Future<void> deleteOldCache(SharedPreferences prefs) async {
@@ -283,28 +179,17 @@ class QuranApiService {
     }
   }
 
-  List<DailyWird> _surahWirds(Map<String, dynamic> data, List<dynamic> ayahs) =>
-      _groupBySurahThenBalance(ayahs, _clean(data['name'] as String), data['number'] as int, 1);
+  Future<List<DailyWird>> fetchSurahChunks(int surahNumber) async =>
+      _wirds((await _fetchRaw('surah', surahNumber))['ayahs'] as List<dynamic>);
 
-  List<DailyWird> _juzWirds(int juz, List<dynamic> ayahs) =>
-      _groupBySurahThenBalance(ayahs, 'الجزء ${arDigits(juz)}', 0, juz);
+  Future<List<DailyWird>> fetchJuzChunks(int juzNumber) async =>
+      _wirds((await _fetchRaw('juz', juzNumber))['ayahs'] as List<dynamic>);
 
-  Future<List<DailyWird>> fetchSurahChunks(int surahNumber) async {
-    final data = await _fetchRaw('surah', surahNumber);
-    return _surahWirds(data, data['ayahs'] as List<dynamic>);
-  }
-
-  Future<List<DailyWird>> fetchJuzChunks(int juzNumber) async {
-    final data = await _fetchRaw('juz', juzNumber);
-    return _juzWirds(juzNumber, data['ayahs'] as List<dynamic>);
-  }
-
-  /// أوراد جزء من سورة أو من جزء، بنفس طريقة التقسيم.
+  /// أوراد جزء من سورة أو من جزء، بنفس التقسيم.
   Future<List<DailyWird>> fetchRange(AyahRange range) async {
     final data = range.surah != null ? await _fetchRaw('surah', range.surah!) : await _fetchRaw('juz', range.juz!);
     final all = data['ayahs'] as List<dynamic>;
-    final ayahs = all.sublist((range.from - 1).clamp(0, all.length - 1), range.to.clamp(1, all.length));
-    return range.surah != null ? _surahWirds(data, ayahs) : _juzWirds(range.juz!, ayahs);
+    return _wirds(all.sublist((range.from - 1).clamp(0, all.length - 1), range.to.clamp(1, all.length)));
   }
 
   /// «البقرة · آية ١٤٢» لكل آية في الجزء بالترتيب.

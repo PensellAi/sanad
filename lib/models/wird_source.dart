@@ -36,29 +36,27 @@ class PlanSource extends WirdSource {
       };
 }
 
-/// ورد اليوم هو أول ورد لسه ما اتحفظش من مكان العلامة، حتى لو المحفوظ اتسمّع من التقليب أو من جهاز تاني.
+/// ورد اليوم هو أول ورد لسه ما اتحفظش في السورة أو الجزء الحالي، حتى لو المحفوظ اتسمّع من التقليب أو من جهاز تاني.
+/// لا نعتمد على رقم الورد المحفوظ: تقسيم الأوراد يتغير، ونسخة أقدم من التطبيق قد ترسل رقماً بتقسيمها.
 /// (المقابل: firstNewWird في index.html). [chunks]: أوراد الموضع الحالي في الخطة.
 Future<(WirdPlan, List<DailyWird>)> firstNewWird(WirdPlan plan, List<DailyWird> chunks) async {
   if (chunks.isEmpty) return (plan, chunks);
   final known = plan.memorizedGlobalAyahs.toSet();
   bool isNew(DailyWird w) => w.globalAyahNumbers.isEmpty || !w.globalAyahNumbers.every(known.contains);
-  if (isNew(chunks[plan.chunkIdx])) return (plan.withReviewing(false), chunks);
-  if (plan.reviewing) return (plan, chunks);
+  if (plan.reviewing && !isNew(chunks[plan.chunkIdx])) return (plan, chunks);
   final source = PlanSource(plan.mode);
-  var pos = PlanSource.positionOf(plan), idx = plan.chunkIdx, list = chunks;
+  var pos = PlanSource.positionOf(plan), idx = 0, list = chunks;
   for (var n = 0; n <= source.length; n++) {
     while (idx < list.length && !isNew(list[idx])) {
       idx++;
     }
     if (idx < list.length) {
-      return (
-        switch (plan.mode) {
-          StartMode.shortSurahs => plan.copyWith(shortOrderIdx: pos, currentSurah: QuranApiService.shortSurahOrder[pos], chunkIdx: idx),
-          StartMode.juz => plan.copyWith(juzCursor: pos + 1, chunkIdx: idx),
-          StartMode.surah => plan.copyWith(currentSurah: pos + 1, chunkIdx: idx),
-        },
-        list
-      );
+      final at = switch (plan.mode) {
+        StartMode.shortSurahs => plan.copyWith(shortOrderIdx: pos, currentSurah: QuranApiService.shortSurahOrder[pos], chunkIdx: idx),
+        StartMode.juz => plan.copyWith(juzCursor: pos + 1, chunkIdx: idx),
+        StartMode.surah => plan.copyWith(currentSurah: pos + 1, chunkIdx: idx),
+      };
+      return (at.withReviewing(false), list);
     }
     pos = (pos + 1) % source.length;
     idx = 0;
@@ -109,7 +107,7 @@ class RangesSource extends WirdSource {
   Future<List<DailyWird>> load(int pos) => QuranApiService.instance.fetchRange(ranges[pos]);
 }
 
-/// اختبار مفاجئ: ورد أو وردان متتاليان (أو سورة صغيرة كاملة) من المحفوظ.
+/// اختبار مفاجئ: ورد واحد من المحفوظ، فيكون في صفحة واحدة مثل أي ورد.
 class QuizSource extends WirdSource {
   final DailyWird wird;
   final DailyWird? before; // آيتان قبل بداية الاختبار، ليعرف من أين يبدأ. null من أول السورة
@@ -144,7 +142,6 @@ class QuizSource extends WirdSource {
         skipped += n;
       }
       wird = wirds[i];
-      if (i + 1 < wirds.length && random.nextBool()) wird = wird.joined(wirds[i + 1]);
       if (wird.globalAyahNumbers.first != avoid) break;
     }
     return WirdView(QuizSource(wird, await _before(range.surah!, range.from - 1 + skipped)), 0, [wird], 0);

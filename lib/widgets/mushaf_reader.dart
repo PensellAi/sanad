@@ -21,7 +21,7 @@ class Reciting {
   final String hintLabel;
   final VoidCallback onMic;
   final VoidCallback onHint;
-  final Widget? banner; // بعد آخر كلمة
+  final Widget? banner; // بعد آخر كلمة، أو النت فاصل
   const Reciting({
     required this.revealed,
     required this.unsure,
@@ -307,9 +307,9 @@ class _MushafReaderState extends State<MushafReader> {
           ),
         ),
       if (banner != null) ...[
-        if (wird != null)
+        if (wird != null || r!.listening)
           Positioned.fill(
-            child: CustomSingleChildLayout(delegate: _Beside(wird, minTop: 8, stretch: true), child: banner),
+            child: CustomSingleChildLayout(delegate: _Beside(wird ?? (200, 200), minTop: 8, stretch: true), child: banner),
           ),
       ] else
         Positioned.fill(
