@@ -3,6 +3,7 @@ name: Build Sanad Android APK
 on:
   push:
     branches: [ main, master ]
+    paths-ignore: [ landing.html, 'assets/landing/**' ] # صفحة التعريف لا تحتاج نسخة أندرويد جديدة
   workflow_dispatch:
 
 permissions:

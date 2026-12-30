@@ -2,287 +2,161 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>سند — تطبيق حفظ وتسميع القرآن الكريم</title>
-  <meta name="description" content="احفظ القرآن الكريم بثبات برواية حفص عن عاصم مع ودجت الشاشة الرئيسية، تسميع تفاعلي على صفحة فارغة، وتقارير ومنافسة شهرية.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>سند: احفظ القرآن من شاشة موبايلك</title>
+  <meta name="description" content="تطبيق مجاني لحفظ القرآن وتسميعه. وردك قدامك كل ما تفتح موبايلك، تسمعه، وتسمّعه بصوتك، وتختبر نفسك فيه.">
   <meta name="theme-color" content="#1B5E4A">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- شكل الرابط لما يتبعت في واتساب أو يتحط على يوتيوب وفيسبوك -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="سند">
+  <meta property="og:locale" content="ar_EG">
+  <meta property="og:url" content="https://pensellai.github.io/sanad/landing.html">
+  <meta property="og:title" content="سند: احفظ القرآن من شاشة موبايلك">
+  <meta property="og:description" content="وردك قدامك كل ما تفتح موبايلك. تسمعه، وتسمّعه بصوتك، وتختبر نفسك فيه. مجاني ومن غير إعلانات.">
+  <meta property="og:image" content="https://pensellai.github.io/sanad/assets/landing/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" as="font" type="font/ttf" href="assets/fonts/Cairo.ttf" crossorigin>
   <style>
+    @font-face { font-family: Cairo; src: url(assets/fonts/Cairo.ttf); font-weight: 200 1000; font-display: swap; }
+    @font-face { font-family: Amiri; src: url(assets/fonts/Amiri-Regular.ttf); font-display: swap; }
+    * { box-sizing: border-box; min-width: 0; }
     html { scroll-behavior: smooth; }
-    body {
-      font-family: 'Cairo', Tahoma, Arial, sans-serif;
-      background-color: #FAF7F0;
-      color: #1F2D27;
-      margin: 0;
-      background-image:
-        radial-gradient(circle at 15% 10%, rgba(27, 94, 74, 0.06) 0%, transparent 45%),
-        radial-gradient(circle at 85% 40%, rgba(197, 160, 89, 0.09) 0%, transparent 42%);
+    body { margin: 0; background: #FAF7F0; color: #1F2D27; font: 600 16px/1.75 Cairo, Tahoma, Arial, sans-serif; overflow-x: clip; }
+    h1, h2, h3, p, ol { margin: 0; padding: 0; }
+    a { color: inherit; } img { display: block; max-width: 100%; height: auto; }
+    a:focus-visible { outline: 3px solid #C5A059; outline-offset: 3px; }
+    .band { padding: clamp(44px, 6vw, 84px) max(5vw, 18px); }
+    .in { max-width: 1120px; margin: auto; }
+    h2 { font-size: clamp(27px, 4vw, 42px); font-weight: 900; line-height: 1.3; color: #1B5E4A; }
+    h2 + p { color: #55665F; margin-top: 6px; max-width: 60ch; }
+
+    .top { display: flex; align-items: center; gap: 12px; font-size: 25px; font-weight: 900; }
+    .top img { width: 46px; border-radius: 13px; border: 2px solid #C5A059; }
+    .hero { background: #1B5E4A radial-gradient(circle at 12% 60%, #257159 0 30%, transparent 30.2%); color: #fff; padding-top: 20px; padding-bottom: 0; overflow: hidden; }
+    .hero .grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
+    .hero h1 { font-size: clamp(36px, 6vw, 66px); font-weight: 900; line-height: 1.22; }
+    .hero .grid p { font-size: clamp(16px, 1.7vw, 20px); color: #E3EFEA; margin-top: 14px; max-width: 46ch; }
+    .btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+    .btn { display: inline-flex; flex-direction: column; justify-content: center; min-height: 62px; padding: 8px 28px; border-radius: 20px; font-size: 18px; font-weight: 800; line-height: 1.35; text-decoration: none; text-align: center; }
+    .btn small { font-size: 13px; font-weight: 600; }
+    .gold { background: #E3C27C; color: #14251E; } .line { border: 2px solid #ffffff80; color: #fff; }
+    .hero .note { font-size: 14px; }
+    .show { position: relative; height: 560px; }
+    .phone { border: 9px solid #14251E; border-radius: 44px; overflow: hidden; background: #FAF7F0; box-shadow: 0 26px 50px -18px #06201799; }
+    .show .phone { position: absolute; width: 310px; top: 20px; left: 50%; transform: translateX(-50%); }
+    .widget { position: absolute; bottom: 34px; right: 50%; transform: translateX(50%); width: min(370px, 100%); background: #FFFDF7; color: #1F2D27; border: 2px solid #C5A059; border-radius: 24px; padding: 14px 16px; box-shadow: 0 18px 34px -10px #062017b3; }
+    .widget b { display: block; font-size: 14px; color: #1B5E4A; }
+    .widget p.q { font: 400 21px/1.95 Amiri, serif; color: #1F2D27; margin: 2px 0 8px; text-align: center; max-width: none; }
+    .widget div { display: flex; gap: 8px; justify-content: center; font-size: 14px; font-weight: 800; }
+    .widget span { background: #F3E3B9; color: #4A3710; border-radius: 20px; padding: 3px 20px; } .widget span:first-child { background: #1B5E4A; color: #fff; }
+
+    .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; margin-top: 34px; }
+    .shots .phone { border-width: 6px; border-radius: 32px; box-shadow: 0 18px 34px -20px #0b2f2499; }
+    .shots h3 { font-size: 19px; font-weight: 800; color: #1B5E4A; margin-top: 16px; } .shots p { font-size: 15px; color: #55665F; line-height: 1.7; }
+    figure { margin: 0; }
+
+    .video { background: #E8F2EE; } .video iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 24px; margin-top: 26px; display: block; }
+    .also { background: #F3E3B9; }
+    .also ul { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 44px; }
+    .also li { border-top: 1.5px solid #C5A059; padding: 14px 0; font-size: 16px; color: #4C4634; } .also li b { display: block; font-size: 19px; font-weight: 800; color: #14251E; }
+    .steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px; margin-top: 26px; }
+    .steps h3 { font-size: 21px; font-weight: 800; } .steps ol { margin: 8px 0 0; padding-inline-start: 22px; } .steps li { padding: 4px 0; }
+    .steps li::marker { color: #9A7A35; font-weight: 800; }
+    .steps .btn { margin-top: 14px; background: #1B5E4A; color: #fff; }
+    footer { background: #1B5E4A; color: #E3EFEA; font-size: 15px; } footer .in { display: flex; flex-wrap: wrap; gap: 8px 26px; align-items: center; justify-content: space-between; }
+    footer.band { padding-block: 30px; } footer a { display: inline-block; padding: 10px 0; margin-inline-end: 22px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 860px) {
+      .hero .grid { grid-template-columns: 1fr; gap: 18px; } .show { height: 500px; }
+      .btns .btn { flex: 1 1 220px; }
+      .shots { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -18px; padding: 0 18px 14px; gap: 18px; } .shots figure { flex: 0 0 232px; scroll-snap-align: center; }
+      .also ul, .steps { grid-template-columns: 1fr; gap: 4px; } .steps { gap: 30px; }
     }
-    .mushaf-card {
-      background: linear-gradient(180deg, #FFFCF7 0%, #F8F2E4 100%);
-      border: 1.5px solid rgba(197, 160, 89, 0.55);
-      box-shadow: 0 24px 60px -20px rgba(27, 94, 74, 0.24), inset 0 0 0 4px #FFFCF7, inset 0 0 0 5px rgba(197, 160, 89, 0.25);
-    }
-    .ayah-badge {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-width: 1.65em; height: 1.65em; border: 1.4px solid #C5A059;
-      background: #F7F1E3; color: #1B5E4A; border-radius: 9999px;
-      font-size: 0.72em; font-family: 'Amiri', serif; margin: 0 2px;
-    }
-    .hero-float { animation: softFloat 5s ease-in-out infinite; }
-    @keyframes softFloat {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-7px); }
-    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   </style>
-  <link rel="stylesheet" href="styles.css">
 </head>
-<body class="antialiased">
-
-  <!-- Sticky Navbar -->
-  <header class="sticky top-0 z-40 backdrop-blur-md bg-parchment/85 border-b border-gold-muted/20">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <a href="#top" class="flex items-center gap-2.5 shrink-0">
-        <img src="assets/images/logo.webp" alt="سند" class="w-10 h-10 rounded-xl object-cover border border-gold-muted/50 shadow-sm">
-        <div>
-          <span class="block text-xl font-black text-emerald-deep leading-none">سند</span>
-          <span class="block text-[10px] font-bold text-muted mt-0.5">حفص عن عاصم</span>
+<body>
+  <section class="hero band"><div class="in">
+    <div class="top"><img src="icon-192.png" width="46" height="46" alt=""> سند</div>
+    <div class="grid">
+      <div>
+        <h1>احفظ القرآن من شاشة موبايلك</h1>
+        <p>وردك قدامك كل ما تفتح موبايلك، كام سطر في المرة. تقراه، تسمعه، ولما تحفظه تسمّعه بصوتك.</p>
+        <div class="btns" id="download">
+          <a class="btn gold" id="androidBtn" href="https://github.com/PensellAi/sanad/releases/latest/download/sanad.apk">حمّل سند للأندرويد<small id="androidNote">تحميل مباشر</small></a>
+          <a class="btn line" data-web href="./">افتحه من المتصفح<small>للآيفون والكمبيوتر</small></a>
         </div>
-      </a>
-
-      <nav class="hidden md:flex items-center gap-6 text-sm font-bold text-muted">
-        <a href="#features" class="hover:text-emerald-deep transition-colors">المزايا</a>
-        <a href="#video" id="videoLink" class="hidden hover:text-emerald-deep transition-colors">الفيديو التعريفي</a>
-        <a href="#how" class="hover:text-emerald-deep transition-colors">كيف يعمل</a>
-        <a href="#download" class="hover:text-emerald-deep transition-colors">التحميل</a>
-      </nav>
-
-      <a href="#download" class="px-4 py-2 rounded-full bg-emerald-deep hover:bg-emerald-dark text-white text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-deep/20 transition-all shrink-0">
-        حمّل سند الآن
-      </a>
-    </div>
-  </header>
-
-  <!-- HERO SECTION -->
-  <section id="top" class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16 sm:pt-16 sm:pb-24">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-      <!-- Copy Column -->
-      <div class="lg:col-span-7 text-center lg:text-right space-y-5">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold-light border border-gold-muted/45 text-gold-dark text-xs font-extrabold">
-          <span>✦</span>
-          <span>مجاني بالكامل · بدون إعلانات · برواية حفص عن عاصم</span>
-        </div>
-
-        <h1 class="text-3xl sm:text-5xl font-black text-emerald-deep leading-[1.28] tracking-tight">
-          احفظ القرآن الكريم بثبات…<br>
-          <span class="text-ink">ورد بسيط كل يوم يصنع فرقاً عظيماً</span>
-        </h1>
-
-        <p class="text-base sm:text-lg text-muted font-semibold leading-relaxed max-w-2xl mx-auto lg:mx-0">
-          تطبيق <strong>سند</strong> يخلي الورد اليومي قدام عينيك على شاشة الموبايل بالودجت، وتسمّعه على صفحة فارغة بأرقام الآيات فقط، وتراجع حفظك بالصوت في المواصلات — بدون تعقيد أو تشتيت.
-        </p>
-
-        <!-- Download Buttons -->
-        <div id="download" class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
-          <!-- Android APK Button -->
-          <a id="androidBtn" href="https://github.com/PensellAi/sanad/releases/latest/download/sanad.apk"
-            class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-emerald-deep hover:bg-emerald-dark text-white font-extrabold text-sm shadow-lg shadow-emerald-deep/25 transition-all active:scale-95 flex items-center justify-center gap-2.5">
-            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 0 0-.83.22l-1.88 3.24a11.43 11.43 0 0 0-8.94 0L5.65 5.67a.643.643 0 0 0-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.81 10.81 0 0 0 1 18h22a10.81 10.81 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/>
-            </svg>
-            <span class="text-right leading-tight">
-              <span id="androidNote" class="block text-[10px] font-semibold text-white/75">تحميل مباشر (APK + الودجت)</span>
-              <span>للأندرويد</span>
-            </span>
-          </a>
-
-          <!-- iPhone / Web App Button -->
-          <a id="iosBtn" href="https://pensellai.github.io/sanad/" target="_blank" rel="noopener noreferrer"
-            class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white hover:bg-cream border-2 border-emerald-deep/20 text-emerald-deep font-extrabold text-sm shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2.5">
-            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.68-.83 1.14-1.98 1.01-3.13-.98.04-2.17.65-2.87 1.48-.63.72-1.18 1.89-1.03 3.01 1.09.08 2.21-.55 2.89-1.36Z"/>
-            </svg>
-            <span class="text-right leading-tight">
-              <span class="block text-[10px] font-semibold text-muted">افتح من Safari وأضفه للشاشة</span>
-              <span>للآيفون والويب</span>
-            </span>
-          </a>
-        </div>
-
-        <p class="text-[11px] font-bold text-muted">
-          ملاحظة للآيفون: بعد فتح الرابط اضغط <span class="text-emerald-deep">Share ← Add to Home Screen</span> ليشتغل كأبليكشن كامل الشاشة. (ودجت الشاشة الرئيسية متاح حالياً في نسخة الأندرويد فقط).
-        </p>
-        <p class="text-[11px] font-bold text-muted">
-          ملاحظة للأندرويد: بعد التحميل افتح الملف، ولو طلب إذن «التثبيت من مصادر غير معروفة» وافق عليه.
-        </p>
+        <p class="note">مجاني، ومن غير إعلانات. المصحف كامل برواية حفص عن عاصم.</p>
       </div>
-
-      <!-- Visual Widget Mockup Column -->
-      <div class="lg:col-span-5 flex justify-center">
-        <div class="hero-float w-full max-w-[380px]">
-          <div class="mushaf-card rounded-[32px] p-6 relative">
-            <div class="flex items-center justify-between border-b border-gold-muted/30 pb-3 mb-4">
-              <div class="flex items-center gap-2.5">
-                <img src="assets/images/logo.webp" alt="سند" class="w-9 h-9 rounded-xl object-cover border border-gold-muted/50">
-                <div>
-                  <div class="text-sm font-black text-emerald-deep leading-none">ورد اليوم</div>
-                  <div class="text-[11px] font-bold text-gold-dark mt-0.5">سورة الإخلاص</div>
-                </div>
-              </div>
-              <span class="text-[11px] font-bold text-emerald-deep bg-emerald-soft px-2.5 py-1 rounded-full">متزامن</span>
-            </div>
-
-            <div class="text-center font-mushaf text-emerald-deep text-lg font-bold mb-2">
-              بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ
-            </div>
-            <div class="text-center font-mushaf text-2xl font-bold text-ink leading-[2.1] py-2">
-              قُلْ هُوَ اللَّهُ أَحَدٌ <span class="ayah-badge">١</span>
-              اللَّهُ الصَّمَدُ <span class="ayah-badge">٢</span><br>
-              لَمْ يَلِدْ وَلَمْ يُولَدْ <span class="ayah-badge">٣</span><br>
-              وَلَمْ يَكُن لَهُ كُفُوًا أَحَدٌ <span class="ayah-badge">٤</span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5 mt-5 pt-4 border-t border-gold-muted/25">
-              <div class="py-2.5 rounded-2xl bg-emerald-deep text-white text-center text-sm font-extrabold shadow-sm">
-                حفظته
-              </div>
-              <div class="py-2.5 rounded-2xl bg-gold-light border border-gold-muted/50 text-emerald-deep text-center text-sm font-extrabold">
-                ▶ تشغيل وتكرار
-              </div>
-            </div>
-          </div>
-          <p class="text-center text-xs font-bold text-muted mt-3">«الدال على الخير كفاعله»</p>
+      <div class="show">
+        <div class="phone"><img src="assets/landing/home.webp" width="780" height="1688" alt="صفحة المصحف في سند، وورد اليوم متعلّم عليها"></div>
+        <div class="widget" role="img" aria-label="ودجت سند على شاشة الموبايل">
+          <b>سند · ورد اليوم</b>
+          <p class="q">قُلْ هُوَ ٱللَّهُ أَحَدٌ (١) ٱللَّهُ ٱلصَّمَدُ (٢) لَمْ يَلِدْ وَلَمْ يُولَدْ (٣) وَلَمْ يَكُن لَّهُۥ كُفُوًا أَحَدٌۢ (٤)</p>
+          <div><span>حفظتها</span><span>تشغيل</span></div>
         </div>
       </div>
     </div>
-  </section>
+  </div></section>
 
-  <!-- FEATURES SECTION -->
-  <section id="features" class="max-w-6xl mx-auto px-4 sm:px-6 py-14">
-    <div class="text-center max-w-2xl mx-auto mb-10">
-      <h2 class="text-2xl sm:text-4xl font-black text-emerald-deep">ليه تختار «سند» لرحلة حفظك؟</h2>
-      <p class="text-sm sm:text-base text-muted font-semibold mt-2">مصمم بعناية عشان الحفظ يبقى عادة يومية سهلة وممتعة مش عبء.</p>
+  <section class="band"><div class="in">
+    <h2>شوف سند من جوه</h2>
+    <p>صور حقيقية من التطبيق.</p>
+    <div class="shots">
+      <figure><div class="phone"><img loading="lazy" src="assets/landing/home.webp" width="780" height="1688" alt="ورد اليوم على صفحة المصحف"></div><h3>وردك على صفحة المصحف</h3><p>كل ورد جزء صغير من صفحة واحدة، بآياته كاملة.</p></figure>
+      <figure><div class="phone"><img loading="lazy" src="assets/landing/recite.webp" width="780" height="1688" alt="التسميع: الكلمات تظهر مع صوتك"></div><h3>سمّع بصوتك</h3><p>الورد بيختفي، وكل كلمة تقولها صح تظهر مكانها. ولو وقفت، معاك ٣ تلميحات.</p></figure>
+      <figure><div class="phone"><img loading="lazy" src="assets/landing/quiz.webp" width="780" height="1688" alt="اختبار مفاجئ في المحفوظ"></div><h3>اختبار مفاجئ</h3><p>في الميعاد اللي تختاره، سند يختبرك في جزء من اللي حفظته.</p></figure>
+      <figure><div class="phone"><img loading="lazy" src="assets/landing/insights.webp" width="780" height="1688" alt="تقارير الحفظ"></div><h3>شوف وصلت لفين</h3><p>كام آية وسورة وجزء، ونسبتك من المصحف كله.</p></figure>
     </div>
+  </div></section>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-      <article class="bg-white rounded-3xl p-6 border border-gold-muted/25 shadow-sm hover:shadow-md transition-shadow">
-        <div class="w-11 h-11 rounded-2xl bg-emerald-soft text-emerald-deep flex items-center justify-center text-xl mb-4">📱</div>
-        <h3 class="text-lg font-extrabold text-emerald-deep mb-1.5">ودجت الشاشة الرئيسية</h3>
-        <p class="text-sm text-muted leading-relaxed">وردك اليومي دايماً قدامك كل ما تفتح موبايلك، مع زرار <strong>«حفظته»</strong> للتسميع و<strong>«▶ تشغيل»</strong> للتكرار الفوري.</p>
-      </article>
+  <section class="band video" id="video" hidden><div class="in"><h2>شوفه وهو شغال</h2><div id="videoBox"></div></div></section>
 
-      <article class="bg-white rounded-3xl p-6 border border-gold-muted/25 shadow-sm hover:shadow-md transition-shadow">
-        <div class="w-11 h-11 rounded-2xl bg-gold-light text-gold-dark flex items-center justify-center text-xl mb-4">🎙️</div>
-        <h3 class="text-lg font-extrabold text-emerald-deep mb-1.5">تسميع على صفحة فارغة</h3>
-        <p class="text-sm text-muted leading-relaxed">تفتح الصفحة وفيها أرقام الآيات فقط؛ وكل ما تسمّع بصوتك تظهر الكلمات تدريجياً، بمطابقة مرنة ما تشترطش التشكيل وبحد أقصى ٣ تلميحات.</p>
-      </article>
+  <section class="band also"><div class="in">
+    <h2>وكمان في سند</h2>
+    <ul>
+      <li><b>ودجت على شاشة الأندرويد</b>تقرا وردك وتشغّله من غير ما تفتح التطبيق.</li>
+      <li><b>صوت القارئ اللي تحبه</b>كرّر وردك، أو شغّل كل اللي حفظته وانت في الطريق.</li>
+      <li><b>ابدأ من أي مكان</b>السور الصغيرة، أو جزء معيّن، أو أي سورة.</li>
+      <li><b>بيشتغل من غير نت</b>أورادك الجاية وصوتها بينزلوا على موبايلك. التسميع بس محتاج نت.</li>
+      <li><b>حفظك ما يضيعش</b>ادخل بحساب جوجل، وتقدمك يرجع معاك لو غيّرت موبايلك.</li>
+      <li><b>ترتيب كل شهر</b>نقطة لكل ورد، وتشوف ترتيبك وسط أعلى ٢٠.</li>
+    </ul>
+  </div></section>
 
-      <article class="bg-white rounded-3xl p-6 border border-gold-muted/25 shadow-sm hover:shadow-md transition-shadow">
-        <div class="w-11 h-11 rounded-2xl bg-emerald-soft text-emerald-deep flex items-center justify-center text-xl mb-4">📖</div>
-        <h3 class="text-lg font-extrabold text-emerald-deep mb-1.5">تقسيم ذكي بآيات كاملة</h3>
-        <p class="text-sm text-muted leading-relaxed">المصحف كامل (١١٤ سورة · حفص عن عاصم) متقسّم بتوازن من غير قطع أي آية ولا دمج سورتين، مع فصل البسملة فوق الآية الأولى.</p>
-      </article>
-
-      <article class="bg-white rounded-3xl p-6 border border-gold-muted/25 shadow-sm hover:shadow-md transition-shadow">
-        <div class="w-11 h-11 rounded-2xl bg-gold-light text-gold-dark flex items-center justify-center text-xl mb-4">🎧</div>
-        <h3 class="text-lg font-extrabold text-emerald-deep mb-1.5">استماع وتكرار في المواصلات</h3>
-        <p class="text-sm text-muted leading-relaxed">اختار من الإعدادات بين <strong>تكرار ورد اليوم</strong> أو <strong>تشغيل كل اللي حفظته</strong> عشان تفضل تسمعه وإنت ماشي وما تنساش.</p>
-      </article>
-
-      <article class="bg-white rounded-3xl p-6 border border-gold-muted/25 shadow-sm hover:shadow-md transition-shadow">
-        <div class="w-11 h-11 rounded-2xl bg-emerald-soft text-emerald-deep flex items-center justify-center text-xl mb-4">🏆</div>
-        <h3 class="text-lg font-extrabold text-emerald-deep mb-1.5">تقارير وترتيب شهري</h3>
-        <p class="text-sm text-muted leading-relaxed">تابع عدد الآيات والسور ونسبتك من المصحف، ونافس في ترتيب <strong>أعلى ٢٠ مستخدم</strong> (+١ فتح يومي · +١ حفظ ورد · +١٠ لكل دعوة حقيقية).</p>
-      </article>
-
-      <article class="bg-white rounded-3xl p-6 border border-gold-muted/25 shadow-sm hover:shadow-md transition-shadow">
-        <div class="w-11 h-11 rounded-2xl bg-gold-light text-gold-dark flex items-center justify-center text-xl mb-4">☁️</div>
-        <h3 class="text-lg font-extrabold text-emerald-deep mb-1.5">حفظ سحابي بحساب Google</h3>
-        <p class="text-sm text-muted leading-relaxed">سجّل دخول بـ Gmail أو الإيميل والباسورد عشان حفظك يفضل محفوظ لو غيرت موبايلك أو مسحت التطبيق في أي وقت.</p>
-      </article>
+  <section class="band"><div class="in">
+    <h2>ابدأ دلوقتي</h2>
+    <div class="steps">
+      <div><h3>على الأندرويد</h3><ol><li>حمّل التطبيق من الزر، وافتح الملف.</li><li>لو الموبايل سألك عن التثبيت من المتصفح، وافق.</li><li>افتح سند واختار هتبدأ منين.</li></ol><a class="btn" href="https://github.com/PensellAi/sanad/releases/latest/download/sanad.apk">حمّل سند</a></div>
+      <div><h3>على الآيفون</h3><ol><li>افتح سند من Safari.</li><li>اضغط زر المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».</li><li>افتحه من الأيقونة زي أي تطبيق.</li></ol><a class="btn" data-web href="./">افتح سند</a></div>
     </div>
-  </section>
+  </div></section>
 
-  <!-- INTRO VIDEO SECTION (READY FOR YOUTUBE EMBED!) -->
-  <section id="video" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-14">
-    <div class="text-center max-w-2xl mx-auto mb-8">
-      <div class="inline-block px-3 py-1 rounded-full bg-emerald-soft text-emerald-deep text-xs font-extrabold mb-3">
-        جولة سريعة داخل التطبيق
-      </div>
-      <h2 class="text-2xl sm:text-4xl font-black text-emerald-deep">شوف «سند» وهو شغال</h2>
-    </div>
-
-    <!-- 16:9 YouTube Container -->
-    <div id="videoContainer" class="relative w-full aspect-video rounded-[32px] overflow-hidden border-2 border-gold-muted/50 shadow-2xl shadow-emerald-deep/15 bg-gradient-to-br from-emerald-deep via-[#154A3A] to-[#0E3328] flex flex-col items-center justify-center text-center p-6">
-    </div>
-  </section>
-
-  <!-- HOW IT WORKS -->
-  <section id="how" class="max-w-5xl mx-auto px-4 sm:px-6 py-12">
-    <h2 class="text-2xl sm:text-3xl font-black text-emerald-deep text-center mb-8">ابدأ في ٣ خطوات بسيطة</h2>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="bg-white rounded-3xl p-6 border border-gold-muted/25 text-center">
-        <div class="w-10 h-10 rounded-full bg-emerald-deep text-white font-black text-lg flex items-center justify-center mx-auto mb-3">١</div>
-        <h3 class="font-extrabold text-ink mb-1">اختار نقطة البداية</h3>
-        <p class="text-xs text-muted leading-relaxed">ابدأ بالسور الصغيرة أو أي جزء أو أي سورة من الـ ١١٤ سورة بالترتيب.</p>
-      </div>
-      <div class="bg-white rounded-3xl p-6 border border-gold-muted/25 text-center">
-        <div class="w-10 h-10 rounded-full bg-emerald-deep text-white font-black text-lg flex items-center justify-center mx-auto mb-3">٢</div>
-        <h3 class="font-extrabold text-ink mb-1">اقرأ واسمع ورد اليوم</h3>
-        <p class="text-xs text-muted leading-relaxed">خلّيه ظاهر على شاشة موبايلك بالودجت، واسمعه مكرر طول ما إنت في الطريق.</p>
-      </div>
-      <div class="bg-white rounded-3xl p-6 border border-gold-muted/25 text-center">
-        <div class="w-10 h-10 rounded-full bg-emerald-deep text-white font-black text-lg flex items-center justify-center mx-auto mb-3">٣</div>
-        <h3 class="font-extrabold text-ink mb-1">سمّع وتابع ترتيبك</h3>
-        <p class="text-xs text-muted leading-relaxed">اضغط «حفظته»، املأ الصفحة الفارغة بصوتك، واجمع نقاطك الشهرية.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- FOOTER -->
-  <footer class="mt-12 bg-emerald-deep text-white">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 text-center space-y-3">
-      <div class="flex items-center justify-center gap-2.5">
-        <img src="assets/images/logo.webp" alt="سند" class="w-10 h-10 rounded-xl object-cover border border-gold-muted/60">
-        <span class="text-2xl font-black">سند</span>
-      </div>
-      <p class="text-sm text-gold-light font-bold">«الدال على الخير كفاعله»</p>
-      <p class="text-xs text-white/70">حفظ وتسميع القرآن الكريم برواية حفص عن عاصم · © ٢٠٢٦ سند</p>
-      <p class="text-xs"><a href="privacy.html" class="underline text-gold-light">سياسة الخصوصية وحذف الحساب</a></p>
-    </div>
-  </footer>
+  <footer class="band"><div class="in">
+    <div>سند · حفظ القرآن وتسميعه</div>
+    <div><a href="privacy.html">سياسة الخصوصية وحذف الحساب</a><a href="mailto:sanadquranapp@gmail.com">تواصل معانا</a></div>
+  </div></footer>
 
   <script>
-    // رقم آخر إصدار أندرويد. لو لم يُنشر إصدار بعد نوضح ذلك بدل رابط لا يعمل.
-    fetch('https://api.github.com/repos/PensellAi/sanad/releases/latest', AbortSignal.timeout ? { signal: AbortSignal.timeout(10000) } : {}).then(async res => {
-      const btn = document.getElementById('androidBtn'), note = document.getElementById('androidNote');
-      if (res.status === 404) {
-        btn.removeAttribute('href');
-        btn.style.opacity = '0.6';
-        note.textContent = 'نسخة الأندرويد قريباً — استخدم نسخة الويب دلوقتي';
-        return;
-      }
-      if (!res.ok) return;
-      const apk = (await res.json()).assets.find(a => a.name === 'sanad.apk');
-      if (apk) note.textContent = `تحميل مباشر · ${(apk.size / 1048576).toFixed(0)} ميجا · تحديث ${new Date(apk.updated_at).toLocaleDateString('ar-EG')}`;
+    // كود الدعوة يكمّل مع اللي داخل من رابط صاحبه
+    for (const a of document.querySelectorAll('[data-web]')) a.href = './' + location.search;
+
+    fetch('https://api.github.com/repos/PensellAi/sanad/releases/latest').then(r => r.ok ? r.json() : null).then(r => {
+      const apk = r && r.assets.find(a => a.name === 'sanad.apk');
+      if (apk) document.getElementById('androidNote').textContent = `${Math.round(apk.size / 1048576).toLocaleString('ar-EG')} ميجا · تحديث ${new Date(apk.updated_at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })}`;
     }).catch(() => {});
 
-    // أول ما ترفع الفيديو التعريفي على YouTube، اكتب الـ ID بتاعه فقط هنا (مثلاً "dQw4w9WgXcQ")
-    const YOUTUBE_VIDEO_ID = "";
-
-    if (YOUTUBE_VIDEO_ID.trim()) {
-      document.getElementById('video').classList.remove('hidden');
-      document.getElementById('videoLink').classList.remove('hidden');
-      const box = document.getElementById('videoContainer');
-      box.innerHTML = `<iframe
-        class="w-full h-full"
-        src="https://www.youtube.com/embed/${YOUTUBE_VIDEO_ID.trim()}"
-        title="الفيديو التعريفي لتطبيق سند"
-        frameborder="0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowfullscreen></iframe>`;
+    // كود الفيديو على يوتيوب: الجزء اللي بعد watch?v= في الرابط
+    const YOUTUBE_VIDEO_ID = '';
+    if (YOUTUBE_VIDEO_ID) {
+      const f = document.createElement('iframe');
+      f.src = `https://www.youtube-nocookie.com/embed/${YOUTUBE_VIDEO_ID}`; f.title = 'فيديو سند'; f.loading = 'lazy'; f.allowFullscreen = true;
+      f.allow = 'encrypted-media; picture-in-picture; fullscreen'; f.referrerPolicy = 'strict-origin-when-cross-origin';
+      document.getElementById('videoBox').append(f); document.getElementById('video').hidden = false;
     }
   </script>
 </body>
