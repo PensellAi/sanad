@@ -101,7 +101,7 @@ class InsightsScreen extends StatelessWidget {
         ]),
         _card('إنجاز الأسبوع', '${weekWirds.fold(0, (a, b) => a + b)} ورد', [_weekBars()]),
         _card('إنجاز الشهر', '${min(monthAyahs, ayahsMemorized)} آية', [
-          const Text('لو كملت بمعدل وردك اليومي، تقدر تختم حوالي ١٠٠–١٢٠ سطر كل شهر بثبات من غير ضغط.', style: _body),
+          const Text('لو كملت بمعدل وردك اليومي، تقدر تختم حوالي ٩٠–١٠٠ سطر كل شهر بثبات من غير ضغط.', style: _body),
         ]),
         _card('شارك سند مع عيلتك وأصحابك', '$sharesCount سجّلوا', [
           const Text('«الدال على الخير كفاعله» — ليك ١٠ نقاط لكل صديق يسجّل من رابطك.', style: _body),
