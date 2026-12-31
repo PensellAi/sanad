@@ -156,28 +156,37 @@ class CloudService {
     await _userDoc(uid).set(_progress(plan), SetOptions(merge: true));
   }
 
-  /// أول دخول لحساب جديد: الملف ومعه إثبات الدعوة في نفس العملية. يعيد false لو كود الدعوة لم يُقبل.
-  Future<bool> createProfile(String uid, WirdPlan plan) async {
+  /// صاحب كود الدعوة، أو null لو الكود غلط أو كوده هو.
+  Future<String?> inviterOf(String code, String uid) async {
+    if (!RegExp(r'^SANAD-[A-Z0-9]{4,12}$').hasMatch(code)) return null;
+    final inviter = (await _db.collection('ref_codes').doc(code).get(_fromServer)).data()?['uid'] as String?;
+    return inviter == uid ? null : inviter;
+  }
+
+  /// أول دخول لحساب جديد: الملف ومعه إثبات الدعوة في نفس العملية. بعدها السيرفر لا يقبل دعوة لهذا الحساب،
+  /// فلو الكود لم يصل (فتح التطبيق من الأيقونة مثلاً) [ask] تسأله عنه الأول. يعيد true لو الدعوة اتحسبت.
+  Future<bool> createProfile(String uid, WirdPlan plan, {String savedCode = '', Future<String?> Function()? ask}) async {
     await user?.reload(); // حساب حُذف من جهاز آخر: يفشل هنا بدل أن نعيد إنشاء ملفه
-    final inviteCode = this.inviteCode;
-    this.inviteCode = '';
-    if (RegExp(r'^SANAD-[A-Z0-9]{4,12}$').hasMatch(inviteCode)) {
+    var inviter = await inviterOf(inviteCode.isNotEmpty ? inviteCode : savedCode, uid);
+    if (inviter == null && ask != null && (user?.emailVerified ?? false)) inviter = await ask(); // السيرفر يقبلها من إيميل مؤكد فقط
+    if (user != null && user!.uid != uid) throw StateError('account changed');
+    if (inviter != null) {
       try {
-        final inviter = (await _db.collection('ref_codes').doc(inviteCode).get(_fromServer)).data()?['uid'];
-        if (inviter != null && inviter != uid) {
-          final batch = _db.batch()
-            ..set(_userDoc(uid), _progress(plan))
-            ..set(_db.collection('referral_claims').doc(uid),
-                {'inviterUid': inviter, 'credited': false, 'claimedAt': FieldValue.serverTimestamp()});
-          await batch.commit();
-          return true;
-        }
+        final batch = _db.batch()
+          ..set(_userDoc(uid), _progress(plan))
+          ..set(_db.collection('referral_claims').doc(uid),
+              {'inviterUid': inviter, 'credited': false, 'claimedAt': FieldValue.serverTimestamp()});
+        await batch.commit();
+        inviteCode = '';
+        return true;
       } on FirebaseException catch (e) {
         reportError('referral not accepted', e);
+        if (e.code != 'permission-denied') rethrow; // النت وقف: نعيد المحاولة، ولا نضيّع الدعوة
       }
     }
     await _userDoc(uid).set(_progress(plan));
-    return inviteCode.isEmpty;
+    inviteCode = '';
+    return false;
   }
 
   /// يسجّل كود الدعوة باسم صاحبه، ويعيد الكود المستخدم فعلاً (يتغير لو كان محجوزاً لغيره).

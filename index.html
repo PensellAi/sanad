@@ -13,7 +13,10 @@
   <meta name="apple-mobile-web-app-title" content="سند">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" crossorigin>
+  <!-- يبدأ تنزيل نص المصحف مع الصفحة نفسها، والخط لا يوقف ظهورها -->
+  <link rel="preload" as="fetch" href="./assets/quran/short-v1.json" crossorigin="anonymous">
+  <link rel="preload" as="fetch" href="./assets/quran/mushaf-v1.json" crossorigin="anonymous">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" crossorigin media="print" onload="this.media='all'">
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
@@ -103,6 +106,9 @@
     #completionBanner, #offlineMic { position: absolute; z-index: 6; left: 14px; right: 14px; background: #1B5E4A; color: #fff; border-radius: 20px; padding: 14px; text-align: center; box-shadow: 0 10px 26px rgba(10,40,30,.36); }
     #nextWirdBtn { margin-top: 8px; background: #C5A059; color: #14251E; border-radius: 24px; min-height: 44px; padding: 0 26px; font-size: 15px; font-weight: 800; }
     #mzError { position: absolute; inset: 0 0 53px; z-index: 6; background: #FFFDF7; border: 1.5px solid #C5A059; border-radius: 6px; display: grid; place-content: center; padding: 20px; }
+    #inviteAsk { position: fixed; inset: 0; z-index: 70; background: rgba(15,30,24,.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    #inviteAsk.hidden { display: none; }
+    #inviteAsk > div { max-width: 360px; border-radius: 24px; padding: 20px; }
     #mzSheet { position: fixed; inset: 0; z-index: 40; background: rgba(15,30,24,.5); display: flex; align-items: flex-end; justify-content: center; }
     #mzSheet > div { background: #FFFDF7; width: 100%; max-width: 520px; border-radius: 22px 22px 0 0; padding: 16px 16px calc(22px + env(safe-area-inset-bottom)); display: grid; gap: 10px; max-height: 92%; overflow-y: auto; }
     #mzSheet label { display: flex; gap: 10px; align-items: center; min-height: 46px; font-size: 15px; font-weight: 700; }
@@ -122,6 +128,16 @@
 <body data-tab="home" class="text-ink antialiased">
 
   <!-- SPLASH SCREEN -->
+  <div id="inviteAsk" class="hidden" role="dialog" aria-modal="true" aria-labelledby="inviteAskTitle">
+    <div class="w-full bg-white space-y-3 text-center">
+      <p id="inviteAskTitle" class="text-base font-extrabold text-emerald-deep">حد من أصحابك دعاك لسند؟</p>
+      <p class="text-sm text-ink leading-relaxed">الصق رابط الدعوة اللي بعتهولك هنا، عشان ياخد الـ ١٠ نقط. ده السؤال الوحيد ومش هيتكرر.</p>
+      <input id="inviteCode" dir="ltr" autocomplete="off" aria-label="رابط أو كود الدعوة" placeholder="SANAD-XXXXXXXX" class="w-full rounded-xl border border-gold-muted/40 bg-parchment px-3 py-2.5 text-sm font-bold text-ink text-center">
+      <p id="inviteError" role="alert" class="text-xs font-bold" style="color:#B3261E"></p>
+      <button id="inviteSend" type="button" class="w-full rounded-2xl bg-emerald-deep text-white px-4 py-3 text-sm font-extrabold">احسبله الدعوة</button>
+      <button id="inviteNone" type="button" class="w-full py-1 text-sm font-bold text-muted underline">محدش دعاني، كمّل</button>
+    </div>
+  </div>
   <div id="splashScreen" role="presentation">
     <div class="splash-logo-wrap w-28 h-28 rounded-3xl overflow-hidden shadow-2xl shadow-emerald-deep/35 mb-5 border-2 border-gold-muted/70">
       <img src="assets/images/logo.webp" alt="شخصية سند" class="w-full h-full object-cover">
@@ -175,6 +191,15 @@
         <ol id="installSteps" class="hidden text-xs font-bold text-ink leading-relaxed space-y-1.5"></ol>
         <a id="installOpen" class="hidden block w-full rounded-2xl bg-gold-light border border-gold-muted/50 text-emerald-deep px-4 py-2.5 text-sm font-extrabold">ثبّتّه؟ افتح سند</a>
         <button id="installDone" type="button" class="hidden w-full text-sm font-bold text-muted underline">خلاص، ضفته</button>
+      </div>
+      <!-- جاي من رابط صاحبه: الدخول الأول، لأن الدعوة تُحسب مع إنشاء الحساب فقط -->
+      <div id="inviteCard" class="hidden bg-white/95 rounded-2xl border border-gold-muted/35 p-4 shadow-sm space-y-3 text-center">
+        <p class="text-base font-extrabold text-emerald-deep">صاحبك عزمك على سند</p>
+        <p id="inviteText" class="text-sm font-bold text-ink leading-relaxed"></p>
+        <button id="inviteGoogleBtn" type="button" class="w-full rounded-2xl bg-emerald-deep text-white px-4 py-3 text-sm font-extrabold"></button>
+        <a id="inviteChrome" class="hidden block w-full rounded-2xl bg-emerald-deep text-white px-4 py-3 text-sm font-extrabold">افتح في كروم وسجّل</a>
+        <button id="inviteCopy" type="button" class="hidden w-full rounded-2xl bg-emerald-deep text-white px-4 py-3 text-sm font-extrabold">انسخ الرابط</button>
+        <button id="inviteLater" type="button" class="w-full text-sm font-bold text-muted underline">أجرّب الأول من غير تسجيل</button>
       </div>
       <div id="signInReminder" class="hidden bg-white/95 rounded-2xl border border-gold-muted/35 p-4 shadow-sm space-y-2.5 text-center">
         <p class="text-sm font-bold text-emerald-deep leading-relaxed">ما شاء الله على حفظك! سجّل دخولك عشان ما يضيعش لو غيّرت موبايلك.</p>
@@ -938,26 +963,35 @@
     }
 
     // نص المصحف كله ملف واحد مع الموقع (١١٤ سورة)، بدل خدمة خارجية قد تتوقف أو ترفض عند الزحام.
-    let quranFile = null;
-    function loadQuran() {
-      quranFile ||= fetchJson('./assets/quran/quran-v1.json').then(q => {
-        const ayahs = [];
-        let juz = 0, page = 0;
-        q.surahs.forEach((surah, i) => {
-          const name = surah.name.replace(/\u06E1/g, '\u0652'); // سكون المصحف غير موجودة في خط الواجهة
-          surah.ayahs.forEach((text, k) => {
-            const number = ayahs.length + 1;
-            if (q.juz[juz] === number) juz++;
-            if (q.page[page] === number) page++;
-            ayahs.push({ number, numberInSurah: k + 1, text, juz, page, surah: { number: i + 1, name } });
-          });
+    let quranFile = null, shortFile = null, fullQuran = null;
+    function listAyahs(surahs, juzStarts, pageStarts) {
+      const ayahs = [];
+      let juz = 0, page = 0;
+      surahs.forEach((surah, i) => {
+        const name = surah.name.replace(/\u06E1/g, '\u0652'); // سكون المصحف غير موجودة في خط الواجهة
+        surah.ayahs.forEach((text, k) => {
+          const number = ayahs.length + 1;
+          if (juzStarts[juz] === number) juz++;
+          if (pageStarts[page] === number) page++;
+          ayahs.push({ number, numberInSurah: k + 1, text, juz, page, surah: { number: i + 1, name } });
         });
-        return ayahs;
       });
+      return ayahs;
+    }
+    function loadQuran() {
+      quranFile ||= fetchJson('./assets/quran/quran-v1.json').then(q => fullQuran = listAyahs(q.surahs, q.juz, q.page));
       quranFile.catch(() => { quranFile = null; }); // المحاولة التالية تبدأ من جديد
       return quranFile;
     }
-    const surahAyahs = async n => (await loadQuran()).filter(a => a.surah.number === n);
+    // أول فتح: السور القصيرة وأسماء كل السور (١٠ كيلو بدل ٢٩٠). باقي الآيات مكانها موجود ونصها فاضي (tools/make_short_quran.py)
+    function loadShort() {
+      if (fullQuran) return Promise.resolve(fullQuran);
+      shortFile ||= fetchJson('./assets/quran/short-v1.json').then(q => listAyahs(
+        q.names.map((name, i) => ({ name, ayahs: q.surahs[i + 1 - q.from] || Array(SURAH_AYAHS[i]).fill('') })), JUZ_STARTS, q.page));
+      shortFile.catch(() => { shortFile = null; });
+      return shortFile.catch(loadQuran);
+    }
+    const surahAyahs = async n => (await (n >= 78 ? loadShort() : loadQuran())).filter(a => a.surah.number === n);
     const juzAyahs = async n => (await loadQuran()).filter(a => a.juz === n);
     const fetchSurahChunks = async n => buildChunks(await surahAyahs(n));
     const fetchJuzChunks = async n => buildChunks(await juzAyahs(n));
@@ -966,7 +1000,7 @@
       const select = document.getElementById('surahSelect');
       try {
         const counts = new Map();
-        (await loadQuran()).forEach(a => counts.set(a.surah.number, { number: a.surah.number, name: a.surah.name, numberOfAyahs: a.numberInSurah }));
+        (await loadShort()).forEach(a => counts.set(a.surah.number, { number: a.surah.number, name: a.surah.name, numberOfAyahs: a.numberInSurah }));
         state.surahList = [...counts.values()];
       } catch (e) {
         reportError('quran file', e);
@@ -1216,7 +1250,7 @@
       if (mz.loading || mz.pages) return;
       mz.loading = true; mz.failed = false; clearTimeout(mz.again);
       try {
-        const text = loadQuran(); text.catch(() => {});
+        const text = loadShort(); text.catch(() => {});
         const file = await fetchJson('./assets/quran/mushaf-v1.json');
         let ayah = 1, word = 0;
         mz.ayahLines = [];
@@ -1232,7 +1266,7 @@
           });
         });
         renderInsights(); // التقارير تكفيها سطور الصفحات، ولا تنتظر نص المصحف
-        mz.ayahs = await text; mz.pages = file.pages;
+        mz.ayahs = fullQuran || await text; mz.pages = file.pages;
         mzEl('mzPages').replaceChildren(...file.pages.map((_, i) => {
           const el = document.createElement('div');
           el.className = 'mz-page'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', `صفحة ${toAr(i + 1)}`);
@@ -1284,12 +1318,19 @@
       const page = { p, text, els, slide };
       mz.shown.set(p, page); mzPaintPage(page); mzFit(page);
       const plain = setTimeout(() => mzReady(page, false), 5000);
-      mzFont(p).then(() => { clearTimeout(plain); mzReady(page, true); }, () => { clearTimeout(plain); mzReady(page, false); });
+      // خط الصفحة المفتوحة الأول، وبعده اللي حواليها: على النت الضعيف كانوا بيزاحموها
+      const main = p === mz.want ? null : mz.fonts.get(mz.want);
+      Promise.race([main ? main.catch(() => {}) : null, sleep(4000)]).then(() => mzFont(p)).then(() => { clearTimeout(plain); mzReady(page, true); }, () => { clearTimeout(plain); mzReady(page, false); });
     }
     // الخط نزل: رسم المصحف. لم ينزل: نفس السطور بنص التطبيق حتى يرجع النت
     function mzReady(page, font) {
       if (mz.shown.get(page.p) !== page) return;
+      if (!font && !fullQuran && page.els.some(x => !mz.ayahs[x.ayah - 1].text)) { // خط الصفحة لم ينزل، ونصها ليس من السور القصيرة
+        loadQuran().then(all => { mz.ayahs = all; if (page.text.classList.contains('waiting')) mzReady(page, false); }, () => {});
+        return;
+      }
       page.plain = !font;
+      if (!mz.ready) { mz.ready = true; setTimeout(() => loadQuran().then(all => { mz.ayahs = all; }, () => {}), 1500); } // باقي المصحف في الخلفية
       page.text.classList.remove('waiting'); page.text.classList.toggle('plain', !font);
       page.text.style.fontFamily = font ? `mz${page.p}` : '';
       page.els.forEach(x => { x.el.textContent = font ? x.glyph : x.word < 0 ? `﴿${toAr(mz.ayahs[x.ayah - 1].numberInSurah)}﴾` : (page.words ||= {})[x.ayah]?.[x.word] ?? (page.words[x.ayah] = mzWords(x.ayah))[x.word]; });
@@ -1378,9 +1419,9 @@
       const box = mzEl('mzPages');
       p = Math.max(1, Math.min(604, p));
       if (!mz.pages || !box.clientWidth) return;
+      mz.want = p; mz.auto = true;
       for (const near of [p, p + 1, p - 1]) mzFill(near);
       smooth = smooth && Math.abs(p - mz.cur) < 3 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      mz.want = p; mz.auto = true;
       box.scrollTo({ left: -(p - 1) * mzStep(), behavior: smooth ? 'smooth' : 'instant' });
       clearTimeout(mz.scroll);
       mz.scroll = setTimeout(mzSettle, smooth ? 900 : 150);
@@ -2691,13 +2732,21 @@
       saveState(); renderAll();
     }
 
+    // كود الزائر غير مسجّل باسم أحد: لو شاركه، دعواته تضيع
+    function mayShare() {
+      if (ownerUid) return true;
+      showToast('سجّل دخولك الأول، عشان الـ ١٠ نقط تتحسبلك'); switchTab('settings');
+      return false;
+    }
     const inviteUrl = () => `https://pensellai.github.io/sanad/?ref=${state.stats.refCode}`;
     document.getElementById('shareAppBtn').addEventListener('click', async () => {
+      if (!mayShare()) return;
       const shareData = { title: 'تطبيق سند — حفظ القرآن الكريم', text: 'جرّب تطبيق سند لحفظ القرآن وردك اليومي مع تسميع تفاعلي:', url: inviteUrl() };
       if (navigator.share) { try { await navigator.share(shareData); } catch (e) {} }
       recordShareReward();
     });
     document.getElementById('copyRefBtn').addEventListener('click', () => {
+      if (!mayShare()) return;
       try { navigator.clipboard.writeText(inviteUrl()); } catch (e) {
         const ta = document.createElement('textarea'); ta.value = inviteUrl(); document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
       }
@@ -2737,6 +2786,7 @@
         }
       }
       firebaseStarting = false;
+      renderInstall();
       if (fbDb) watchAccount(); else guestDailyOpen();
     }
     window.addEventListener('online', startFirebase);
@@ -2751,12 +2801,39 @@
     const APP_INSTALLED = 'sanad_app_installed';
     let apkTapped = false;
     const inviteCode = () => { try { return (/^SANAD-[A-Z0-9]{4,12}$/.exec(localStorage.getItem('sanad_pending_ref') || '') || [''])[0]; } catch (e) { return ''; } };
+    // المتصفح اللي جوه فيسبوك وماسنجر وإنستجرام: جوجل ترفض الدخول منه
+    const insideApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|TikTok|musical_ly|BytedanceWebview|Snapchat|Line\/|; wv\)/.test(navigator.userAgent);
+    let inviteSkipped = false;
+    function renderInvite() {
+      const el = id => document.getElementById(id), show = !!inviteCode() && !ownerUid && !inviteSkipped, android = /Android/.test(navigator.userAgent);
+      el('inviteCard').classList.toggle('hidden', !show);
+      if (!show) return false;
+      el('inviteText').textContent = !insideApp ? 'سجّل دخولك بجوجل عشان دعوته تتحسبله وحفظك ما يضيعش، وبعدها جرّب أول ورد.'
+        : android ? 'عشان تسجّل بجوجل ودعوة صاحبك تتحسب، افتح الرابط في كروم.'
+        : 'عشان تسجّل بجوجل ودعوة صاحبك تتحسب: انسخ الرابط، وافتح سفاري والصقه فوق.';
+      el('inviteGoogleBtn').classList.toggle('hidden', insideApp);
+      el('inviteGoogleBtn').disabled = !fbAuth;
+      el('inviteGoogleBtn').textContent = fbAuth ? 'سجّل بجوجل وابدأ' : 'ثواني، بنجهّز التسجيل…';
+      el('inviteChrome').classList.toggle('hidden', !insideApp || !android);
+      const link = `pensellai.github.io/sanad/?ref=${inviteCode()}`;
+      el('inviteChrome').href = `intent://${link}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent('https://' + link)};end`;
+      el('inviteCopy').classList.toggle('hidden', !insideApp || android);
+      return true;
+    }
+    document.getElementById('inviteGoogleBtn').addEventListener('click', () => googleSignIn());
+    document.getElementById('inviteCopy').addEventListener('click', async () => {
+      const link = `https://pensellai.github.io/sanad/?ref=${inviteCode()}`;
+      try { await navigator.clipboard.writeText(link); showToast('الرابط اتنسخ. افتح سفاري والصقه'); } catch (e) { prompt('انسخ الرابط ده وافتحه في سفاري:', link); }
+    });
+    document.getElementById('inviteLater').addEventListener('click', () => { inviteSkipped = true; renderInstall(); });
     function renderInstall() {
       const android = /Android/.test(navigator.userAgent), el = id => document.getElementById(id);
       let done = installed();
       try { done = done || !!localStorage.getItem(APP_INSTALLED); } catch (e) {}
-      el('installCard').classList.toggle('hidden', done || !(android || isApple));
-      el('installText').textContent = `${inviteCode() ? 'صاحبك عزمك على سند. ' : ''}ثبّت سند على موبايلك واحفظ وردك كل يوم.`;
+      const invited = renderInvite();
+      el('installCard').classList.toggle('hidden', invited || done || !(android || isApple));
+      el('installText').textContent = ownerUid ? 'ثبّت سند على موبايلك، وادخل بنفس الحساب تلاقي حفظك مستنيك.'
+        : `${inviteCode() ? 'صاحبك عزمك على سند. ' : ''}ثبّت سند على موبايلك واحفظ وردك كل يوم.`;
       el('installApk').classList.toggle('hidden', !android);
       el('installOpen').classList.toggle('hidden', !android || !apkTapped);
       // الكود ينتقل للتطبيق مع الفتح. لو لم يُثبّت بعد، المتصفح ينزّله من جديد
@@ -2966,24 +3043,49 @@
       }
     }
 
-    // أول دخول لحساب جديد: ننشئ ملفه ومعه إثبات الدعوة في نفس العملية.
+    // أول دخول لحساب جديد: ننشئ ملفه ومعه إثبات الدعوة في نفس العملية. بعدها السيرفر لا يقبل دعوة لهذا الحساب،
+    // فلو الكود لم يصل (فتح سند من الأيقونة مثلاً) نسأله عنه الأول. (المقابل: createProfile في cloud_service.dart)
     async function createCloudProfile(user) {
       await user.reload(); // حساب حُذف من جهاز آخر: يفشل هنا بدل أن نعيد إنشاء ملفه
       const userRef = fbDb.collection('users').doc(user.uid);
-      let code = null; try { code = localStorage.getItem('sanad_pending_ref'); } catch (e) {}
-      if (code && /^SANAD-[A-Z0-9]{4,12}$/.test(code)) {
+      let inviter = await inviterOf(inviteCode(), user.uid);
+      if (!inviter && user.emailVerified) inviter = await askInvite(user.uid); // السيرفر يقبل الدعوة من إيميل مؤكد فقط
+      if (inviter) {
         try {
-          const owner = await fbDb.collection('ref_codes').doc(code).get();
-          if (owner.exists && owner.data().uid !== user.uid) {
-            const batch = fbDb.batch();
-            batch.set(userRef, progressDoc(user));
-            batch.set(fbDb.collection('referral_claims').doc(user.uid), { inviterUid: owner.data().uid, credited: false, claimedAt: serverNow() });
-            await batch.commit();
-            return;
-          }
-        } catch (e) { reportError('referral not accepted', e); }
+          const batch = fbDb.batch();
+          batch.set(userRef, progressDoc(user));
+          batch.set(fbDb.collection('referral_claims').doc(user.uid), { inviterUid: inviter, credited: false, claimedAt: serverNow() });
+          await batch.commit();
+          showToast('نوّرت سند! دعوة صاحبك اتحسبتله');
+          return;
+        } catch (e) {
+          reportError('referral not accepted', e);
+          if (e.code !== 'permission-denied') throw e; // النت وقف: نعيد المحاولة، ولا نضيّع الدعوة
+        }
       }
       await userRef.set(progressDoc(user));
+    }
+    async function inviterOf(code, uid) {
+      if (!code) return null;
+      const owner = await fbDb.collection('ref_codes').doc(code).get();
+      return owner.exists && owner.data().uid !== uid ? owner.data().uid : null;
+    }
+    function askInvite(uid) {
+      const el = id => document.getElementById(id), box = el('inviteAsk');
+      el('inviteCode').value = ''; el('inviteError').textContent = ''; box.classList.remove('hidden');
+      return new Promise(done => {
+        const close = inviter => { box.classList.add('hidden'); done(inviter); };
+        el('inviteNone').onclick = () => close(null);
+        el('inviteSend').onclick = async () => {
+          const code = (/SANAD-[A-Z0-9]{4,12}/.exec(el('inviteCode').value.toUpperCase()) || [''])[0];
+          el('inviteSend').disabled = true;
+          try {
+            const inviter = await inviterOf(code, uid);
+            if (inviter) close(inviter); else el('inviteError').textContent = 'الكود ده مش صح. انسخ الرابط كله من رسالة صاحبك.';
+          } catch (e) { el('inviteError').textContent = 'مفيش اتصال بالإنترنت، جرّب تاني.'; }
+          el('inviteSend').disabled = false;
+        };
+      });
     }
 
     const countAyahs = ranges => [...String(ranges || '').matchAll(/(\d+)(?:-(\d+))?/g)].reduce((n, m) => n + (+(m[2] || m[1]) - m[1] + 1), 0);
@@ -3109,7 +3211,7 @@
         syncUid = null;
         const changed = (user ? user.uid : '') !== ownerUid;
         switchOwner(user ? user.uid : '', user && user.email);
-        updateAuthUI(user); renderPush(); renderPushReminder(); renderBroadcast();
+        updateAuthUI(user); renderInstall(); renderPush(); renderPushReminder(); renderBroadcast();
         rememberAccount(user);
         if (!user) pushToken = savedPlan = '';
         const profile = user && fbDb.collection('users').doc(user.uid).get(); // مع تحميل الورد، لا بعده: الدخول أسرع
@@ -3119,7 +3221,13 @@
         if (!user && seq === authSeq) guestDailyOpen();
       });
     }
-    startFirebase();
+    // زائر من غير دعوة: صفحة المصحف الأول، وملفات الحسابات بعدها، فتفتح أسرع على النت الضعيف
+    if (ownerUid || inviteCode()) startFirebase();
+    else {
+      const from = Date.now(), wait = setInterval(() => {
+        if (mz.ready || mz.failed || state.activeTab === 'settings' || Date.now() - from > 8000) { clearInterval(wait); startFirebase(); }
+      }, 100);
+    }
 
     document.getElementById('googleSignInBtn').addEventListener('click', () => googleSignIn());
     async function googleSignIn(email) {

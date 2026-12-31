@@ -187,9 +187,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   const Spacer(),
                   FilledButton.tonalIcon(
                     onPressed: () {
-                      Clipboard.setData(ClipboardData(text: inviteLink));
+                      if (signedIn) Clipboard.setData(ClipboardData(text: inviteLink)); // كود الزائر غير مسجّل باسم أحد
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(signedIn ? 'تم نسخ رابط الدعوة الخاص بك' : 'تم النسخ. سجّل دخولك الأول عشان النقط تتحسب لك')),
+                        SnackBar(content: Text(signedIn ? 'تم نسخ رابط الدعوة الخاص بك' : 'سجّل دخولك الأول من الإعدادات، عشان الـ ١٠ نقط تتحسبلك')),
                       );
                     },
                     icon: const Icon(Icons.share, size: 16),

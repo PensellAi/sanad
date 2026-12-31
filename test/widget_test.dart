@@ -21,6 +21,7 @@ import 'package:sanad/models/wird_source.dart';
 import 'package:sanad/screens/account_card.dart';
 import 'package:sanad/screens/home_screen.dart';
 import 'package:sanad/screens/load_error_view.dart';
+import 'package:sanad/screens/invite_dialog.dart';
 import 'package:sanad/screens/recitation_screen.dart';
 import 'package:sanad/screens/reminders_card.dart';
 import 'package:sanad/screens/settings_screen.dart';
@@ -299,6 +300,33 @@ void main() {
     await t.tap(find.text('أسمّعها'));
     await _settle(t);
     expect(t.widget<RecitationScreen>(find.byType(RecitationScreen)).wird.globalAyahNumbers.first, 103);
+  });
+
+  testWidgets('سؤال الدعوة: كود غلط يفضل مفتوح، ورابط كامل يتقبل', (t) async {
+    String? result = 'لسه';
+    final asked = <String>[];
+    await t.pumpWidget(MaterialApp(home: Builder(builder: (context) => TextButton(
+          onPressed: () async => result = await showDialog<String>(context: context, builder: (_) => InviteDialog(check: (c) async {
+                asked.add(c);
+                return c == 'SANAD-ABCD2345' ? 'friend' : null;
+              })),
+          child: const Text('افتح'),
+        ))));
+    await t.tap(find.text('افتح'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'كلام');
+    await t.tap(find.text('احسبله الدعوة'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('مش صح'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'https://pensellai.github.io/sanad/?ref=sanad-abcd2345');
+    await t.tap(find.text('احسبله الدعوة'));
+    await t.pumpAndSettle();
+    expect([result, asked.last, find.byType(InviteDialog).evaluate().length], ['friend', 'SANAD-ABCD2345', 0]);
+    await t.tap(find.text('افتح'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('محدش دعاني، كمّل'));
+    await t.pumpAndSettle();
+    expect(result, null);
   });
 
   testWidgets('الإشعارات مقفولة من الموبايل: ننبّهه في أول صفحة، ونسكت لو أجّل', (t) async {

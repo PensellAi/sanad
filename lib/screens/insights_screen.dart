@@ -16,7 +16,9 @@ class InsightsScreen extends StatelessWidget {
   final String pointsNote;
   final String refCode;
 
+  final bool signedIn;
   const InsightsScreen({
+    this.signedIn = true,
     super.key,
     required this.memorized,
     required this.streakDays,
@@ -108,6 +110,10 @@ class InsightsScreen extends StatelessWidget {
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: () {
+              if (!signedIn) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('سجّل دخولك الأول من الإعدادات، عشان الـ ١٠ نقط تتحسبلك')));
+                return;
+              }
               Clipboard.setData(ClipboardData(text: LeaderboardService.buildInviteLink(refCode)));
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ رابط الدعوة، ابعته لأصحابك')));
             },

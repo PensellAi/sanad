@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:home_widget/home_widget.dart';
 import 'screens/home_screen.dart';
+import 'screens/invite_dialog.dart';
 import 'screens/notifications_off_banner.dart';
 import 'screens/recitation_screen.dart';
 import 'screens/insights_screen.dart';
@@ -342,8 +343,16 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         final doc = await _cloud.fetchProfile(uid);
         if (stale()) return;
         if (doc == null) {
-          await _cloud.createProfile(uid, _plan);
+          final invited = await _cloud.createProfile(uid, _plan, savedCode: _sync.invite, ask: () async {
+            if (stale()) return null;
+            return showDialog<String>(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => InviteDialog(check: (code) => _cloud.inviterOf(code, uid)),
+            );
+          });
           if (stale()) return;
+          if (invited) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نوّرت سند! دعوة صاحبك اتحسبتله')));
           if (_sync.provisional) await _sync.clearGuest(); // أصبح ملك هذا الحساب، فلا يرثه حساب آخر
         } else {
           final cloud = planFromCloud(doc, _sync.provisional ? WirdPlan(audioMode: _plan.audioMode) : _plan);
@@ -879,6 +888,7 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
         onSignIn: () => setState(() => _tab = 4),
       ),
       InsightsScreen(
+        signedIn: !_isGuest,
         memorized: _plan.memorizedGlobalAyahs,
         weekWirds: _plan.weekWirds(DateTime.now()),
         monthPoints: _isGuest ? _plan.guestPoints : _plan.points[LeaderboardService.currentMonthKey()] ?? 0,
