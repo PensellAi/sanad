@@ -103,6 +103,17 @@ class ReminderService {
     }
   }
 
+  /// توفير البطارية شغّال على سند؟ وقتها بعض الموبايلات توقف الإشعارات بعد قفل التطبيق.
+  Future<bool> batteryLimited() async {
+    try {
+      return await _channel.invokeMethod<bool>('batteryLimited') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> openAppInfo() => _channel.invokeMethod('openAppInfo');
+
   Future<void> openSettings() => _channel.invokeMethod('openSettings');
 
   Future<void> test() async {

@@ -10,13 +10,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** يعرض إشعارات الورد والاختبار في مواعيدها والتطبيق مغلق. المواعيد من lib/services/reminders.dart. */
 object Reminders {
-    private const val CHANNEL = "sanad_reminders"
+    private const val CHANNEL = "sanad_reminders_2" // أهمية القناة لا تتغير بعد إنشائها، فالاسم جديد
+    private const val OLD_CHANNEL = "sanad_reminders" // كانت تنزل في صمت من غير ما تظهر على الشاشة
     const val NEWS_CHANNEL = "sanad_news" // رسائل صاحب التطبيق، ونفس الاسم في AndroidManifest
     private const val LATE = 3 * 60 * 60 * 1000L // الموبايل كان مقفولاً: لا نعرض تذكيراً فات وقته
 
@@ -24,15 +26,24 @@ object Reminders {
     private fun manager(context: Context) =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-    fun allowed(context: Context) = Build.VERSION.SDK_INT < 24 || manager(context).areNotificationsEnabled()
+    fun allowed(context: Context) = (Build.VERSION.SDK_INT < 24 || manager(context).areNotificationsEnabled()) &&
+        (Build.VERSION.SDK_INT < 26 || manager(context).getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
+
+    /** توفير البطارية قد يمنع المواعيد والتطبيق مقفول. */
+    fun batteryLimited(context: Context) = Build.VERSION.SDK_INT >= 23 &&
+        !(context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
-        for ((id, name) in listOf(CHANNEL to "تذكير الورد والاختبار", NEWS_CHANNEL to "رسائل سند")) {
-            manager(context).createNotificationChannel(
-                NotificationChannel(id, name, NotificationManager.IMPORTANCE_DEFAULT)
-            )
-        }
+        val old = manager(context).getNotificationChannel(OLD_CHANNEL)
+        // من قفل القناة القديمة بنفسه: تبقى مقفولة
+        val level = if (old?.importance == NotificationManager.IMPORTANCE_NONE) NotificationManager.IMPORTANCE_NONE
+        else NotificationManager.IMPORTANCE_HIGH
+        manager(context).createNotificationChannel(NotificationChannel(CHANNEL, "تذكير الورد والاختبار", level))
+        if (old != null) manager(context).deleteNotificationChannel(OLD_CHANNEL)
+        manager(context).createNotificationChannel(
+            NotificationChannel(NEWS_CHANNEL, "رسائل سند", NotificationManager.IMPORTANCE_DEFAULT)
+        )
     }
 
     /** [list] مرتبة بالموعد، وتلغي كل ما قبلها. */
@@ -58,7 +69,9 @@ object Reminders {
         )
         val next = JSONArray(prefs(context).getString("list", "[]")).optJSONObject(0)
         if (next == null) return alarms.cancel(intent)
-        if (Build.VERSION.SDK_INT >= 23) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.getLong("at"), intent)
+        // حتى أندرويد ١١ الموعد الدقيق متاح من غير إذن. بعده يتأخر شوية، والإذن مخصص لتطبيقات المنبّه
+        if (Build.VERSION.SDK_INT in 23..30) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.getLong("at"), intent)
+        else if (Build.VERSION.SDK_INT >= 23) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.getLong("at"), intent)
         else alarms.set(AlarmManager.RTC_WAKEUP, next.getLong("at"), intent)
     }
 

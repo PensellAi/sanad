@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:home_widget/home_widget.dart';
 import 'screens/home_screen.dart';
+import 'screens/notifications_off_banner.dart';
 import 'screens/recitation_screen.dart';
 import 'screens/insights_screen.dart';
 import 'screens/leaderboard_screen.dart';
@@ -933,6 +934,8 @@ class _SanadShellState extends State<SanadShell> with WidgetsBindingObserver {
       body: SafeArea(top: reading, bottom: false, child: Column(children: [
         if (_tab == 0) const UpdateBanner(),
         if (_tab == 0 && _isGuest && _plan.totalCompletedAyahs > 0) SignInReminder(onSignIn: () => setState(() => _tab = 4)),
+        if (_tab == 0 && _plan.totalCompletedAyahs > 0 && !(_isGuest && _sync.signInReminderDue) && // تنبيه واحد في المرة
+            (_plan.remindHour >= 0 || _plan.quizFreq != 'off')) const NotificationsOffBanner(),
         Expanded(child: pages[_tab]),
       ])),
       bottomNavigationBar: NavigationBar(

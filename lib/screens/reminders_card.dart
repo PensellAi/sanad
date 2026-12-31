@@ -14,6 +14,7 @@ class RemindersCard extends StatefulWidget {
 
 class _RemindersCardState extends State<RemindersCard> with WidgetsBindingObserver {
   bool _allowed = true;
+  bool _limited = false;
 
   @override
   void initState() {
@@ -35,7 +36,13 @@ class _RemindersCardState extends State<RemindersCard> with WidgetsBindingObserv
 
   Future<void> _check() async {
     final allowed = await ReminderService.instance.allowed();
-    if (mounted) setState(() => _allowed = allowed);
+    final limited = await ReminderService.instance.batteryLimited();
+    if (mounted) {
+      setState(() {
+        _allowed = allowed;
+        _limited = limited;
+      });
+    }
   }
 
   Widget _hour(String label, int value, WirdPlan Function(int?) change) => DropdownButtonFormField<int>(
@@ -85,9 +92,18 @@ class _RemindersCardState extends State<RemindersCard> with WidgetsBindingObserv
           _hour('الاختبار التاني الساعة كام؟', widget.plan.quizHour2, (v) => widget.plan.copyWith(quizHour2: v)),
         ],
         const SizedBox(height: 8),
-        if (_allowed)
-          TextButton(onPressed: ReminderService.instance.test, child: const Text('ابعتلي إشعار تجربة دلوقتي'))
-        else ...[
+        if (_allowed) ...[
+          TextButton(onPressed: ReminderService.instance.test, child: const Text('ابعتلي إشعار تجربة دلوقتي')),
+          if (_limited) ...[
+            const Text(
+              'لو الإشعارات مش بتوصلك والتطبيق مقفول، يبقى توفير البطارية موقفها. من صفحة سند في إعدادات الموبايل: '
+              'افتح «البطارية» واختار «غير مقيّد»، ولو لقيت «التشغيل التلقائي» شغّله.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, height: 1.6),
+            ),
+            TextButton(onPressed: ReminderService.instance.openAppInfo, child: const Text('افتح صفحة سند في الإعدادات')),
+          ],
+        ] else ...[
           const Text(
             'الإشعارات مقفولة لسند من إعدادات موبايلك، ومش هتوصلك.',
             textAlign: TextAlign.center,

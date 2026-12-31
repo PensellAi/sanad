@@ -22,6 +22,7 @@ import 'package:sanad/screens/account_card.dart';
 import 'package:sanad/screens/home_screen.dart';
 import 'package:sanad/screens/load_error_view.dart';
 import 'package:sanad/screens/recitation_screen.dart';
+import 'package:sanad/screens/reminders_card.dart';
 import 'package:sanad/screens/settings_screen.dart';
 import 'package:sanad/services/audio_service.dart';
 import 'package:sanad/services/audio_store.dart';
@@ -298,6 +299,37 @@ void main() {
     await t.tap(find.text('أسمّعها'));
     await _settle(t);
     expect(t.widget<RecitationScreen>(find.byType(RecitationScreen)).wird.globalAyahNumbers.first, 103);
+  });
+
+  testWidgets('الإشعارات مقفولة من الموبايل: ننبّهه في أول صفحة، ونسكت لو أجّل', (t) async {
+    const channel = MethodChannel('sanad/reminders');
+    final calls = <String>[];
+    var allowed = false;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async {
+      calls.add(c.method);
+      return c.method == 'allowed' ? allowed : c.method == 'batteryLimited' ? true : null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await _boot(t, surah80.copyWith(chunkIdx: 2, memorizedGlobalAyahs: [8001, 8002, 8003, 8004], totalCompletedAyahs: 4), [79, 80, 81]);
+    expect(find.text('شغّلها'), findsNothing); // تنبيه التسجيل الأول، ومش الاتنين مع بعض
+    await t.tap(find.text('بعدين'));
+    await _settle(t);
+    await t.tap(find.text('تقاريري').last);
+    await _settle(t);
+    await t.tap(find.text('ورد اليوم').last);
+    await _settle(t);
+    expect(find.text('شغّلها'), findsOneWidget);
+    await t.tap(find.text('شغّلها'));
+    expect(calls, contains('openSettings'));
+    await t.tap(find.text('بعدين'));
+    await _settle(t);
+    expect(find.text('شغّلها'), findsNothing);
+
+    allowed = true;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: RemindersCard(plan: surah80, onChanged: (_) {})))));
+    await _settle(t);
+    await t.tap(find.text('افتح صفحة سند في الإعدادات'));
+    expect(calls, contains('openAppInfo'));
   });
 
   testWidgets('الصوت يدخل على الورد التالي ويعرضه، أو يكرر نفس الورد', (t) async {

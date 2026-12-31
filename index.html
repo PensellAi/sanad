@@ -733,6 +733,15 @@
       }
     }
 
+    // ملف كبير على نت بطيء: المهلة تشمل تنزيله كله، ولو انقطع في نصه نبدأ من جديد
+    async function fetchJson(url) {
+      for (let attempt = 1; ; attempt++) {
+        try { return await (await fetchRetry(url, {}, { tries: 1, timeout: 45000 })).json(); }
+        catch (e) { if (e.final || attempt >= 3) throw e; }
+        await sleep(700 * attempt);
+      }
+    }
+
     // ===== الأخطاء: تصل إلى Sentry لو كُتب رقم المشروع (DSN) هنا =====
     const SENTRY_DSN = '';
     let errorsSent = 0;
@@ -931,7 +940,7 @@
     // نص المصحف كله ملف واحد مع الموقع (١١٤ سورة)، بدل خدمة خارجية قد تتوقف أو ترفض عند الزحام.
     let quranFile = null;
     function loadQuran() {
-      quranFile ||= fetchRetry('./assets/quran/quran-v1.json').then(res => res.json()).then(q => {
+      quranFile ||= fetchJson('./assets/quran/quran-v1.json').then(q => {
         const ayahs = [];
         let juz = 0, page = 0;
         q.surahs.forEach((surah, i) => {
@@ -1199,14 +1208,16 @@
     // ===== صفحة المصحف (المقابل: lib/services/mushaf.dart و lib/widgets/mushaf_reader.dart) =====
     // mushaf-v1.json: لكل صفحة [عرض أطول سطر، ثم السطور]. '#n' اسم سورة، '*' بسملة، '=' سطر في النص.
     // باقي السطور: رمز لكل كلمة من خط الصفحة، و'|' قبل رقم الآية. ترتيب الكلمات هو نفس splitQuranWords.
-    const mz = { pages: null, starts: [], ayahPage: [], ayahLines: [], ayahs: [], shown: new Map(), fonts: new Map(), cur: 1, key: '', moved: false, played: 0, failed: false };
+    const mz = { pages: null, want: 1, starts: [], ayahPage: [], ayahLines: [], ayahs: [], shown: new Map(), fonts: new Map(), cur: 1, key: '', moved: false, played: 0, failed: false };
     const mzEl = id => document.getElementById(id);
     const mzPageOf = ayah => mz.ayahPage[ayah] || 1;
     const MUSHAF_CACHE = 'sanad-mushaf-v1', mzFontUrl = p => `./assets/mushaf/p${p}.ttf`; // sw.js لا يحذفه مع التحديثات
     async function mzLoad() {
-      mz.failed = false;
+      if (mz.loading || mz.pages) return;
+      mz.loading = true; mz.failed = false; clearTimeout(mz.again);
       try {
-        const [file, ayahs] = await Promise.all([fetchRetry('./assets/quran/mushaf-v1.json').then(r => r.json()), loadQuran()]);
+        const text = loadQuran(); text.catch(() => {});
+        const file = await fetchJson('./assets/quran/mushaf-v1.json');
         let ayah = 1, word = 0;
         mz.ayahLines = [];
         file.pages.forEach((lines, i) => {
@@ -1220,14 +1231,16 @@
             });
           });
         });
-        mz.ayahs = ayahs; mz.pages = file.pages;
+        renderInsights(); // التقارير تكفيها سطور الصفحات، ولا تنتظر نص المصحف
+        mz.ayahs = await text; mz.pages = file.pages;
         mzEl('mzPages').replaceChildren(...file.pages.map((_, i) => {
           const el = document.createElement('div');
           el.className = 'mz-page'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', `صفحة ${toAr(i + 1)}`);
           return el;
         }));
         mz.key = '';
-      } catch (e) { mz.failed = true; reportError('mushaf file', e); }
+      } catch (e) { mz.failed = true; mz.again = setTimeout(mzLoad, 10000); reportError('mushaf file', e); }
+      mz.loading = false;
       renderAll(); mzPlaceDock();
     }
     // كلمات آية كما يعرضها التطبيق: بديل الخط لو لم ينزل بعد
@@ -1349,14 +1362,28 @@
       const rev = Math.min(state.revealedCount, Math.max(0, mz.total - 1)), ayah = [...ayahs].reverse().find(a => offsets.get(a) <= rev) || ayahs[0];
       return ayah ? mzWordPage(ayah, rev - offsets.get(ayah)) : mz.cur;
     }
-    function mzTurn(p) { if (p !== mz.cur) { clearTimeout(mz.turn); mz.turn = setTimeout(() => mzGo(p), 350); } }
+    function mzTurn(p) { if (p !== mz.want) { clearTimeout(mz.turn); mz.turn = setTimeout(() => mzGo(p), 350); } }
+    // عرض الصفحة بالكسور: clientWidth مقرّب، والفرق في آخر المصحف يوصل لصفحة كاملة (المكان على صفحة والتطبيق فاكرها اللي جنبها)
+    const mzStep = () => mzEl('mzPages').getBoundingClientRect().width;
+    function mzSettle() {
+      const box = mzEl('mzPages');
+      if (!mz.pages || !box.clientWidth) return;
+      const p = Math.max(1, Math.min(604, Math.round(-box.scrollLeft / mzStep()) + 1));
+      const cut = mz.auto && p !== mz.want; mz.auto = false; // بعد ما نوصل، أي تقليبة من المستخدم
+      if (cut) { mzGo(mz.want, false); mz.auto = false; return; } // تقليبة من عندنا وقفت قبل ما توصل
+      mz.want = p;
+      if (p !== mz.cur) mzArrive(p);
+    }
     function mzGo(p, smooth = true) {
       const box = mzEl('mzPages');
       p = Math.max(1, Math.min(604, p));
       if (!mz.pages || !box.clientWidth) return;
       for (const near of [p, p + 1, p - 1]) mzFill(near);
       smooth = smooth && Math.abs(p - mz.cur) < 3 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      box.scrollTo({ left: -(p - 1) * box.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
+      mz.want = p; mz.auto = true;
+      box.scrollTo({ left: -(p - 1) * mzStep(), behavior: smooth ? 'smooth' : 'instant' });
+      clearTimeout(mz.scroll);
+      mz.scroll = setTimeout(mzSettle, smooth ? 900 : 150);
       if (!smooth) mzArrive(p);
     }
     function mzArrive(p) {
@@ -1432,7 +1459,7 @@
       if (!force && mz.sized === sized) return;
       mz.sized = sized;
       const h = Math.max(470, Math.min(mz.height - top - 14, W * 1.92 + 95));
-      if (reader.style.height !== `${h}px`) { reader.style.height = `${h}px`; mz.shown.forEach(mzFit); mzGo(mz.cur, false); mzPlaceDock(); }
+      if (reader.style.height !== `${h}px`) { reader.style.height = `${h}px`; mz.shown.forEach(mzFit); mzGo(mz.want, false); mzPlaceDock(); }
     }
     // شريط فوق الصفحة ظهر أو اختفى (تحديث، تسجيل دخول…): المساحة تتغير
     if (window.ResizeObserver) new ResizeObserver(() => mzSize()).observe(document.body);
@@ -1441,7 +1468,7 @@
       // سفاري يغيّر الارتفاع مع كل سحبة (شريط العنوان)، فلا نعيد الحساب إلا لو تغير بجد
       if (scrollY > 0 && innerWidth === mzWindow[0] && Math.abs(innerHeight - mzWindow[1]) < 130) return;
       mzWindow = [innerWidth, innerHeight]; mz.moved = false;
-      mzSize(true); mz.shown.forEach(mzFit); mzGo(mz.cur, false); mzPlaceDock();
+      mzSize(true); mz.shown.forEach(mzFit); mzGo(mz.want, false); mzPlaceDock();
     });
     // خفيفة خالص، وتوضح أول ما تلمس الشاشة، وبعد ما ترفع صباعك بـ ٣ ثواني تخف تاني
     function mzLight(ms = 3000) {
@@ -1467,11 +1494,9 @@
     }
     mzEl('mzPages').addEventListener('scroll', () => {
       clearTimeout(mz.scroll);
-      mz.scroll = setTimeout(() => {
-        const box = mzEl('mzPages'), p = box.clientWidth ? Math.round(-box.scrollLeft / box.clientWidth) + 1 : mz.cur;
-        if (p !== mz.cur) mzArrive(p);
-      }, 80);
+      mz.scroll = setTimeout(mzSettle, 80);
     }, { passive: true });
+    for (const e of ['touchstart', 'pointerdown', 'wheel', 'keydown']) mzEl('mzPages').addEventListener(e, () => { mz.auto = false; }, { passive: true }); // المستخدم بيقلب بنفسه
     mzEl('mzPrev').addEventListener('click', () => mzGo(mz.cur - 1));
     mzEl('mzNext').addEventListener('click', () => mzGo(mz.cur + 1));
     mzEl('mzBack').addEventListener('click', () => {
@@ -1576,24 +1601,34 @@
 
     // كل أرقام الحفظ من قائمة الآيات المحفوظة نفسها، لا من عدّادات (المقابل: MemorizedReport في mushaf.dart).
     // الجزء والسورة يكتملان بكل آياتهما، والنسبة والأسطر من سطور المصحف: آيات جزء عمّ قصيرة، فعدّ الآيات يكبّر النسبة.
+    const SURAH_AYAHS = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+    const JUZ_STARTS = [1,149,260,386,517,641,751,900,1042,1201,1328,1479,1649,1803,2030,2215,2484,2674,2876,3215,3386,3564,3733,4090,4265,4511,4706,5105,5242,5673];
     let reportFor = null, report = null;
     function memorizedReport() {
-      const text = String(state.stats.memorized || '');
-      if (!mz.pages) return { ayahs: countAyahs(text) };
-      if (reportFor === text) return report;
-      const known = new Set(), left = { juz: {}, surah: {} };
+      const text = String(state.stats.memorized || ''), sized = mz.ayahLines.length > 6236;
+      if (reportFor === text && (sized === (report.lines !== undefined) || report.saved)) return report;
+      const known = new Set();
       for (const m of text.matchAll(/(\d+)(?:-(\d+))?/g)) for (let i = +m[1]; i <= +(m[2] || m[1]) && i <= 6236; i++) known.add(i);
-      let lines = 0, total = 0;
-      mz.ayahs.forEach(a => {
-        const has = known.has(a.number), size = mz.ayahLines[a.number];
-        total += size; if (has) lines += size;
-        left.juz[a.juz] = (left.juz[a.juz] || 0) + !has;
-        left.surah[a.surah.number] = (left.surah[a.surah.number] || 0) + !has;
-      });
-      const done = o => Object.values(o).filter(n => !n).length;
-      reportFor = text;
-      return report = { ayahs: known.size, juz: done(left.juz), surahs: done(left.surah), lines: Math.floor(lines + 1e-6), pct: lines / total * 100 };
+      const whole = (from, to) => { for (let i = from; i < to; i++) if (!known.has(i)) return false; return true; };
+      let start = 1;
+      const surahs = SURAH_AYAHS.filter(n => whole(start, start += n)).length;
+      const juz = JUZ_STARTS.filter((from, i) => whole(from, JUZ_STARTS[i + 1] || 6237)).length;
+      reportFor = text; report = { ayahs: known.size, surahs, juz };
+      // الأسطر والنسبة تحتاج ملف الصفحات. لحد ما ينزل: آخر أرقام محفوظة لنفس الحفظ
+      if (sized || !known.size) {
+        let lines = 0, total = 0;
+        mz.ayahLines.forEach((size, n) => { total += size; if (known.has(n)) lines += size; });
+        Object.assign(report, { lines: Math.floor(lines + 1e-6), pct: total ? lines / total * 100 : 0 });
+        if (sized) try { localStorage.setItem(REPORT_KEY, JSON.stringify([text, report.lines, report.pct])); } catch (e) {}
+      } else {
+        try {
+          const [same, lines, pct] = JSON.parse(localStorage.getItem(REPORT_KEY)) || [];
+          if (same === text) Object.assign(report, { lines, pct, saved: true });
+        } catch (e) {}
+      }
+      return report;
     }
+    const REPORT_KEY = 'sanad_report';
     function renderInsights() {
       const r = memorizedReport(), num = n => n === undefined ? '…' : toAr(n), qPct = r.pct || 0;
       document.getElementById('insQuranPct').textContent = r.pct === undefined ? '…' : `${toAr((Math.floor(qPct * 100 + 1e-6) / 100).toFixed(2))}٪`;

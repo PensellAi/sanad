@@ -68,6 +68,7 @@ class SanadWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences
     ) {
+        runCatching { Reminders.fire(context) } // احتياطي: لو الموبايل ضيّع موعد الإشعار
         val wirds = WidgetWirds.load(widgetData)
         val wird = wirds.shown
         val reciteIntent = HomeWidgetLaunchIntent.getActivity(

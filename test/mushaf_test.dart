@@ -322,6 +322,31 @@ void main() {
       expect(find.text('ارجع للورد'), findsNothing);
     });
 
+    testPage('آخر المصحف على شاشة عرضها بالكسور، والمساحة تتغير في نص التقليبة: الورد وصفحته واحد', (t) async {
+      t.view.devicePixelRatio = 2.625;
+      addTearDown(t.view.reset);
+      final last = (await t.runAsync(() => QuranApiService.instance.fetchSurahChunks(114)))!.first;
+      Widget reader(double w, double h) => MaterialApp(home: Scaffold(body: Center(child: SizedBox(width: w, child: MushafReader(height: h, wird: last,
+          nav: WirdNavigation(label: '', place: '', isToday: true, onPrev: null, onNext: null, onToday: () {})))))); 
+      for (final w in [370.4, 351.43, 379.49]) {
+        await t.pumpWidget(reader(w, 560));
+        await _settle(t);
+        expect(page(t), 604);
+        expect(find.text('ارجع للورد'), findsNothing);
+        await t.tap(find.byTooltip('الصفحة السابقة'));
+        await t.pump(const Duration(milliseconds: 100));
+        await t.pumpWidget(reader(w, 500));
+        await t.pumpAndSettle();
+        expect(page(t), 603);
+        await t.tap(find.text('ارجع للورد'));
+        await t.pump(const Duration(milliseconds: 100));
+        await t.pumpWidget(reader(w - 1.3, 560));
+        await t.pumpAndSettle();
+        expect(page(t), 604);
+        expect(find.text('ارجع للورد'), findsNothing);
+      }
+    });
+
     testPage('النت فاصل: الرسالة على الصفحة، وتختفي مع وقف المايك أو رجوع النت', (t) async {
     const speech = 'plugin.csdcorp.com/speech_to_text';
     final m = t.binding.defaultBinaryMessenger;

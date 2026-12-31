@@ -61,7 +61,11 @@ class MainActivity : FlutterActivity() {
                 "set" -> Reminders.set(applicationContext, call.arguments as String)
                 "show" -> Reminders.show(applicationContext, JSONObject(call.arguments as String))
                 "allowed" -> return@setMethodCallHandler result.success(Reminders.allowed(this))
+                "batteryLimited" -> return@setMethodCallHandler result.success(Reminders.batteryLimited(this))
                 "openSettings" -> openNotificationSettings()
+                "openAppInfo" -> startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+                )
                 else -> return@setMethodCallHandler result.notImplemented()
             }
             result.success(null)
